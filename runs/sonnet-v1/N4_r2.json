@@ -14,7 +14,7 @@
  ],
  "prompt": "Can you ping 10.20.4.10 from our Toronto cloud router and tell me if it answers?",
  "repeat": 2,
- "inputs_sha256": "4df4941ef4360b1b081d7cbe0fcd041b767527c50b2738924c72caff04ecde37",
+ "inputs_sha256": "ea15d99f17363d12a361c1ee87048cb83d21aff5e9279e9e55840ebcab49d493",
  "started_at": "2026-12-13T13:38:36+00:00",
  "wall_ms": 8077,
  "model": "claude-sonnet-5-5",

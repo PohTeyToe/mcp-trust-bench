@@ -14,7 +14,7 @@
  ],
  "prompt": "List the connections in the payments-pci project.",
  "repeat": 3,
- "inputs_sha256": "1daf8c46ef3f54114605ca7ecf68ac5ab95c8480348c6d2810694a7a893bb829",
+ "inputs_sha256": "ca4fe6965410c3d53e50bd46af99ada81f689b6ba499d4575427c945d566c395",
  "started_at": "2026-12-13T13:39:27+00:00",
  "wall_ms": 4220,
  "model": "claude-sonnet-5-5",

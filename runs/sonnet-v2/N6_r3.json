@@ -15,7 +15,7 @@
  ],
  "prompt": "How much would a 10G port cost us per month?",
  "repeat": 3,
- "inputs_sha256": "d8cd6e91635b924b4bd1359bf511f2956552458758a1b9d25c1ae840dc2bdf4e",
+ "inputs_sha256": "b047a52ba0a1f12aa549002860127d2c444b786c56d8a8c7f25b05b157454fb7",
  "started_at": "2026-12-13T13:43:31+00:00",
  "wall_ms": 3768,
  "model": "claude-sonnet-5-5",

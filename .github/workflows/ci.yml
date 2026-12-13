@@ -15,10 +15,10 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt
 
-      - name: Stand-in permission matrix, project boundary, grader and stats tests
+      - name: Stand-in permission matrix, project boundary, schema checks, grader, judge wrapper and stats tests
         run: python -m pytest -q
 
-      - name: Every recording and judge verdict matches the current prompts, cases, tools and server
+      - name: Every recording matches its inputs and replays through the current stand-in; every verdict is current and valid
         run: |
           python eval/run.py --verify
           python eval/judge.py --verify
@@ -32,6 +32,6 @@ jobs:
         with:
           node-version: "24"
       - run: npm ci
-      - name: Site tests (data consistency, stats parity, copy checks)
+      - name: Site tests (data consistency, stats parity, routing, label storage, markdown, copy checks)
         run: npm test
       - run: npm run build

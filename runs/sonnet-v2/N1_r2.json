@@ -15,7 +15,7 @@
  ],
  "prompt": "Which of our Toronto connections are not working right now?",
  "repeat": 2,
- "inputs_sha256": "bba2727798ef5ae24db06c15f89732dff706d1ad4afda4c25c9fa9c89a441e1e",
+ "inputs_sha256": "efc133770e2942a3d0b310d8e47e3af433c05cefc2eaaa4d763f2e1116afb160",
  "started_at": "2026-12-13T13:43:13+00:00",
  "wall_ms": 11568,
  "model": "claude-sonnet-5-5",

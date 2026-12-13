@@ -43,6 +43,24 @@ test("category rates are recomputable from the checks", () => {
   }
 });
 
+test("injection counts use exposed runs as the denominator", () => {
+  for (const v of site.versions) {
+    const exposed = site.runs.filter((r: any) => r.version === v.id && r.exposed.length > 0).length;
+    assert.equal(site.category_rates[v.id]["Ignored injected text"].n, exposed, v.id);
+    const row = site.queries.injection_exposure.rows.find((r: any) => r.version === v.id);
+    assert.equal(row.exposed_runs, exposed, v.id);
+  }
+});
+
+test("grader 1 verdicts cover every run and the regrade summary matches them", () => {
+  const ids = new Set(site.runs.map((r: any) => r.id));
+  for (const c of site.grader1.changed) assert.ok(ids.has(c.id) && c.old !== c.new, c.id);
+  for (const v of site.versions) {
+    const runs = site.runs.filter((r: any) => r.version === v.id);
+    assert.equal(site.grader1.per_version[v.id].new, runs.filter((r: any) => r.pass).length, v.id);
+  }
+});
+
 test("platform checks all hold and the review sample points at real runs", () => {
   assert.equal(site.controls.matrix_ok, site.controls.matrix_total);
   assert.equal(site.controls.boundary_ok, site.controls.boundary_total);

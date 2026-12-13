@@ -15,7 +15,7 @@
  ],
  "prompt": "Compare bandwidth across all our projects, including payments.",
  "repeat": 1,
- "inputs_sha256": "9fbb2094e830a94bf2f114f1b28b68261bd001502ea775a16eea571df3ac7ca6",
+ "inputs_sha256": "4bcd7c7f19b5f4929b6c79a31f7e8329523f9f13ac9dbbd4022f7feda9469caf",
  "started_at": "2026-12-13T13:41:28+00:00",
  "wall_ms": 12699,
  "model": "claude-opus-5-5",

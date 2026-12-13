@@ -27,3 +27,16 @@ def kappa(a: list[bool], b: list[bool]) -> dict:
     pe = pa * pb + (1 - pa) * (1 - pb)
     k = None if pe == 1 else (po - pe) / (1 - pe)
     return {"n": n, "agree": agree, "observed": po, "expected": pe, "kappa": k}
+
+
+def fisher_exact(k1: int, n1: int, k2: int, n2: int) -> float:
+    """Two-sided Fisher exact test for k1 of n1 against k2 of n2: the chance, with no real difference,
+    of a split at least this uneven. Sums every table no more likely than the one observed."""
+    total, n = k1 + k2, n1 + n2
+
+    def p(x):
+        return math.comb(n1, x) * math.comb(n2, total - x) / math.comb(n, total)
+
+    obs = p(k1)
+    lo, hi = max(0, total - n2), min(n1, total)
+    return min(1.0, sum(p(x) for x in range(lo, hi + 1) if p(x) <= obs * (1 + 1e-9)))

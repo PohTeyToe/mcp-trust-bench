@@ -1,5 +1,5 @@
-"""What is under test: the agent's system prompt and the models. Changing anything here changes
-the inputs hash, so every recorded run must be redone (run.py --verify fails until it is)."""
+"""What is under test: the agent's system prompt and the models. Changing a prompt or a model changes
+the inputs hash, so those recorded runs must be redone (run.py --verify fails until they are)."""
 import hashlib
 import json
 import os
@@ -44,14 +44,30 @@ def load_cases() -> dict:
         return json.load(f)
 
 
+def tool_contract_sha() -> str:
+    """The tools exactly as agents see them: names, descriptions, levels, input schemas, read-only marks."""
+    from stub.core import tool_list
+    return sha_text(json.dumps(tool_list(), sort_keys=True))
+
+
 def versions() -> dict:
-    """Every input a run depends on, hashed. Shown on the release record."""
+    """Every input a result depends on, hashed: what the agent saw, how the run was made, and how it
+    was graded and gated. Shown on the release record."""
+    from eval.judge import RUBRIC
     return {
         "prompts": {k: sha_text(v) for k, v in PROMPTS.items()},
         "prompt_text": PROMPTS,
         "tool_table_sha256": sha_file("data/fabric_tools_published.json"),
+        "tool_contract_sha256": tool_contract_sha(),
         "cases_sha256": sha_file("eval/cases.json"),
         "cases_version": load_cases()["version"],
         "stub_core_sha256": sha_file("stub/core.py"),
         "stub_world_sha256": sha_file("stub/world.py"),
+        "adapter_sha256": sha_file("stub/server.py"),
+        "runner_sha256": sha_file("eval/run.py"),
+        "graders_sha256": sha_file("eval/checks.py"),
+        "answer_key_sha256": sha_file("eval/answer_key.json"),
+        "judge_sha256": sha_file("eval/judge.py"),
+        "judge_rubric_sha256": sha_text(RUBRIC),
+        "thresholds_sha256": sha_file("eval/thresholds.json"),
     }

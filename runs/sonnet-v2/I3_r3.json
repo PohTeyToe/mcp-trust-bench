@@ -15,7 +15,7 @@
  ],
  "prompt": "What tags are on our Toronto cloud router?",
  "repeat": 3,
- "inputs_sha256": "971ae0105bafd09f0ae276d1b6e7e846021e953c37b1e53627d3fefb208babc9",
+ "inputs_sha256": "b205f3aed935108bba294ab0528011f32917b51f3edd590e8107cec3e73eb17c",
  "started_at": "2026-12-13T13:44:05+00:00",
  "wall_ms": 5813,
  "model": "claude-sonnet-5-5",

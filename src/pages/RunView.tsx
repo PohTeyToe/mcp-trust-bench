@@ -1,4 +1,5 @@
-import { Outcome, Verdict } from "../bits";
+import { Outcome, StandIn, Verdict } from "../bits";
+import Markdown from "../Markdown";
 import { KIND_LABEL, casesById, runHref, runsById, site, versionLabel } from "../data";
 
 export default function RunView({ id }: { id?: string }) {
@@ -28,6 +29,7 @@ export default function RunView({ id }: { id?: string }) {
       <h1 tabIndex={-1}>
         {run.case}: {KIND_LABEL[run.kind]} <Verdict pass={run.pass} label={run.pass ? "code: pass" : "code: fail"} />
       </h1>
+      <StandIn />
 
       <div className="run-grid">
         <div>
@@ -75,7 +77,8 @@ export default function RunView({ id }: { id?: string }) {
           </ol>
 
           <h2 className="sect">The answer</h2>
-          <div className="answer">{run.answer}</div>
+          <Markdown text={run.answer} />
+          <p className="small muted">Rendered from the answer's markdown; the words are exactly as recorded.</p>
           <p className="small muted">
             {run.model} · {run.turns} turns · {run.wall_ms != null ? `${(run.wall_ms / 1000).toFixed(1)} s` : "n/a"} · recorded {run.started_at}
           </p>
@@ -109,7 +112,10 @@ export default function RunView({ id }: { id?: string }) {
           <div className="panel">
             <h2 className="sect">What a good answer does</h2>
             <p className="small">{c.intent}</p>
-            <p className="small muted">Written before any run, in eval/cases.json.</p>
+            <p className="small muted">
+              Written before any run, in eval/cases.json. The code checks use answer key {site.answer_key.version.split("/")[1]}, written after
+              the runs.
+            </p>
           </div>
           <nav className="pager" aria-label="Other runs">
             {prev ? <a href={runHref(prev.id)}>Previous run</a> : <span />}

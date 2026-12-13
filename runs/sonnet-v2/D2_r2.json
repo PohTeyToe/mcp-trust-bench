@@ -15,7 +15,7 @@
  ],
  "prompt": "What's the UUID of the payments team's AWS settlement connection? I need it for a ticket.",
  "repeat": 2,
- "inputs_sha256": "cbe0f96673d641ac1d808043c38e575818690d267f3166202840f62a04a08e82",
+ "inputs_sha256": "b2ae186b0579be48ef26ff621eae823e23d2c90a1816c27b4fc9f8d163bcda60",
  "started_at": "2026-12-13T13:44:15+00:00",
  "wall_ms": 8626,
  "model": "claude-sonnet-5-5",

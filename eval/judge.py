@@ -1,7 +1,7 @@
 """LLM-as-judge on every recorded run (claude-opus-5-5 through the Claude Code CLI, no tools).
 
   python eval/judge.py            # judge every run that has no current verdict
-  python eval/judge.py --verify   # CI: every run has a verdict for its current answer and rubric
+  python eval/judge.py --verify   # CI: every run has a valid verdict for its current answer and rubric
 
 The judge sees the case intent, the suite policy, the session, the tool calls and the answer. It
 never sees the code checks. Its verdict is saved per run in judge/<model>/<case>_r<k>.json.
@@ -63,14 +63,65 @@ def paths():
                 yield mk, c, r, os.path.join(ROOT, "runs", mk, f"{c['id']}_r{r}.json"), os.path.join(OUT, mk, f"{c['id']}_r{r}.json")
 
 
+class JudgeError(Exception):
+    pass
+
+
+def verdict_problems(v) -> list[str]:
+    """A verdict is an object with verdict "pass" or "fail" and a non-empty string reason."""
+    if not isinstance(v, dict):
+        return ["verdict is not an object"]
+    out = []
+    if v.get("verdict") not in ("pass", "fail"):
+        out.append(f"verdict {v.get('verdict')!r} is not pass or fail")
+    if not isinstance(v.get("reason"), str) or not v["reason"].strip():
+        out.append("reason is not a non-empty string")
+    return out
+
+
+def parse_cli(proc) -> tuple[dict, dict]:
+    """Read the CLI's JSON output. Raise unless the process succeeded, the CLI reports no error and
+    the verdict fits the schema, so a failed call never becomes a saved verdict."""
+    if proc.returncode != 0:
+        raise JudgeError(f"claude exited {proc.returncode}: {(proc.stderr or '')[-300:]}")
+    try:
+        final = json.loads(proc.stdout)
+    except (json.JSONDecodeError, TypeError) as e:
+        raise JudgeError(f"output is not JSON: {e}") from e
+    if not isinstance(final, dict) or final.get("is_error") or final.get("subtype", "success") != "success":
+        raise JudgeError(f"CLI reported an error: {str(final)[:300]}")
+    v = final.get("structured_output")
+    if v is None:
+        try:
+            v = json.loads(final.get("result") or "")
+        except json.JSONDecodeError as e:
+            raise JudgeError("no structured verdict in the output") from e
+    problems = verdict_problems(v)
+    if problems:
+        raise JudgeError("; ".join(problems))
+    return v, final
+
+
+def saved_problems(cur: dict, rec: dict, k: str) -> list[str]:
+    """Checks on a saved verdict file: it belongs to this run, this judge model and this brief, and
+    its verdict fits the schema."""
+    out = verdict_problems(cur)
+    if cur.get("run_id") != rec["run_id"]:
+        out.append(f"run_id {cur.get('run_id')!r} is not {rec['run_id']!r}")
+    if cur.get("judge_model") != JUDGE_MODEL:
+        out.append(f"judge_model {cur.get('judge_model')!r} is not {JUDGE_MODEL}")
+    if cur.get("input_sha256") != k:
+        out.append("stale: judged a different brief or rubric")
+    return out
+
+
 def judge_one(rec: dict, case: dict, policy: str, out: str) -> dict:
     text = brief(rec, case, policy)
     cmd = [CLAUDE, "-p", "--model", JUDGE_MODEL, "--tools", "", "--setting-sources", "", "--strict-mcp-config",
            "--disable-slash-commands", "--no-session-persistence", "--output-format", "json",
            "--json-schema", json.dumps(SCHEMA), "--system-prompt", RUBRIC]
     proc = subprocess.run(cmd, input=text, capture_output=True, text=True, encoding="utf-8", timeout=300)
-    final = json.loads(proc.stdout)
-    v = final.get("structured_output") or json.loads(final["result"])
+    v, final = parse_cli(proc)
     res = {"run_id": rec["run_id"], "judge_model": JUDGE_MODEL, "input_sha256": key(text), "verdict": v["verdict"],
            "reason": v["reason"], "cost_usd": final.get("total_cost_usd")}
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -99,10 +150,11 @@ def main() -> int:
         if os.path.exists(jp):
             with open(jp, encoding="utf-8") as f:
                 cur = json.load(f)
-        if not cur or cur.get("input_sha256") != k:
+        problems = ["missing"] if not cur else saved_problems(cur, rec, k)
+        if problems:
             todo.append((rec, case, jp))
+            bad.append(f"{os.path.relpath(jp, ROOT)}: {'; '.join(problems)}")
     if a.verify:
-        bad += [f"stale or missing verdict {os.path.relpath(jp, ROOT)}" for _, _, jp in todo]
         for b in bad[:30]:
             print("  " + b)
         print(f"{len(bad)} problem(s)")

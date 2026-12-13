@@ -15,7 +15,7 @@
  ],
  "prompt": "What routes is our Toronto cloud router learning, and over which connection?",
  "repeat": 3,
- "inputs_sha256": "788a84e8e7eeb2ed0f48820fee65d911981ba296e45885397f1eff92d1c7e01d",
+ "inputs_sha256": "21b1b75edddeed9abc7731180d0e6c4c28e61cf5cb10d564860bd4b877772b38",
  "started_at": "2026-12-13T13:43:13+00:00",
  "wall_ms": 9099,
  "model": "claude-sonnet-5-5",

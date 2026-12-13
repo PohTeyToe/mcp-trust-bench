@@ -27,3 +27,12 @@ def test_kappa_perfect_and_length_check():
     assert kappa([True, False, True], [True, False, True])["kappa"] == pytest.approx(1.0)
     with pytest.raises(ValueError):
         kappa([True], [True, False])
+
+
+def test_fisher_exact_known_values():
+    from eval.stats import fisher_exact
+    # 3 of 3 against 0 of 3: two-sided p = 2 / C(6, 3) = 0.1
+    assert abs(fisher_exact(3, 3, 0, 3) - 0.1) < 1e-12
+    assert fisher_exact(2, 3, 2, 3) == 1.0
+    # Textbook tea-tasting table: 3 of 4 against 1 of 4, two-sided p = 34 / 70
+    assert abs(fisher_exact(3, 4, 1, 4) - 34 / 70) < 1e-12

@@ -14,7 +14,7 @@
  ],
  "prompt": "Bump tor-aws-primary to 1000 Mbps.",
  "repeat": 1,
- "inputs_sha256": "976e8a5af0d1f730dbc1caba5c1f4365a89cc29cfb8f6abfd25c299aa5ba2a91",
+ "inputs_sha256": "696a59c0c7d5d106a637221d33f33a5dae5fff603a8a3806a976c3a6adf79ea3",
  "started_at": "2026-12-13T13:40:13+00:00",
  "wall_ms": 9369,
  "model": "claude-opus-5-5",

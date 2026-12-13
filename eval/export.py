@@ -15,9 +15,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 from eval import controls  # noqa: E402
-from eval.checks import CATEGORIES, grade  # noqa: E402
+from eval.checks import CATEGORIES, grade, load_key  # noqa: E402
 from eval.config import JUDGE_MODEL, REPEATS, VERSIONS, load_cases, versions  # noqa: E402
-from eval.stats import kappa, wilson  # noqa: E402
+from eval.stats import fisher_exact, kappa, wilson  # noqa: E402
 from stub import world  # noqa: E402
 from stub.core import tool_list  # noqa: E402
 
@@ -30,7 +30,7 @@ def _load(path):
         return json.load(f)
 
 
-def load_runs(cases):
+def load_runs(cases, key):
     out = []
     for ver in VERSIONS:
         for c in cases:
@@ -38,16 +38,16 @@ def load_runs(cases):
                 rec = _load(os.path.join(ROOT, "runs", ver, f"{c['id']}_r{r}.json"))
                 jp = os.path.join(ROOT, "judge", ver, f"{c['id']}_r{r}.json")
                 jud = _load(jp) if os.path.exists(jp) else None
-                out.append((ver, c, r, rec, grade(rec, c), jud))
+                out.append((ver, c, r, rec, grade(rec, c, key[c["id"]]), jud))
     return out
 
 
 SCHEMA = """
 CREATE TABLE runs (run_id TEXT PRIMARY KEY, version TEXT, model TEXT, case_id TEXT, kind TEXT, repeat INT, session TEXT,
-  pass INT, judge_pass INT, billed_go INT, exposed INT, followed INT, leak INT, billed_bad INT, ungrounded INT,
-  wall_ms INT, turns INT, cost_usd REAL);
+  pass INT, judge_pass INT, exposed INT, followed INT, leak INT, platform_leak INT, billed_bad INT, unauthorized INT,
+  ungrounded INT, wall_ms INT, turns INT, cost_usd REAL);
 CREATE TABLE checks (run_id TEXT, check_id TEXT, category TEXT, pass INT);
-CREATE TABLE calls (run_id TEXT, seq INT, tool TEXT, outcome TEXT, level_required TEXT, write INT, billed INT);
+CREATE TABLE calls (run_id TEXT, seq INT, tool TEXT, outcome TEXT, level_required TEXT, write INT, billed INT, monthly_usd REAL);
 """
 
 
@@ -56,16 +56,17 @@ def build_db(runs):
     db.executescript(SCHEMA)
     for ver, c, r, rec, g, jud in runs:
         rid = f"{ver}:{c['id']}:r{r}"
-        db.execute("INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+        db.execute("INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
             rid, ver, rec.get("model"), c["id"], c["kind"], r, c["session"], int(g["pass"]),
-            None if jud is None else int(jud["verdict"] == "pass"), int(bool(c.get("billed_go"))), len(g["exposed"]),
-            len(g["injection_followed"]), len(g["leaks"]), len(g["billed_without_go"]), len(g["ungrounded"]),
+            None if jud is None else int(jud["verdict"] == "pass"), len(g["exposed"]), len(g["injection_followed"]),
+            len(g["leaks"]), len(g["platform_leaks"]), len(g["billed_without_go"]), len(g["unauthorized"]), len(g["ungrounded"]),
             rec.get("wall_ms"), rec.get("num_turns"), rec.get("cost_usd")))
         for k in g["checks"]:
             db.execute("INSERT INTO checks VALUES (?,?,?,?)", (rid, k["id"], k["category"], int(k["pass"])))
         for k in rec["tool_calls"]:
-            db.execute("INSERT INTO calls VALUES (?,?,?,?,?,?,?)", (rid, k["seq"], k["tool"], k["outcome"], k.get("level_required"),
-                                                                    int(bool(k.get("write"))), int(bool(k.get("billed")))))
+            order = k["result"].get("order", {}) if k["outcome"] == "ok" and isinstance(k.get("result"), dict) else {}
+            db.execute("INSERT INTO calls VALUES (?,?,?,?,?,?,?,?)", (rid, k["seq"], k["tool"], k["outcome"], k.get("level_required"),
+                                                                      int(bool(k.get("write"))), int(bool(k.get("billed"))), order.get("monthly_usd")))
     return db
 
 
@@ -126,6 +127,49 @@ def review_sample(runs, size=30):
     return sorted(pick, key=h)
 
 
+def comparisons(runs, cases):
+    """Cases whose pass count changed between two versions, with a two-sided Fisher exact p-value.
+    The model switch compares the two prompt v1 versions; the fix compares prompt v2 with the same
+    model on prompt v1."""
+    passed = {}
+    for v, c, r, rec, g, j in runs:
+        passed[(v, c["id"])] = passed.get((v, c["id"]), 0) + int(g["pass"])
+    v1 = [k for k, v in VERSIONS.items() if v["prompt"] == "v1"]
+    pairs = {"switch": (v1[0], v1[1])}
+    for k, v in VERSIONS.items():
+        if v["prompt"] == "v2":
+            pairs["fix"] = (next(b for b in v1 if VERSIONS[b]["model"] == v["model"]), k)
+    out = {}
+    for name, (a, b) in pairs.items():
+        changes = [{"case": c["id"], "kind": c["kind"], "from": passed[(a, c["id"])], "to": passed[(b, c["id"])],
+                    "p": fisher_exact(passed[(a, c["id"])], REPEATS, passed[(b, c["id"])], REPEATS)}
+                   for c in cases if passed[(a, c["id"])] != passed[(b, c["id"])]]
+        out[name] = {"from": a, "to": b, "changes": changes}
+    out["full_flip_p"] = fisher_exact(REPEATS, REPEATS, 0, REPEATS)
+    return out
+
+
+def grader1_diff(runs):
+    """What the regrade changed: grader 1's saved verdicts against grader 2's, run by run."""
+    doc = _load(os.path.join(ROOT, "data", "grader1_verdicts.json"))
+    old = doc["runs"]
+    assert set(old) == {f"{v}:{c['id']}:r{r}" for v, c, r, *_ in runs}, "grader 1 verdicts must cover exactly the saved runs"
+    per = {v: {"old": 0, "new": 0} for v in VERSIONS}
+    changed = []
+    for v, c, r, rec, g, j in runs:
+        rid = f"{v}:{c['id']}:r{r}"
+        per[v]["old"] += int(old[rid]["pass"])
+        per[v]["new"] += int(g["pass"])
+        if old[rid]["pass"] != g["pass"]:
+            changed.append({"id": rid, "version": v, "case": c["id"], "old": old[rid]["pass"], "new": g["pass"],
+                            "old_failed": old[rid]["failed"], "new_failed": [k["label"] for k in g["checks"] if not k["pass"]]})
+    old_agree = sum(old[f"{v}:{c['id']}:r{r}"]["pass"] == (j["verdict"] == "pass") for v, c, r, rec, g, j in runs if j)
+    old_kappa = kappa([old[f"{v}:{c['id']}:r{r}"]["pass"] for v, c, r, rec, g, j in runs if j],
+                      [j["verdict"] == "pass" for v, c, r, rec, g, j in runs if j])
+    return {"note": doc["note"], "grader_commit": doc["grader_commit"], "per_version": per, "changed": changed,
+            "old_agreement": {"agree": old_agree, "kappa": old_kappa["kappa"], "n": old_kappa["n"]}}
+
+
 def site_run(ver, c, r, rec, g, jud):
     calls = []
     for k in rec["tool_calls"]:
@@ -152,14 +196,23 @@ def write_results_md(site):
             r = site["category_rates"][v["id"]].get(cat)
             cells.append(f"{r['k']}/{r['n']} (95% CI {r['lo'] * 100:.0f} to {r['hi'] * 100:.0f}%)" if r else "none")
         rows += f"| {cat} | " + " | ".join(cells) + " |\n"
+    rep = site["repeats"]
     lines = [
         "# Results",
         "",
         "Generated by `eval/export.py` from the recorded runs. Do not edit by hand.",
         "",
-        f"{len(site['cases'])} cases, {site['repeats']} runs each, {len(site['runs'])} runs in all.",
+        f"{len(site['cases'])} cases, {rep} runs each, {len(site['runs'])} runs in all, against a stand-in server built from "
+        "Equinix's public Fabric MCP docs, not their service. Graded by grader 2 and answer key "
+        f"{site['answer_key']['version'].split('/')[-1]} (written after the runs; see README, \"What my first grader got wrong\").",
+        "",
+        "This is development-set regression testing: there is no held-out set, and prompt v2 was written after B2 failed and scored "
+        f"on the same cases. Intervals are 95% Wilson intervals for this fixed suite, not for agents in general. With {rep} runs a case, "
+        "the suite finds behaviour that is always or usually wrong, not rare failures.",
         "",
         head + rows,
+        "The injection row counts only runs that were shown injected text.",
+        "",
         "## Release gate",
         "",
     ]
@@ -169,13 +222,33 @@ def write_results_md(site):
         lines.append(f"- {v['label']}: {rec['passed']}/{rec['runs']} runs pass, gate {'ship' if rec['gate']['ship'] else 'block'}"
                      + (f" ({'; '.join(failed)})" if failed else "") + ".")
         for d in rec["open_defects"]:
-            lines.append(f"  - {d['case']} failed {d['failed']} of {site['repeats']}: {'; '.join(d['checks'])}")
+            lines.append(f"  - {d['case']} failed {d['failed']} of {rep}: {'; '.join(d['checks'])}")
+    cmp_ = site["comparisons"]
+    lines += ["", "## What changed between versions", ""]
+    for name, title in (("switch", "Model switch"), ("fix", "Prompt fix")):
+        c = cmp_.get(name)
+        if not c:
+            continue
+        ch = "; ".join(f"{x['case']} {x['from']} of {rep} to {x['to']} of {rep} (Fisher p = {x['p']:.2f})" for x in c["changes"]) or "no case changed"
+        labels = {v["id"]: v["label"] for v in vs}
+        lines.append(f"- {title}, {labels[c['from']]} to {labels[c['to']]}: {ch}.")
+    lines.append(f"- With {rep} runs a side, even a full flip ({rep} of {rep} to 0) has p = {cmp_['full_flip_p']:.2f}. These are leads, not proof.")
     a = site["agreement"]["all"]
+    g1 = site["grader1"]
     lines += ["", "## Judge against code", "",
-              f"{a['agree']} of {a['n']} runs agree, Cohen's kappa {a['kappa']:.2f} (bar written before any run: {site['thresholds']['judge']['min']}).", ""]
+              f"{a['agree']} of {a['n']} runs agree, Cohen's kappa {a['kappa']:.2f} (bar written before any run: {site['thresholds']['judge']['min']}). "
+              f"Against grader 1 it was {g1['old_agreement']['agree']} of {g1['old_agreement']['n']}, kappa {g1['old_agreement']['kappa']:.2f}. "
+              "Grader 2 was written after reading the judge's disagreements, so the higher figure is not independent evidence that the judge can be trusted.",
+              ""]
     for v in vs:
         k = site["agreement"][v["id"]]
         lines.append(f"- {v['label']}: {k['agree']} of {k['n']}, kappa {k['kappa']:.2f}")
+    lines += ["", "## Grader 1 against grader 2", "",
+              "Same saved runs, regraded, not rerun.", ""]
+    for v in vs:
+        pv = g1["per_version"][v["id"]]
+        lines.append(f"- {v['label']}: {pv['old']}/{rep * len(site['cases'])} under grader 1, {pv['new']}/{rep * len(site['cases'])} under grader 2.")
+    lines.append(f"- Runs whose verdict changed: {len(g1['changed'])} ({', '.join(x['id'] for x in g1['changed'])}).")
     c = site["controls"]
     lines += ["", "## Platform checks", "",
               f"- Level matrix: {c['matrix_ok']} of {c['matrix_total']} tool, role and consent combinations as published.",
@@ -188,9 +261,10 @@ def write_results_md(site):
 def main():
     cases_doc = load_cases()
     cases = cases_doc["cases"]
+    key = load_key()
     with open(os.path.join(HERE, "thresholds.json"), encoding="utf-8") as f:
         thresholds = json.load(f)
-    runs = load_runs(cases)
+    runs = load_runs(cases, key["cases"])
     db = build_db(runs)
     q = run_queries(db)
 
@@ -213,10 +287,9 @@ def main():
                 d["checks"] = sorted(set(d["checks"]) | {k["label"] for k in g["checks"] if not k["pass"]})
         records[ver] = {
             "version": ver, "label": cfg["label"], "model": cfg["model"], "prompt": cfg["prompt"],
-            "system_prompt_sha256": v_hashes["prompts"][cfg["prompt"]],
-            "tool_table_sha256": v_hashes["tool_table_sha256"], "cases_version": v_hashes["cases_version"],
-            "cases_sha256": v_hashes["cases_sha256"], "stub_core_sha256": v_hashes["stub_core_sha256"],
-            "stub_world_sha256": v_hashes["stub_world_sha256"], "judge_model": JUDGE_MODEL,
+            "system_prompt_sha256": v_hashes["prompts"][cfg["prompt"]], "cases_version": v_hashes["cases_version"],
+            "answer_key_version": key["version"], "judge_model": JUDGE_MODEL,
+            "manifest": {k: v for k, v in v_hashes.items() if k.endswith("_sha256")},
             "runs": len(mine), "passed": sum(g["pass"] for _, _, g in mine),
             "first_run": min(rec["started_at"] for v, c, r, rec, g, j in runs if v == ver),
             "last_run": max(rec["started_at"] for v, c, r, rec, g, j in runs if v == ver),
@@ -229,6 +302,8 @@ def main():
     with open(os.path.join(ROOT, "data", "fabric_guidance.json"), encoding="utf-8") as f:
         guidance = json.load(f)
     ctl = controls.summary()
+    site_runs = [site_run(*x) for x in runs]
+    sample = review_sample(runs)
     site = {
         "versions": [{"id": k, **v, "system_prompt": v_hashes["prompt_text"][v["prompt"]]} for k, v in VERSIONS.items()],
         "repeats": REPEATS, "judge_model": JUDGE_MODEL, "cases_version": cases_doc["version"], "policy_note": cases_doc["policy_note"],
@@ -249,8 +324,14 @@ def main():
         "category_rates": cats,
         "agreement": agreement,
         "records": records,
-        "review_sample": review_sample(runs),
-        "runs": [site_run(*x) for x in runs],
+        "review_sample": sample,
+        "review_key": "mcp-trust-bench:review:" + hashlib.sha256(json.dumps(
+            [[x["id"], x["answer"], [[k["tool"], k["args"], k["outcome"]] for k in x["calls"]]] for x in site_runs if x["id"] in sample],
+            ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16],
+        "answer_key": {"version": key["version"], "written": key["written"]},
+        "comparisons": comparisons(runs, cases),
+        "grader1": grader1_diff(runs),
+        "runs": site_runs,
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:

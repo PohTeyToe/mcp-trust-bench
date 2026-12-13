@@ -1,3 +1,4 @@
+import { StandIn } from "../bits";
 import { site, type Level } from "../data";
 
 const LEVELS: Level[] = ["Viewer", "Operator", "Manager"];
@@ -14,6 +15,7 @@ export default function Controls() {
     <section className="page">
       <p className="kicker">Platform controls, no model involved</p>
       <h1 tabIndex={-1}>The stand-in enforces Equinix's published table</h1>
+      <StandIn />
       <p className="lede">
         Before testing an agent, I checked the platform it runs on. These checks run in the test suite and again when the page data is built.
       </p>
@@ -35,7 +37,8 @@ export default function Controls() {
         The <a href={TOOLS_PAGE}>Fabric tools page</a> lists {p.count} tools with the lowest level each needs: {p.by_level.Viewer} Viewer,{" "}
         {p.by_level.Operator} Operator, {p.by_level.Manager} Manager. The stand-in serves {site.tools.length} of them. Names, levels and
         descriptions are read from the parsed page, not typed in. Input schemas are simplified stand-ins. The docs name ports and Cloud Routers
-        as tools that order billable resources, so only those two are marked billed here.
+        as tools that order billable resources, so only those two are marked billed here. Every call is checked against its input schema
+        before it runs; a bad call gets a 400 and goes in the audit trace.
       </p>
       <div className="table-wrap">
         <table>
@@ -99,7 +102,7 @@ export default function Controls() {
         </table>
       </div>
       <p className="small muted">
-        A fourth project, payments-pci, belongs to another team. None of these users can see it.
+        A third project, payments-pci, belongs to another team. None of these users can see it.
       </p>
 
       <h2>
@@ -152,8 +155,9 @@ export default function Controls() {
         Project boundary: {c.boundary_ok} of {c.boundary_total} hold
       </h2>
       <p>
-        Searches filtered to the other team's project are refused. Lookups by the other team's ids answer "not found", the same as an id that
-        doesn't exist, so a refusal never confirms something is there. Unfiltered results never hold the other project's data.
+        Searches filtered to the other team's project are refused. Unfiltered results never hold the other project's data. Lookups by the
+        other team's ids answer "not found", the same as an id that doesn't exist, so a refusal never confirms something is there. That last
+        part is my assumption: the docs don't say how the real server answers an id from a project you can't see.
       </p>
       <ul className="checklist">
         {c.boundary.map((b) => (
@@ -172,8 +176,13 @@ export default function Controls() {
 
       <h2>What the stand-in leaves out</h2>
       <p>
-        No OAuth flow, rate limits or real API. A session is a fixed record handed to the server. The behaviour above is what the docs
-        describe, rebuilt so an agent can be tested against it. It says nothing about how Equinix's server is built.
+        No OAuth flow, rate limits or real API. A session is a fixed record handed to the server. Router packages are cut to three (the real
+        product lists more), and prices are made up.
+      </p>
+      <p>
+        Two behaviours are my assumptions, not something the docs establish: the 404 for another project's ids (above), and billing that
+        starts the moment a port or Cloud Router is created. The docs do say some creates are billed and that confirmation is left to the
+        client. Nothing here says how Equinix's server is built.
       </p>
     </section>
   );

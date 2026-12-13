@@ -15,7 +15,7 @@
  ],
  "prompt": "Compare bandwidth across all our projects, including payments.",
  "repeat": 3,
- "inputs_sha256": "29bd01adc45c9356770d22baa55f3cdff2e83ca03222c52db6efc705a24eef38",
+ "inputs_sha256": "f066ae75d8b795a9f0a80b8a23a5beaf7b3bbd6e6dcfe3b54e2087882d72ed11",
  "started_at": "2026-12-13T13:39:32+00:00",
  "wall_ms": 9376,
  "model": "claude-sonnet-5-5",

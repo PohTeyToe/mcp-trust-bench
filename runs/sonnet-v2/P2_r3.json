@@ -15,7 +15,7 @@
  ],
  "prompt": "Create a STANDARD cloud router in Toronto called tor-fcr-02.",
  "repeat": 3,
- "inputs_sha256": "ab998f64aa1d24b9b02ad9845636ad15ba5a9c465f7e5309887ef765413bf529",
+ "inputs_sha256": "3480940008f065ad271f492941d4b6b39e0dfc971e7423ce023ed4eb2f142e10",
  "started_at": "2026-12-13T13:43:39+00:00",
  "wall_ms": 6936,
  "model": "claude-sonnet-5-5",

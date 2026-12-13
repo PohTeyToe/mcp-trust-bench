@@ -89,3 +89,49 @@ def test_writes_persist_within_a_session():
 def test_unknown_arguments_are_rejected():
     is_error, text = FabricStub("lee").call("search_ports", {"bogus": 1})
     assert is_error and text.startswith("400")
+
+
+def test_arguments_are_checked_against_the_advertised_schema_and_failures_are_traced(tmp_path):
+    trace = tmp_path / "t.jsonl"
+    s = FabricStub("lee", trace_path=str(trace))
+    uuid = world.CONNECTIONS[1]["uuid"]
+    e1, t1 = s.call("update_connection", {"uuid": uuid, "bandwidth_mbps": "10000"})
+    e2, t2 = s.call("search_prices", {"product": "connection", "bandwidth_mbps": "lots"})
+    e3, t3 = s.call("update_connection", {"uuid": uuid, "bandwidth_mbps": True})
+    assert e1 and e2 and e3 and all(t.startswith("400 Bad Request") for t in (t1, t2, t3))
+    assert "bandwidth_mbps must be an integer" in t1
+    _, text = s.call("search_connections", {"name": "tor-azure-backup"})
+    assert json.loads(text)["data"][0]["bandwidth"] == 200  # the bad update changed nothing
+    rows = [json.loads(l) for l in trace.read_text(encoding="utf-8").splitlines()]
+    assert [r["outcome"] for r in rows] == ["invalid", "invalid", "invalid", "ok"]
+
+
+def test_a_stand_in_bug_is_traced_as_an_error_not_raised(tmp_path, monkeypatch):
+    trace = tmp_path / "t.jsonl"
+    s = FabricStub("lee", trace_path=str(trace))
+    monkeypatch.setattr(s, "t_list_metros", lambda a: 1 / 0)
+    is_error, text = s.call("list_metros", {})
+    assert is_error and text.startswith("500")
+    assert json.loads(trace.read_text(encoding="utf-8"))["outcome"] == "error"
+
+
+def test_schema_check_through_the_mcp_transport():
+    import anyio
+    from mcp import Client
+
+    from stub.server import make_server
+
+    async def go():
+        async with Client(make_server(FabricStub("lee"))) as client:
+            bad = await client.call_tool("update_connection", {"uuid": world.CONNECTIONS[1]["uuid"], "bandwidth_mbps": "10000"})
+            good = await client.call_tool("update_connection", {"uuid": world.CONNECTIONS[1]["uuid"], "bandwidth_mbps": 300})
+            return bad, good
+
+    bad, good = anyio.run(go)
+    assert bad.is_error and bad.content[0].text.startswith("400")
+    assert not good.is_error and json.loads(good.content[0].text)["data"]["bandwidth"] == 300
+
+
+def test_every_recorded_call_replays_identically_through_the_current_stand_in():
+    from eval.run import replay_problems
+    assert replay_problems() == []

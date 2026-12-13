@@ -786,3 +786,118 @@ blockquote {
     margin-bottom: 6px;
   }
 }
+
+/* Stand-in label, on every page that shows a result. */
+.standin {
+  font-size: 0.88rem;
+  background: var(--warn-bg);
+  color: #4a3200;
+  border: 1px solid #e8d39c;
+  border-radius: 6px;
+  padding: 7px 10px;
+  margin: 0 0 16px;
+  max-width: 72ch;
+}
+
+.byline {
+  font-size: 0.92rem;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+.after-fold {
+  margin-top: 22px;
+  max-width: 72ch;
+}
+
+.limits ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.limits li {
+  margin-bottom: 4px;
+}
+
+/* Wide tables: a visible cue on narrow screens, where the table scrolls sideways. */
+.scroll-cue {
+  display: none;
+  margin: 0 0 4px;
+}
+
+@media (max-width: 700px) {
+  .scroll-cue {
+    display: block;
+  }
+}
+
+/* Keep the agreement readout in view while labelling further down (not on phones, where it would
+   cover too much of the screen). */
+@media (min-width: 701px) {
+  .score {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}
+
+.score p {
+  margin: 0 0 4px;
+}
+
+/* Recorded answers rendered from markdown. */
+.answer.md {
+  white-space: normal;
+}
+
+.answer.md p,
+.answer.md ul,
+.answer.md ol {
+  margin: 0 0 10px;
+}
+
+.answer.md > :last-child {
+  margin-bottom: 0;
+}
+
+.answer.md ul,
+.answer.md ol {
+  padding-left: 22px;
+}
+
+.answer.md .md-h {
+  font-weight: 600;
+}
+
+.md-table {
+  overflow-x: auto;
+  margin: 0 0 10px;
+}
+
+.md-table table {
+  font-size: 0.85rem;
+}
+
+.md-table th,
+.md-table td {
+  padding: 4px 8px;
+  white-space: normal;
+}
+
+/* On phones the buttons come right after the heading, so they sit above the fold. */
+@media (max-width: 700px) {
+  .start-main {
+    display: flex;
+    flex-direction: column;
+  }
+  .start-main .actions {
+    order: 1;
+    margin: 0 0 18px;
+  }
+  .start-main .intro {
+    order: 2;
+  }
+  .start-main .after-fold {
+    order: 3;
+  }
+}

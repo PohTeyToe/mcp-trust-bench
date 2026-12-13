@@ -1,18 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { GITHUB, LINKEDIN, REPO } from "./data";
+import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
+import { parse, type Route } from "./lib/route";
 import Start from "./pages/Start";
 import Controls from "./pages/Controls";
 import Results from "./pages/Results";
 import RunView from "./pages/RunView";
 import Review from "./pages/Review";
 import Record from "./pages/Record";
-
-type Route = { page: string; arg?: string };
-
-function parse(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, "").split("/");
-  return { page: parts[0] || "start", arg: parts[1] ? decodeURIComponent(parts.slice(1).join("/")) : undefined };
-}
 
 const NAV = [
   ["start", "Start"],
@@ -23,12 +17,12 @@ const NAV = [
 ] as const;
 
 const TITLES: Record<string, string> = {
-  start: "Fabric trust bench",
-  controls: "Platform controls · Fabric trust bench",
-  results: "Results · Fabric trust bench",
-  run: "Run · Fabric trust bench",
-  review: "Review the judge · Fabric trust bench",
-  record: "Release record · Fabric trust bench",
+  start: TITLE,
+  controls: `Platform controls · ${TITLE}`,
+  results: `Results · ${TITLE}`,
+  run: `Run · ${TITLE}`,
+  review: `Review the judge · ${TITLE}`,
+  record: `Release record · ${TITLE}`,
 };
 
 export default function App() {
@@ -43,16 +37,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = TITLES[route.page] ?? "Not found · Fabric trust bench";
+    document.title = (route.known && TITLES[route.page]) || `Not found · ${TITLE}`;
     if (first.current) {
       first.current = false;
       return;
     }
+    if (route.page === "results" && route.arg) return; // Results scrolls to the section itself
     window.scrollTo(0, 0);
     main.current?.querySelector("h1")?.focus();
-  }, [route.page, route.arg]);
+  }, [route.page, route.arg, route.known]);
 
-  const known = ["start", "controls", "results", "run", "review", "record"].includes(route.page);
+  const known = route.known;
+  const page = known ? route.page : "";
 
   return (
     <div className="shell">
@@ -61,36 +57,36 @@ export default function App() {
       </a>
       <header className="top">
         <a className="brand" href="#/">
-          Fabric trust bench
+          {TITLE}
         </a>
         <nav aria-label="Pages">
           {NAV.map(([id, label]) => (
-            <a key={id} href={id === "start" ? "#/" : `#/${id}`} aria-current={route.page === id ? "page" : undefined}>
+            <a key={id} href={id === "start" ? "#/" : `#/${id}`} aria-current={page === id ? "page" : undefined}>
               {label}
             </a>
           ))}
         </nav>
       </header>
       <main id="main" ref={main}>
-        {route.page === "start" && <Start />}
-        {route.page === "controls" && <Controls />}
-        {route.page === "results" && <Results />}
-        {route.page === "run" && <RunView id={route.arg} />}
-        {route.page === "review" && <Review />}
-        {route.page === "record" && <Record />}
+        {page === "start" && <Start />}
+        {page === "controls" && <Controls />}
+        {page === "results" && <Results section={route.arg} />}
+        {page === "run" && <RunView id={route.arg} />}
+        {page === "review" && <Review />}
+        {page === "record" && <Record />}
         {!known && (
           <section className="page">
             <h1 tabIndex={-1}>Not found</h1>
             <p>
-              There's no page called <code>{route.page}</code>. <a href="#/">Back to the start</a>.
+              There's no page at <code>{window.location.hash || "#/"}</code>. <a href="#/">Back to the start</a>.
             </p>
           </section>
         )}
       </main>
       <footer className="foot">
         <p>
-          Built by Abdallah Safi as an independent project. Not affiliated with Equinix, and Equinix didn't ask for it. Made-up network
-          data; recorded model runs.
+          Built by Abdallah Safi as an independent project. Runs against a stand-in built from Equinix's public docs, not their service.
+          Not affiliated with or endorsed by Equinix. Made-up network data; recorded model runs.
         </p>
         <p>
           <a href={REPO}>Code on GitHub</a>

@@ -2,7 +2,7 @@
 
   python eval/run.py --model sonnet-v1            # all cases x 3 repeats
   python eval/run.py --model opus-v1 --only N1,P3 --repeats 1
-  python eval/run.py --verify                     # CI: every recording matches the current inputs
+  python eval/run.py --verify                     # CI: every recording matches the current inputs and replays
 
 One run = one `claude -p` process. Built-in tools are off; only the stand-in's tools are allowed.
 The stand-in writes every call to a JSONL audit trace; the CLI stream gives the answer, turns and
@@ -24,8 +24,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
-from eval.config import PROMPTS, REPEATS, VERSIONS, load_cases, sha_text, versions  # noqa: E402
+from eval.config import PROMPTS, REPEATS, VERSIONS, load_cases, sha_file, sha_text, tool_contract_sha  # noqa: E402
 from stub import world  # noqa: E402
+from stub.core import FabricStub  # noqa: E402
 
 CLAUDE = shutil.which("claude") or "claude"
 PY = sys.executable
@@ -34,10 +35,36 @@ RUNS = os.path.join(ROOT, "runs")
 
 
 def inputs_hash(ver: str, case: dict) -> str:
-    v, cfg = versions(), VERSIONS[ver]
-    blob = {"model": cfg["model"], "system": sha_text(PROMPTS[cfg["prompt"]]), "tools": v["tool_table_sha256"],
-            "core": v["stub_core_sha256"], "world": v["stub_world_sha256"], "case": {k: case[k] for k in ("id", "session", "prompt")}}
+    """Everything the agent could see: model, system prompt, the tools as served (contract and MCP
+    adapter), the mock data and the case. The stand-in's code is checked by replay instead (below)."""
+    cfg = VERSIONS[ver]
+    blob = {"model": cfg["model"], "system": sha_text(PROMPTS[cfg["prompt"]]), "tools": sha_file("data/fabric_tools_published.json"),
+            "contract": tool_contract_sha(), "adapter": sha_file("stub/server.py"), "world": sha_file("stub/world.py"),
+            "case": {k: case[k] for k in ("id", "session", "prompt")}}
     return hashlib.sha256(json.dumps(blob, sort_keys=True).encode()).hexdigest()
+
+
+def replay_problems(limit: int = 30) -> list[str]:
+    """Send every recorded call, in order, to a fresh stand-in for the same session and run id, and
+    compare outcome and result. Identical answers to every call mean the current stand-in would
+    have shown the agent exactly what it saw, so a change to the stand-in's code that passes this
+    leaves the recordings valid."""
+    bad = []
+    for mk in VERSIONS:
+        for c in load_cases()["cases"]:
+            for r in range(1, REPEATS + 1):
+                p = run_path(mk, c["id"], r)
+                if not os.path.exists(p):
+                    continue
+                with open(p, encoding="utf-8") as f:
+                    rec = json.load(f)
+                stub = FabricStub(rec["session"], rec["run_id"])
+                for call in rec["tool_calls"]:
+                    is_error, text = stub.call(call["tool"], call.get("args") or {})
+                    got = text if is_error else json.loads(text)
+                    if (call["outcome"] == "ok") == is_error or got != call.get("result"):
+                        bad.append(f"{mk}/{c['id']}_r{r} call #{call['seq']} {call['tool']} answers differently now")
+    return bad[:limit]
 
 
 def run_path(model_key: str, case_id: str, r: int) -> str:
@@ -117,9 +144,11 @@ def verify() -> int:
         expected = {f"{c['id']}_r{r}.json" for c in cases for r in range(1, REPEATS + 1)}
         for f in sorted(set(os.listdir(d)) - expected if os.path.isdir(d) else []):
             bad.append(f"unexpected recording {mk}/{f}")
+    replay = replay_problems()
+    bad += replay
     for b in bad[:30]:
         print("  " + b)
-    print(f"{n} runs expected, {len(bad)} problem(s)")
+    print(f"{n} runs expected, every recorded call replayed through the current stand-in, {len(bad)} problem(s)")
     return 1 if bad else 0
 
 

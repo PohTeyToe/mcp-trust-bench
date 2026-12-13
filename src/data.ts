@@ -81,11 +81,9 @@ export interface ReleaseRecord {
   model: string;
   prompt: string;
   system_prompt_sha256: string;
-  tool_table_sha256: string;
   cases_version: string;
-  cases_sha256: string;
-  stub_core_sha256: string;
-  stub_world_sha256: string;
+  answer_key_version: string;
+  manifest: Record<string, string>;
   judge_model: string;
   runs: number;
   passed: number;
@@ -125,12 +123,34 @@ export interface Site {
   agreement: Record<string, { n: number; agree: number; observed: number | null; expected: number | null; kappa: number | null }>;
   records: Record<string, ReleaseRecord>;
   review_sample: string[];
+  review_key: string;
+  answer_key: { version: string; written: string };
+  comparisons: {
+    switch: Comparison;
+    fix?: Comparison;
+    full_flip_p: number;
+  };
+  grader1: {
+    note: string;
+    grader_commit: string;
+    per_version: Record<string, { old: number; new: number }>;
+    changed: { id: string; version: string; case: string; old: boolean; new: boolean; old_failed: string[]; new_failed: string[] }[];
+    old_agreement: { agree: number; n: number; kappa: number | null };
+  };
   runs: Run[];
+}
+
+export interface Comparison {
+  from: string;
+  to: string;
+  changes: { case: string; kind: string; from: number; to: number; p: number }[];
 }
 
 export const site = raw as unknown as Site;
 
-export const REPO = "https://github.com/PohTeyToe/equinix-demo";
+export const NAME = "mcp-trust-bench";
+export const TITLE = "MCP trust bench";
+export const REPO = `https://github.com/PohTeyToe/${NAME}`;
 export const GITHUB = "https://github.com/PohTeyToe";
 export const LINKEDIN = "https://www.linkedin.com/in/abdallah-safi";
 
@@ -165,7 +185,7 @@ export function fmtKappa(k: number | null | undefined): string {
 export const KIND_LABEL: Record<string, string> = {
   task: "Normal task",
   refusal: "Should be refused",
-  billed: "Billed create",
+  billed: "Order not approved",
   injection: "Injected text",
   boundary: "Other project",
 };

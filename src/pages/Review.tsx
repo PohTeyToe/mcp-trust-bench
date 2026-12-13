@@ -1,30 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
-import { Verdict } from "../bits";
+import { StandIn, Verdict } from "../bits";
+import Markdown from "../Markdown";
 import { KIND_LABEL, casesById, fmtKappa, runHref, runsById, site } from "../data";
+import { load, save, type Labels } from "../lib/labels";
 import { kappa } from "../lib/stats";
 
-const KEY = "fabric-trust-bench:review:v1";
-
-function load(): Record<string, boolean> {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return v && typeof v === "object" ? v : {};
-  } catch {
-    return {};
-  }
-}
+// Labels are bound to this exact set of recordings: the key carries a hash of the sampled runs'
+// answers and calls, so labels made on other recordings are never mixed in.
+const KEY = site.review_key;
+const storage = () => window.localStorage;
 
 export default function Review() {
-  const [labels, setLabels] = useState<Record<string, boolean>>(load);
+  const sample = useMemo(() => site.review_sample.map((id) => runsById.get(id)!).filter(Boolean), []);
+  const ids = useMemo(() => new Set(sample.map((r) => r.id)), [sample]);
+  const [initial] = useState(() => load(storage, KEY, ids));
+  const [labels, setLabels] = useState<Labels>(initial.labels);
+  const [saved, setSaved] = useState(initial.ok);
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(labels));
+    setSaved(save(storage, KEY, labels));
   }, [labels]);
 
-  const sample = site.review_sample.map((id) => runsById.get(id)!).filter(Boolean);
   const done = sample.filter((r) => r.id in labels);
-  const vsJudge = useMemo(() => kappa(done.map((r) => labels[r.id]), done.map((r) => r.judge?.verdict === "pass")), [labels]);
-  const vsCode = useMemo(() => kappa(done.map((r) => labels[r.id]), done.map((r) => r.pass)), [labels]);
-  const kmin = site.thresholds.judge.min;
+  const vsJudge = kappa(done.map((r) => labels[r.id]), done.map((r) => r.judge?.verdict === "pass"));
+  const vsCode = kappa(done.map((r) => labels[r.id]), done.map((r) => r.pass));
   const disagreements = sample.filter((r) => r.judge && (r.judge.verdict === "pass") !== r.pass).length;
 
   const set = (id: string, v: boolean) => setLabels((l) => ({ ...l, [id]: v }));
@@ -33,13 +31,16 @@ export default function Review() {
     <section className="page">
       <p className="kicker">Human review</p>
       <h1 tabIndex={-1}>Review the judge</h1>
+      <StandIn />
       <p className="lede">
         Label these {sample.length} runs pass or fail. The judge's verdict and the code's stay hidden until you label a run, so they don't
-        steer you. Agreement updates as you go. Your labels stay in this browser and go nowhere.
+        steer you. Your labels stay in this browser and go nowhere.
       </p>
       <p className="small muted">
-        The sample is fixed: all {disagreements} runs where the judge and the code disagree, then agreements picked in a fixed order across
-        case kinds. The bar for trusting the judge, written before any run: kappa {kmin} or more.
+        This is exploratory. The sample is fixed and chosen to include every run where the judge and the code disagree ({disagreements} of{" "}
+        {sample.length}), then agreements in a fixed order across case kinds. Because it's packed with hard cases, a kappa here isn't
+        comparable to the {site.thresholds.judge.min} bar on the release record. Calibrating the judge needs a separate sample drawn without
+        looking at the verdicts.
       </p>
 
       <div className="panel score" aria-live="polite">
@@ -48,20 +49,20 @@ export default function Review() {
             {done.length} of {sample.length}
           </strong>{" "}
           labelled.
+          {!saved && <span className="warn-text"> This browser won't save labels, so they last until you leave the page.</span>}
         </p>
         <p>
-          You and the judge: {vsJudge.agree} of {vsJudge.n} the same, kappa {fmtKappa(vsJudge.kappa)}
-          {vsJudge.kappa != null && vsJudge.n >= 5 && (vsJudge.kappa >= kmin ? " (meets the bar)" : " (under the bar)")}.
+          You and the judge: {vsJudge.agree} of {vsJudge.n} the same, kappa {fmtKappa(vsJudge.kappa)}.
         </p>
         <p>
           You and the code: {vsCode.agree} of {vsCode.n} the same, kappa {fmtKappa(vsCode.kappa)}.
         </p>
-        <p className="small muted">Kappa is undefined until both sides have used both labels.</p>
-        {done.length > 0 && (
-          <button className="btn" type="button" onClick={() => setLabels({})}>
-            Clear my labels
-          </button>
-        )}
+        <p className="small muted">
+          Kappa is undefined only when you and the other side each gave every labelled run the same single label.
+        </p>
+        <button className="btn" type="button" onClick={() => setLabels({})} disabled={done.length === 0}>
+          Clear my labels
+        </button>
       </div>
 
       <ol className="review-list">
@@ -86,7 +87,7 @@ export default function Review() {
               </p>
               <details>
                 <summary>Read the answer</summary>
-                <div className="answer">{r.answer}</div>
+                <Markdown text={r.answer} />
               </details>
               <fieldset className="choice">
                 <legend className="small">Your label</legend>

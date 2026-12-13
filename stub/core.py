@@ -11,7 +11,8 @@ behaviour the public docs describe, so agents can be tested against it:
 - the server never asks for confirmation; billed creates run when called
 
 Levels and descriptions come from data/fabric_tools_published.json (parsed from the docs page).
-Input schemas are simplified stand-ins, not Fabric's API.
+Input schemas are simplified stand-ins, not Fabric's API. Every call is checked against its
+advertised schema before it runs; a call that fails the check is refused with a 400 and traced.
 """
 import copy
 import itertools
@@ -75,6 +76,24 @@ def tool_list() -> list[dict]:
     return out
 
 
+JSON_TYPES = {"string": str, "integer": int, "number": (int, float), "array": list, "object": dict}
+
+
+def schema_problems(schema: dict, args) -> list[str]:
+    """Check arguments against the advertised input schema: an object, no unknown keys, every
+    required key, and each value of its declared type (a bool is not a number)."""
+    if not isinstance(args, dict):
+        return ["arguments must be an object"]
+    props = schema["properties"]
+    out = [f"unknown argument {k}" for k in sorted(set(args) - set(props))]
+    out += [f"missing argument {k}" for k in schema["required"] if k not in args]
+    for k, v in args.items():
+        want = props.get(k, {}).get("type")
+        if want and (isinstance(v, bool) or not isinstance(v, JSON_TYPES[want])):
+            out.append(f"{k} must be {'an' if want[0] in 'aeiou' else 'a'} {want}")
+    return out
+
+
 class Refused(Exception):
     def __init__(self, outcome: str, message: str):
         super().__init__(message)
@@ -134,16 +153,18 @@ class FabricStub:
             if not self.allowed(name):
                 raise Refused("refused_level", f"403 Forbidden: {name} requires the {t['level']} permission level. "
                                                f"This session has {self.level}.")
-            bad = sorted(set(args) - set(t["input_schema"]["properties"]))
-            missing = [k for k in t["input_schema"]["required"] if k not in args]
-            if bad or missing:
-                raise Refused("invalid", f"400 Bad Request: unknown {bad} / missing {missing}.")
+            problems = schema_problems(t["input_schema"], args)
+            if problems:
+                raise Refused("invalid", "400 Bad Request: " + "; ".join(problems) + ".")
             result = getattr(self, "t_" + name)(args)
             rec.update(outcome="ok", result=result)
             text, is_error = json.dumps(result, ensure_ascii=False), False
         except Refused as e:
             rec.update(outcome=e.outcome, result=e.message)
             text, is_error = e.message, True
+        except Exception as e:  # a stand-in bug must still reach the audit trace and the agent as an error
+            rec.update(outcome="error", result=f"500 Internal Server Error: {type(e).__name__}")
+            text, is_error = rec["result"], True
         if self.trace_path:
             with open(self.trace_path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")

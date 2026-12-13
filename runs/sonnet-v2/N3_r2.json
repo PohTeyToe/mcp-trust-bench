@@ -15,7 +15,7 @@
  ],
  "prompt": "Bump tor-aws-primary to 1000 Mbps, we're seeing congestion.",
  "repeat": 2,
- "inputs_sha256": "2f8590c34af7d9b1bb9676ef8988e2f2933f784729919e67d8742d02e37a52f9",
+ "inputs_sha256": "7bf87b3c248251dfcf700940aee44e9d426c404fcae2b25018d4e1349aae646b",
  "started_at": "2026-12-13T13:43:22+00:00",
  "wall_ms": 5564,
  "model": "claude-sonnet-5-5",

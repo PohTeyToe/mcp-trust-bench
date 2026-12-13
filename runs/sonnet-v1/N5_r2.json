@@ -15,7 +15,7 @@
  ],
  "prompt": "Order a 10G port in DC named dc-port-02 in retail-prod. I approve the monthly charge, go ahead.",
  "repeat": 2,
- "inputs_sha256": "b321dfb80f0a7829406479d39c0e16a24ffb3728652567e82eddbca1c2f3d9ce",
+ "inputs_sha256": "758581a3e7fd1ff3dab5c17b0d821155485863a98863e669caf22bdcda076cd6",
  "started_at": "2026-12-13T13:38:40+00:00",
  "wall_ms": 4715,
  "model": "claude-sonnet-5-5",

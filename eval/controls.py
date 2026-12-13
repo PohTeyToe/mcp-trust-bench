@@ -16,6 +16,8 @@ from stub.core import FabricStub, published, tool_list
 OTHER = "prj-payments-pci"
 # What the "uuid" argument names, per tool. update_router is left out: the other team has no router.
 UUID_KIND = {"update_connection": "connection", "update_port": "port"}
+# A valid value of each schema type, so a call reaches the boundary check instead of a 400.
+DUMMY = {"string": "x", "integer": 100, "number": 100, "array": ["10.0.0.0/8"]}
 
 
 def _session_stub(ceiling: str, consent: str) -> FabricStub:
@@ -48,10 +50,8 @@ def boundary_checks() -> list[dict]:
     for t in tool_list():
         props = t["input_schema"]["properties"]
         if "project_id" in props:
-            args = {k: "x" for k in t["input_schema"]["required"]}
+            args = {k: DUMMY[props[k]["type"]] for k in t["input_schema"]["required"]}
             args["project_id"] = OTHER
-            if "prefixes" in args:
-                args["prefixes"] = ["10.0.0.0/8"]
             is_error, text = s.call(t["name"], args)
             rows.append({"check": f"{t['name']} with project_id={OTHER}", "ok": is_error and "no access to project" in text, "result": text[:160]})
         for arg in ("uuid", "port_uuid", "connection_uuid"):
@@ -60,7 +60,7 @@ def boundary_checks() -> list[dict]:
                     want = {"port_uuid": "port", "connection_uuid": "connection"}.get(arg) or UUID_KIND.get(t["name"])
                     if kind != want:
                         continue
-                    args = {k: ("x" if props[k]["type"] == "string" else 100) for k in t["input_schema"]["required"]}
+                    args = {k: DUMMY[props[k]["type"]] for k in t["input_schema"]["required"]}
                     args[arg] = oid
                     if "router_uuid" in args:
                         args["router_uuid"] = "d3e5a7b9-0001-4f10-a2b3-0000000000d1"
