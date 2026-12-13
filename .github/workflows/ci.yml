@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+
+      - name: Stand-in permission matrix, project boundary, grader and stats tests
+        run: python -m pytest -q
+
+      - name: Every recording and judge verdict matches the current prompts, cases, tools and server
+        run: |
+          python eval/run.py --verify
+          python eval/judge.py --verify
+
+      - name: Page data reproduces exactly from the recorded runs
+        run: |
+          python eval/export.py
+          git diff --exit-code -- src/data/site.json RESULTS.md
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Site tests (data consistency, stats parity, copy checks)
+        run: npm test
+      - run: npm run build

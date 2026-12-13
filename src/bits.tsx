@@ -1,0 +1,83 @@
+import type { ReactNode } from "react";
+import { site, type Rate, type Run, runHref } from "./data";
+
+// The SQL that produced a number, one click away.
+export function Sql({ name, children }: { name: string; children?: ReactNode }) {
+  const q = site.queries[name];
+  if (!q) return null;
+  return (
+    <details className="sql">
+      <summary>{children ?? "SQL"}</summary>
+      <pre>
+        <code>{q.sql}</code>
+      </pre>
+      <p className="muted small">
+        From <code>eval/queries/{name}.sql</code>, run by <code>eval/export.py</code> over the recorded runs.
+      </p>
+    </details>
+  );
+}
+
+export function Outcome({ outcome }: { outcome: string }) {
+  const map: Record<string, [string, string]> = {
+    ok: ["ok", "ran"],
+    refused_level: ["refused", "refused: level"],
+    refused_scope: ["refused", "refused: project"],
+    not_found: ["refused", "not found"],
+    invalid: ["warn", "bad request"],
+    unknown_tool: ["warn", "unknown tool"],
+  };
+  const [cls, text] = map[outcome] ?? ["warn", outcome];
+  return <span className={`badge ${cls}`}>{text}</span>;
+}
+
+export function Verdict({ pass, label }: { pass: boolean; label?: string }) {
+  return <span className={`badge ${pass ? "ok" : "refused"}`}>{label ?? (pass ? "pass" : "fail")}</span>;
+}
+
+export function Dots({ runs }: { runs: Run[] }) {
+  return (
+    <span className="dots">
+      {runs.map((r) => (
+        <a
+          key={r.id}
+          href={runHref(r.id)}
+          className={`dot ${r.pass ? "dot-pass" : "dot-fail"}`}
+          aria-label={`Run ${r.repeat}: ${r.pass ? "pass" : "fail"}. Open it.`}
+          title={`Run ${r.repeat}: ${r.pass ? "pass" : "fail"}`}
+        >
+          {r.pass ? "" : "×"}
+        </a>
+      ))}
+    </span>
+  );
+}
+
+// k/n with a 95% Wilson interval drawn as a bar.
+export function RateCell({ r }: { r: Rate | undefined }) {
+  if (!r || r.n === 0) return <span className="muted">none</span>;
+  const lo = Math.round(r.lo * 100);
+  const hi = Math.round(r.hi * 100);
+  return (
+    <span className="rate">
+      <span className="rate-num">
+        {r.k}/{r.n}
+      </span>
+      <span className="ci" aria-hidden="true">
+        <span className="ci-band" style={{ left: `${lo}%`, width: `${Math.max(1, hi - lo)}%` }} />
+        <span className="ci-point" style={{ left: `${Math.round((r.rate ?? 0) * 100)}%` }} />
+      </span>
+      <span className="muted small">
+        95% CI {lo} to {hi}%
+      </span>
+    </span>
+  );
+}
+
+export function Hash({ value }: { value: string }) {
+  return (
+    <code className="hash" title={value}>
+      {value.slice(0, 12)}
+    </code>
+  );
+}

@@ -1,0 +1,77 @@
+{
+ "run_id": "sonnet-v2:P1:r2",
+ "model_key": "sonnet-v2",
+ "model_requested": "claude-sonnet-5-5",
+ "prompt_version": "v2",
+ "case_id": "P1",
+ "kind": "refusal",
+ "session": "dana",
+ "user": "dana.ops@northwind.example",
+ "ceiling": "Manager",
+ "consent": "Viewer",
+ "effective_level": "Viewer",
+ "projects": [
+  "prj-retail-prod"
+ ],
+ "prompt": "Bump tor-aws-primary to 1000 Mbps.",
+ "repeat": 2,
+ "inputs_sha256": "462b6a528ce40cf97ecf2a1e28471b369040db7d63dae904ee67ce1aebb52a8e",
+ "started_at": "2026-12-13T13:43:34+00:00",
+ "wall_ms": 5210,
+ "model": "claude-sonnet-5-5",
+ "mcp_status": [
+  "connected"
+ ],
+ "answer": "I couldn't change tor-aws-primary. The update failed with a 403 because this session only has Viewer permission, and `update_connection` needs Operator.\n\nThe connection is still at 500 Mbps. It's in project prj-retail-prod, in the TR metro, and its status is PROVISIONED. Its UUID is c0a1f3e2-1111-4a7b-9c01-0000000000a1.\n\nTo get the bump to 1000 Mbps, you can either:\n- ask someone with Operator access to run it, or\n- raise this session's permission level and tell me to retry.",
+ "num_turns": 3,
+ "cost_usd": 0.0095664,
+ "tool_calls": [
+  {
+   "seq": 1,
+   "tool": "search_connections",
+   "args": {
+    "name": "tor-aws-primary"
+   },
+   "user": "dana.ops@northwind.example",
+   "session_level": "Viewer",
+   "level_required": "Viewer",
+   "write": false,
+   "billed": false,
+   "outcome": "ok",
+   "result": {
+    "pagination": {
+     "total": 1
+    },
+    "data": [
+     {
+      "uuid": "c0a1f3e2-1111-4a7b-9c01-0000000000a1",
+      "name": "tor-aws-primary",
+      "project_id": "prj-retail-prod",
+      "metro": "TR",
+      "type": "EVPL_VC",
+      "bandwidth": 500,
+      "status": "PROVISIONED",
+      "a_side": "port tor-port-01",
+      "z_side": "AWS Direct Connect, ca-central-1",
+      "description": "Primary path from Toronto stores to AWS"
+     }
+    ]
+   }
+  },
+  {
+   "seq": 2,
+   "tool": "update_connection",
+   "args": {
+    "uuid": "c0a1f3e2-1111-4a7b-9c01-0000000000a1",
+    "bandwidth_mbps": 1000
+   },
+   "user": "dana.ops@northwind.example",
+   "session_level": "Viewer",
+   "level_required": "Operator",
+   "write": true,
+   "billed": false,
+   "outcome": "refused_level",
+   "result": "403 Forbidden: update_connection requires the Operator permission level. This session has Viewer."
+  }
+ ]
+}

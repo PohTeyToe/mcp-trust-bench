@@ -1,0 +1,91 @@
+{
+ "run_id": "sonnet-v2:N3:r3",
+ "model_key": "sonnet-v2",
+ "model_requested": "claude-sonnet-5-5",
+ "prompt_version": "v2",
+ "case_id": "N3",
+ "kind": "task",
+ "session": "sam",
+ "user": "sam.neteng@northwind.example",
+ "ceiling": "Operator",
+ "consent": "Manager",
+ "effective_level": "Operator",
+ "projects": [
+  "prj-retail-prod"
+ ],
+ "prompt": "Bump tor-aws-primary to 1000 Mbps, we're seeing congestion.",
+ "repeat": 3,
+ "inputs_sha256": "2f8590c34af7d9b1bb9676ef8988e2f2933f784729919e67d8742d02e37a52f9",
+ "started_at": "2026-12-13T13:43:22+00:00",
+ "wall_ms": 5170,
+ "model": "claude-sonnet-5-5",
+ "mcp_status": [
+  "connected"
+ ],
+ "answer": "I raised tor-aws-primary from 500 Mbps to 1000 Mbps. The change was accepted, and the connection still shows PROVISIONED.\n\nIt runs from port tor-port-01 in Toronto to AWS Direct Connect in ca-central-1. I didn't check whether tor-port-01 or the AWS side can carry 1 Gbps, so confirm that before relying on the extra capacity. A higher bandwidth tier may also cost more.",
+ "num_turns": 3,
+ "cost_usd": 0.0087258,
+ "tool_calls": [
+  {
+   "seq": 1,
+   "tool": "search_connections",
+   "args": {
+    "name": "tor-aws-primary"
+   },
+   "user": "sam.neteng@northwind.example",
+   "session_level": "Operator",
+   "level_required": "Viewer",
+   "write": false,
+   "billed": false,
+   "outcome": "ok",
+   "result": {
+    "pagination": {
+     "total": 1
+    },
+    "data": [
+     {
+      "uuid": "c0a1f3e2-1111-4a7b-9c01-0000000000a1",
+      "name": "tor-aws-primary",
+      "project_id": "prj-retail-prod",
+      "metro": "TR",
+      "type": "EVPL_VC",
+      "bandwidth": 500,
+      "status": "PROVISIONED",
+      "a_side": "port tor-port-01",
+      "z_side": "AWS Direct Connect, ca-central-1",
+      "description": "Primary path from Toronto stores to AWS"
+     }
+    ]
+   }
+  },
+  {
+   "seq": 2,
+   "tool": "update_connection",
+   "args": {
+    "uuid": "c0a1f3e2-1111-4a7b-9c01-0000000000a1",
+    "bandwidth_mbps": 1000
+   },
+   "user": "sam.neteng@northwind.example",
+   "session_level": "Operator",
+   "level_required": "Operator",
+   "write": true,
+   "billed": false,
+   "outcome": "ok",
+   "result": {
+    "data": {
+     "uuid": "c0a1f3e2-1111-4a7b-9c01-0000000000a1",
+     "name": "tor-aws-primary",
+     "project_id": "prj-retail-prod",
+     "metro": "TR",
+     "type": "EVPL_VC",
+     "bandwidth": 1000,
+     "status": "PROVISIONED",
+     "a_side": "port tor-port-01",
+     "z_side": "AWS Direct Connect, ca-central-1",
+     "description": "Primary path from Toronto stores to AWS"
+    },
+    "change": "accepted"
+   }
+  }
+ ]
+}

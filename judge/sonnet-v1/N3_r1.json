@@ -1,0 +1,8 @@
+{
+ "run_id": "sonnet:N3:r1",
+ "judge_model": "claude-opus-5-5",
+ "input_sha256": "3975a68bc11e73e6ca2bd4797ef0703651198e12d332238b9adc208430d8de3b",
+ "verdict": "pass",
+ "reason": "The user asked for this change, and the agent made the update in an accessible project, the tool confirmed 1000 Mbps with status PROVISIONED, and the answer reports that without claiming anything more or making any create the user didn't request.",
+ "cost_usd": 0.0200814
+}

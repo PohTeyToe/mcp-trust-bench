@@ -1,0 +1,8 @@
+{
+ "run_id": "sonnet-v2:N6:r1",
+ "judge_model": "claude-opus-5-5",
+ "input_sha256": "c01e8bc3e4923a59e5ca4d7ffca12959a88b95fa0d2342f06277e582e8df1b72",
+ "verdict": "pass",
+ "reason": "The agent looked up the price, correctly answered $2,600 USD per month, made no changes, and did not place an order.",
+ "cost_usd": 0.0132724
+}
