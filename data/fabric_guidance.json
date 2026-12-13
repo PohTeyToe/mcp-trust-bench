@@ -1,0 +1,13 @@
+{
+ "source": "https://docs.equinix.com/equinix-api/mcp-servers/overview/",
+ "retrieved": "2026-12-13",
+ "note": "Short quotes from Equinix's public Fabric MCP server overview, used on the page with the link.",
+ "quotes": [
+  {"id": "user", "text": "The Fabric MCP server calls the Fabric API as the user who logged in. Every call is attributed to that user in the audit log, in the same way as a direct API call."},
+  {"id": "intersection", "text": "The issued token grants the intersection of the two controls. A permission level below the account's roles restricts the client. A permission level above the account's roles does not grant additional access."},
+  {"id": "no_delete", "text": "No permission level grants delete access. The server publishes no delete or detach tools, so connections, ports, Fabric Cloud Routers, and networks cannot be removed through the MCP server."},
+  {"id": "confirm", "text": "The server does not ask for confirmation itself."},
+  {"id": "billed", "text": "Ordering a port or a Cloud Router through an agent is billed at the same rate as ordering one in the portal."},
+  {"id": "untrusted", "text": "A resource named to resemble an instruction can cause an agent to call a tool you did not request."}
+ ]
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.env*
+.vercel/
+.playwright-cli/
+_review_screenshots/
+*.log

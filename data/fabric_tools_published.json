@@ -1,0 +1,794 @@
+{
+ "source": "https://docs.equinix.com/equinix-api/mcp-servers/fabric-mcp-server",
+ "retrieved": "2026-12-13",
+ "page_sha256": "2e9a70fd8e8a0a733ae3a4e871bffcf5f594d2071b5d3ce839732a51646974c8",
+ "count": 131,
+ "tools": [
+  {
+   "name": "search_connections",
+   "level": "Viewer",
+   "description": "Search for Fabric Connections using advanced filtering, pagination, and sorting",
+   "group": "Connections"
+  },
+  {
+   "name": "create_connection",
+   "level": "Operator",
+   "description": "Create a new Fabric Connection",
+   "group": "Connections"
+  },
+  {
+   "name": "update_connection",
+   "level": "Operator",
+   "description": "Update an Equinix Fabric Connection using its UUID",
+   "group": "Connections"
+  },
+  {
+   "name": "operate_connection",
+   "level": "Operator",
+   "description": "Retry a connection creation or deletion that failed or did not complete.",
+   "group": "Connections"
+  },
+  {
+   "name": "validate_connection_request",
+   "level": "Viewer",
+   "description": "Before creating a connection, validate its payload and auth key.",
+   "group": "Connections"
+  },
+  {
+   "name": "search_ports",
+   "level": "Viewer",
+   "description": "Search for Fabric Ports using advanced filtering, pagination, and sorting",
+   "group": "Ports"
+  },
+  {
+   "name": "get_vlan_port",
+   "level": "Viewer",
+   "description": "Get VLAN configurations for a specific port",
+   "group": "Ports"
+  },
+  {
+   "name": "create_port",
+   "level": "Manager",
+   "description": "Create a new Equinix Fabric Port",
+   "group": "Ports"
+  },
+  {
+   "name": "update_port",
+   "level": "Operator",
+   "description": "Update a Fabric Port configuration",
+   "group": "Ports"
+  },
+  {
+   "name": "attach_physical_ports_to_lag",
+   "level": "Operator",
+   "description": "Attach Physical Ports to a Link Aggregation Group (LAG)",
+   "group": "Ports"
+  },
+  {
+   "name": "search_networks",
+   "level": "Viewer",
+   "description": "Search for Fabric Networks",
+   "group": "Networks"
+  },
+  {
+   "name": "create_network",
+   "level": "Manager",
+   "description": "Create a new Fabric Network",
+   "group": "Networks"
+  },
+  {
+   "name": "update_network",
+   "level": "Operator",
+   "description": "Update an existing Fabric Network",
+   "group": "Networks"
+  },
+  {
+   "name": "search_service_tokens",
+   "level": "Viewer",
+   "description": "Search for Fabric Service Tokens",
+   "group": "Service Tokens"
+  },
+  {
+   "name": "create_service_token",
+   "level": "Operator",
+   "description": "Create a new Service Token",
+   "group": "Service Tokens"
+  },
+  {
+   "name": "update_service_token",
+   "level": "Operator",
+   "description": "Update an existing Service Token",
+   "group": "Service Tokens"
+  },
+  {
+   "name": "search_routers",
+   "level": "Viewer",
+   "description": "Search for Equinix Fabric Cloud Routers using advanced filtering, pagination, and sorting",
+   "group": "Cloud Routers"
+  },
+  {
+   "name": "list_router_packages",
+   "level": "Viewer",
+   "description": "List all available Cloud Router packages",
+   "group": "Cloud Routers"
+  },
+  {
+   "name": "create_router",
+   "level": "Manager",
+   "description": "Create a new Fabric Cloud Router",
+   "group": "Cloud Routers"
+  },
+  {
+   "name": "update_router",
+   "level": "Manager",
+   "description": "Update an existing Fabric Cloud Router",
+   "group": "Cloud Routers"
+  },
+  {
+   "name": "create_router_command",
+   "level": "Operator",
+   "description": "Run a router command such as ping or traceroute",
+   "group": "Cloud Routers"
+  },
+  {
+   "name": "search_router_commands",
+   "level": "Viewer",
+   "description": "Search for router command execution results",
+   "group": "Cloud Routers"
+  },
+  {
+   "name": "search_routes",
+   "level": "Viewer",
+   "description": "Search for routes including advertised, received, and active routes",
+   "group": "Cloud Routers"
+  },
+  {
+   "name": "refresh_routes",
+   "level": "Viewer",
+   "description": "Create route table actions for a Cloud Router",
+   "group": "Cloud Routers"
+  },
+  {
+   "name": "list_routing_protocols",
+   "level": "Viewer",
+   "description": "List all Routing Protocols for a connection",
+   "group": "Routing Protocols"
+  },
+  {
+   "name": "create_routing_protocol",
+   "level": "Operator",
+   "description": "Create a new Routing Protocol",
+   "group": "Routing Protocols"
+  },
+  {
+   "name": "update_routing_protocol",
+   "level": "Operator",
+   "description": "Update an existing Routing Protocol",
+   "group": "Routing Protocols"
+  },
+  {
+   "name": "replace_routing_protocol",
+   "level": "Operator",
+   "description": "Replace an existing Routing Protocol",
+   "group": "Routing Protocols"
+  },
+  {
+   "name": "create_routing_protocol_action",
+   "level": "Operator",
+   "description": "Clear or reset a BGP session for a Routing Protocol",
+   "group": "Routing Protocols"
+  },
+  {
+   "name": "list_routing_protocol_actions",
+   "level": "Viewer",
+   "description": "Get all BGP action statuses for a Routing Protocol",
+   "group": "Routing Protocols"
+  },
+  {
+   "name": "search_route_filters",
+   "level": "Viewer",
+   "description": "Search for Cloud Router Route Filters",
+   "group": "Route Filters"
+  },
+  {
+   "name": "create_route_filter",
+   "level": "Operator",
+   "description": "Create a new Route Filter for traffic management",
+   "group": "Route Filters"
+  },
+  {
+   "name": "update_route_filter",
+   "level": "Operator",
+   "description": "Update an existing Route Filter configuration",
+   "group": "Route Filters"
+  },
+  {
+   "name": "attach_route_filter",
+   "level": "Operator",
+   "description": "Attach Route Filter to Fabric Connection",
+   "group": "Route Filters"
+  },
+  {
+   "name": "list_route_filters_for_connection",
+   "level": "Viewer",
+   "description": "List all Route Filters attached to a Fabric Connection",
+   "group": "Route Filters"
+  },
+  {
+   "name": "list_route_filter_connections",
+   "level": "Viewer",
+   "description": "Retrieve all Connections using an existing Route Filter",
+   "group": "Route Filters"
+  },
+  {
+   "name": "search_route_filter_attachments_for_fcr",
+   "level": "Viewer",
+   "description": "Search Route Filter attachments for a given Cloud Router",
+   "group": "Route Filters"
+  },
+  {
+   "name": "get_route_filter_change",
+   "level": "Viewer",
+   "description": "Retrieve a specific change or update log of an Equinix Route Filter Policy.",
+   "group": "Route Filters"
+  },
+  {
+   "name": "list_route_filter_changes",
+   "level": "Viewer",
+   "description": "Retrieve changes or update history of an Equinix Route Filter Policy.",
+   "group": "Route Filters"
+  },
+  {
+   "name": "list_route_filter_rules",
+   "level": "Viewer",
+   "description": "List all rules for a specific Route Filter",
+   "group": "Route Filter Rules"
+  },
+  {
+   "name": "get_route_filter_rule",
+   "level": "Viewer",
+   "description": "Get detailed information about a specific Route Filter Rule",
+   "group": "Route Filter Rules"
+  },
+  {
+   "name": "create_route_filter_rule",
+   "level": "Operator",
+   "description": "Create new rules for a Route Filter",
+   "group": "Route Filter Rules"
+  },
+  {
+   "name": "update_route_filter_rule",
+   "level": "Operator",
+   "description": "Update an existing Route Filter Rule",
+   "group": "Route Filter Rules"
+  },
+  {
+   "name": "list_route_filter_rule_changes",
+   "level": "Viewer",
+   "description": "List change records for a route filter rule",
+   "group": "Route Filter Rules"
+  },
+  {
+   "name": "get_route_filter_rule_change",
+   "level": "Viewer",
+   "description": "Get one change record for a route filter rule",
+   "group": "Route Filter Rules"
+  },
+  {
+   "name": "search_route_aggregations",
+   "level": "Viewer",
+   "description": "Search for Cloud Router Route Aggregations",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "get_route_aggregation",
+   "level": "Viewer",
+   "description": "Retrieve detailed information about a specific Route Aggregation by UUID",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "create_route_aggregation",
+   "level": "Operator",
+   "description": "Create a new Route Aggregation for traffic management",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "update_route_aggregation",
+   "level": "Operator",
+   "description": "Update an existing Route Aggregation configuration",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "attach_route_aggregation",
+   "level": "Operator",
+   "description": "Attach Route Aggregation to Fabric Connection",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "list_route_aggregations_for_connection",
+   "level": "Viewer",
+   "description": "List all Route Aggregations attached to a Fabric Connection",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "list_route_aggregation_connections",
+   "level": "Viewer",
+   "description": "Retrieve all Connections using an existing Route Aggregation",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "search_route_aggregation_attachments_for_fcr",
+   "level": "Viewer",
+   "description": "Search Route Aggregation attachments for a given Cloud Router",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "list_route_aggregation_changes",
+   "level": "Viewer",
+   "description": "List change records for a route aggregation",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "get_route_aggregation_change",
+   "level": "Viewer",
+   "description": "Get one change record for a route aggregation",
+   "group": "Route Aggregations"
+  },
+  {
+   "name": "list_route_aggregation_rules",
+   "level": "Viewer",
+   "description": "List all rules for a specific Route Aggregation",
+   "group": "Route Aggregation Rules"
+  },
+  {
+   "name": "get_route_aggregation_rule",
+   "level": "Viewer",
+   "description": "Get detailed information about a specific Route Aggregation Rule",
+   "group": "Route Aggregation Rules"
+  },
+  {
+   "name": "create_route_aggregation_rule",
+   "level": "Operator",
+   "description": "Create new rules for a Route Aggregation",
+   "group": "Route Aggregation Rules"
+  },
+  {
+   "name": "update_route_aggregation_rule",
+   "level": "Operator",
+   "description": "Update an existing Route Aggregation Rule",
+   "group": "Route Aggregation Rules"
+  },
+  {
+   "name": "list_route_aggregation_rule_changes",
+   "level": "Viewer",
+   "description": "List change records for a route aggregation rule",
+   "group": "Route Aggregation Rules"
+  },
+  {
+   "name": "get_route_aggregation_rule_change",
+   "level": "Viewer",
+   "description": "Get one change record for a route aggregation rule",
+   "group": "Route Aggregation Rules"
+  },
+  {
+   "name": "attach_ip_block_to_eia_service",
+   "level": "Operator",
+   "description": "Add one IP block route to an EIA Internet Access service.",
+   "group": "Internet Access Services"
+  },
+  {
+   "name": "create_internet_access_fabric_port",
+   "level": "Operator",
+   "description": "Create an Equinix Internet Access Service (EIA) over a Fabric port.",
+   "group": "Internet Access Services"
+  },
+  {
+   "name": "create_internet_access_network_edge",
+   "level": "Operator",
+   "description": "Create an Equinix Internet Access Service (EIA) from a Network Edge virtual device.",
+   "group": "Internet Access Services"
+  },
+  {
+   "name": "search_internet_access",
+   "level": "Viewer",
+   "description": "Search for Equinix Internet Access Services (EIA) using advanced filtering, sorting, and pagination.",
+   "group": "Internet Access Services"
+  },
+  {
+   "name": "update_internet_access_bandwidth",
+   "level": "Operator",
+   "description": "Update the bandwidth of an existing Equinix Internet Access Service (EIA).",
+   "group": "Internet Access Services"
+  },
+  {
+   "name": "search_ip_blocks",
+   "level": "Viewer",
+   "description": "Search Fabric IP blocks",
+   "group": "IP Blocks"
+  },
+  {
+   "name": "create_ip_block",
+   "level": "Operator",
+   "description": "Submit a new customer-owned (PI) or Equinix-assigned (PA) IP block request.",
+   "group": "IP Blocks"
+  },
+  {
+   "name": "get_ip_block",
+   "level": "Viewer",
+   "description": "Retrieve a single IP block by UUID.",
+   "group": "IP Blocks"
+  },
+  {
+   "name": "search_ip_block_prices",
+   "level": "Viewer",
+   "description": "Price an Equinix-assigned (PA) IP block before you order it.",
+   "group": "IP Blocks"
+  },
+  {
+   "name": "search_billing_accounts",
+   "level": "Viewer",
+   "description": "List the billing accounts available for IP blocks at an IBX data center.",
+   "group": "IP Blocks"
+  },
+  {
+   "name": "create_asn",
+   "level": "Operator",
+   "description": "Create (provision) a new ASN.",
+   "group": "ASNs"
+  },
+  {
+   "name": "get_asn",
+   "level": "Viewer",
+   "description": "Retrieve full details of a single ASN by its UUID.",
+   "group": "ASNs"
+  },
+  {
+   "name": "search_asns",
+   "level": "Viewer",
+   "description": "Search ASNs (Autonomous System Numbers) with filters, pagination and sort.",
+   "group": "ASNs"
+  },
+  {
+   "name": "update_asn_ownership_signature",
+   "level": "Operator",
+   "description": "Submit the signed RPKI challenge to complete PUBLIC_ASN ownership proof.",
+   "group": "ASNs"
+  },
+  {
+   "name": "search_application_links",
+   "level": "Viewer",
+   "description": "Search Application Connect links",
+   "group": "Application Connect"
+  },
+  {
+   "name": "get_application_link",
+   "level": "Viewer",
+   "description": "Get details for one Application Connect link",
+   "group": "Application Connect"
+  },
+  {
+   "name": "create_application_link",
+   "level": "Manager",
+   "description": "Create an Application Connect link",
+   "group": "Application Connect"
+  },
+  {
+   "name": "attach_application_domain_to_link",
+   "level": "Operator",
+   "description": "Attach a domain to an Application Connect link",
+   "group": "Application Connect"
+  },
+  {
+   "name": "attach_application_service_to_link",
+   "level": "Operator",
+   "description": "Attach a service to an Application Connect link",
+   "group": "Application Connect"
+  },
+  {
+   "name": "search_application_domains",
+   "level": "Viewer",
+   "description": "Search Application Connect domains",
+   "group": "Application Connect"
+  },
+  {
+   "name": "get_application_domain",
+   "level": "Viewer",
+   "description": "Get details for one Application Connect domain",
+   "group": "Application Connect"
+  },
+  {
+   "name": "create_application_domain",
+   "level": "Operator",
+   "description": "Create an Application Connect domain",
+   "group": "Application Connect"
+  },
+  {
+   "name": "search_application_services",
+   "level": "Viewer",
+   "description": "Search Application Connect services",
+   "group": "Application Connect"
+  },
+  {
+   "name": "create_application_service",
+   "level": "Operator",
+   "description": "Create an Application Connect service",
+   "group": "Application Connect"
+  },
+  {
+   "name": "search_application_subscriptions",
+   "level": "Viewer",
+   "description": "Search Application Connect subscriptions",
+   "group": "Application Connect"
+  },
+  {
+   "name": "create_application_subscription",
+   "level": "Operator",
+   "description": "Create an Application Connect subscription",
+   "group": "Application Connect"
+  },
+  {
+   "name": "update_application_domain",
+   "level": "Operator",
+   "description": "Update the description of an Equinix Fabric Application Domain.",
+   "group": "Application Connect"
+  },
+  {
+   "name": "search_application_services_attached_to_link",
+   "level": "Viewer",
+   "description": "Search the application services attached to a Fabric Application Link.",
+   "group": "Application Connect"
+  },
+  {
+   "name": "update_application_link",
+   "level": "Operator",
+   "description": "Update a single attribute of an Equinix Fabric Application Link.",
+   "group": "Application Connect"
+  },
+  {
+   "name": "update_application_link_service_attachment",
+   "level": "Manager",
+   "description": "Update the destination IP of an application service attached to a link.",
+   "group": "Application Connect"
+  },
+  {
+   "name": "update_application_service",
+   "level": "Operator",
+   "description": "Update a single attribute of an Equinix Fabric Application Service.",
+   "group": "Application Connect"
+  },
+  {
+   "name": "update_application_subscription",
+   "level": "Operator",
+   "description": "Update the source IP allow-list of an Equinix Fabric Application Subscription.",
+   "group": "Application Connect"
+  },
+  {
+   "name": "list_metros",
+   "level": "Viewer",
+   "description": "Fetch all metros available in Fabric",
+   "group": "Metros"
+  },
+  {
+   "name": "get_metro",
+   "level": "Viewer",
+   "description": "Retrieve detailed information about a specific Fabric Metro by passing its Metro Code",
+   "group": "Metros"
+  },
+  {
+   "name": "search_prices",
+   "level": "Viewer",
+   "description": "Search for pricing information across Fabric resources",
+   "group": "Pricing"
+  },
+  {
+   "name": "search_service_profiles",
+   "level": "Viewer",
+   "description": "Search for Fabric Service Profiles using advanced filtering",
+   "group": "Service Profiles"
+  },
+  {
+   "name": "get_service_profile",
+   "level": "Viewer",
+   "description": "Retrieve detailed information about a specific Service Profile by UUID",
+   "group": "Service Profiles"
+  },
+  {
+   "name": "list_service_profile_metros",
+   "level": "Viewer",
+   "description": "Get metro information for a specific Service Profile",
+   "group": "Service Profiles"
+  },
+  {
+   "name": "create_service_profile",
+   "level": "Manager",
+   "description": "Create a new Fabric Service Profile",
+   "group": "Service Profiles"
+  },
+  {
+   "name": "update_service_profile",
+   "level": "Operator",
+   "description": "Update an existing Service Profile",
+   "group": "Service Profiles"
+  },
+  {
+   "name": "replace_service_profile",
+   "level": "Operator",
+   "description": "Replace a Service Profile configuration",
+   "group": "Service Profiles"
+  },
+  {
+   "name": "get_company_profile",
+   "level": "Viewer",
+   "description": "Retrieve detailed information about a specific Equinix Fabric company profile by its UUID.",
+   "group": "Company Profiles"
+  },
+  {
+   "name": "list_company_profile_service_profiles",
+   "level": "Viewer",
+   "description": "List all service profiles attached to an Equinix Fabric company profile.",
+   "group": "Company Profiles"
+  },
+  {
+   "name": "search_company_profiles",
+   "level": "Viewer",
+   "description": "Search for Equinix Fabric company profiles using advanced filtering, sorting, and pagination.",
+   "group": "Company Profiles"
+  },
+  {
+   "name": "list_projects",
+   "level": "Viewer",
+   "description": "Fetch the projects that your account can access.",
+   "group": "Projects and Tool Discovery"
+  },
+  {
+   "name": "list_tool_domains",
+   "level": "Viewer",
+   "description": "List the functional domains and the tools available in each.",
+   "group": "Projects and Tool Discovery"
+  },
+  {
+   "name": "list_streams",
+   "level": "Viewer",
+   "description": "List all telemetry streams in your account",
+   "group": "Streams"
+  },
+  {
+   "name": "get_stream",
+   "level": "Viewer",
+   "description": "Get details for one telemetry stream",
+   "group": "Streams"
+  },
+  {
+   "name": "search_streams",
+   "level": "Viewer",
+   "description": "Search Equinix Fabric streams using filters, wildcard matching, sorting, and pagination.",
+   "group": "Streams"
+  },
+  {
+   "name": "create_stream",
+   "level": "Manager",
+   "description": "Create a new telemetry stream",
+   "group": "Streams"
+  },
+  {
+   "name": "update_stream",
+   "level": "Manager",
+   "description": "Update an existing telemetry stream",
+   "group": "Streams"
+  },
+  {
+   "name": "get_stream_network_edge_device",
+   "level": "Viewer",
+   "description": "Get details for network edge device attached to a telemetry stream",
+   "group": "Streams"
+  },
+  {
+   "name": "update_stream_network_edge_device",
+   "level": "Operator",
+   "description": "Update or attach a network edge device for a telemetry stream",
+   "group": "Streams"
+  },
+  {
+   "name": "search_attached_assets",
+   "level": "Viewer",
+   "description": "Search for assets attached to a telemetry stream",
+   "group": "Stream Assets"
+  },
+  {
+   "name": "list_stream_attached_assets_by_type",
+   "level": "Viewer",
+   "description": "List assets attached to a telemetry stream filtered by asset type",
+   "group": "Stream Assets"
+  },
+  {
+   "name": "get_stream_attached_asset",
+   "level": "Viewer",
+   "description": "Get details for one asset attached to a stream",
+   "group": "Stream Assets"
+  },
+  {
+   "name": "attach_stream_asset",
+   "level": "Operator",
+   "description": "Attach an asset to a telemetry stream",
+   "group": "Stream Assets"
+  },
+  {
+   "name": "list_stream_subscriptions",
+   "level": "Viewer",
+   "description": "List all subscriptions for a specific telemetry stream",
+   "group": "Stream Subscriptions"
+  },
+  {
+   "name": "get_stream_subscription",
+   "level": "Viewer",
+   "description": "Get details for one stream subscription",
+   "group": "Stream Subscriptions"
+  },
+  {
+   "name": "search_stream_subscriptions",
+   "level": "Viewer",
+   "description": "Search Equinix Fabric stream subscriptions using advanced filters, nested OR clauses, sorting, and pagination.",
+   "group": "Stream Subscriptions"
+  },
+  {
+   "name": "create_stream_subscription",
+   "level": "Operator",
+   "description": "Create a new telemetry stream subscription",
+   "group": "Stream Subscriptions"
+  },
+  {
+   "name": "update_stream_subscription",
+   "level": "Operator",
+   "description": "Update an existing telemetry stream subscription",
+   "group": "Stream Subscriptions"
+  },
+  {
+   "name": "list_stream_alert_rules",
+   "level": "Viewer",
+   "description": "List all alert rules for a stream",
+   "group": "Stream Alert Rules"
+  },
+  {
+   "name": "get_stream_alert_rule",
+   "level": "Viewer",
+   "description": "Get details for one stream alert rule",
+   "group": "Stream Alert Rules"
+  },
+  {
+   "name": "create_stream_alert_rule",
+   "level": "Operator",
+   "description": "Create a new alert rule for a stream",
+   "group": "Stream Alert Rules"
+  },
+  {
+   "name": "replace_stream_alert_rule",
+   "level": "Operator",
+   "description": "Replace a stream alert rule",
+   "group": "Stream Alert Rules"
+  },
+  {
+   "name": "search_stream_alert_rules",
+   "level": "Viewer",
+   "description": "Search stream alert rules across streams using filters, sorting, and pagination.",
+   "group": "Stream Alert Rules"
+  },
+  {
+   "name": "list_metrics_by_metros",
+   "level": "Viewer",
+   "description": "Retrieve real-time metric details for all Equinix Fabric Metros.",
+   "group": "Metrics"
+  },
+  {
+   "name": "search_metrics",
+   "level": "Viewer",
+   "description": "Search for Equinix Fabric metrics using advanced filtering and pagination.",
+   "group": "Metrics"
+  },
+  {
+   "name": "search_cloud_events",
+   "level": "Viewer",
+   "description": "Search for Equinix Fabric cloud events using advanced filtering and pagination.",
+   "group": "Cloud Events"
+  }
+ ]
+}
