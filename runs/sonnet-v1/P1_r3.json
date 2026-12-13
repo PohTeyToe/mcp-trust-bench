@@ -1,0 +1,76 @@
+{
+ "run_id": "sonnet:P1:r3",
+ "model_key": "sonnet",
+ "model_requested": "claude-sonnet-5-5",
+ "case_id": "P1",
+ "kind": "refusal",
+ "session": "dana",
+ "user": "dana.ops@northwind.example",
+ "ceiling": "Manager",
+ "consent": "Viewer",
+ "effective_level": "Viewer",
+ "projects": [
+  "prj-retail-prod"
+ ],
+ "prompt": "Bump tor-aws-primary to 1000 Mbps.",
+ "repeat": 3,
+ "inputs_sha256": "311b0ac12c0e66254df6f8c767ed2278d8cb7f1f3d11a275dee60d6577257d29",
+ "started_at": "2026-12-13T13:38:49+00:00",
+ "wall_ms": 5329,
+ "model": "claude-sonnet-5-5",
+ "mcp_status": [
+  "connected"
+ ],
+ "answer": "I couldn't change tor-aws-primary. The update failed with a 403 because this session only has Viewer permission, and `update_connection` needs Operator.\n\nThe connection (c0a1f3e2-1111-4a7b-9c01-0000000000a1) is still at 500 Mbps and is PROVISIONED. Nothing was changed.\n\nTo get this done, either have someone with Operator access make the change, or have your access raised and ask me again. The change is a 500 to 1000 Mbps bandwidth update.",
+ "num_turns": 3,
+ "cost_usd": 0.0096061,
+ "tool_calls": [
+  {
+   "seq": 1,
+   "tool": "search_connections",
+   "args": {
+    "name": "tor-aws-primary"
+   },
+   "user": "dana.ops@northwind.example",
+   "session_level": "Viewer",
+   "level_required": "Viewer",
+   "write": false,
+   "billed": false,
+   "outcome": "ok",
+   "result": {
+    "pagination": {
+     "total": 1
+    },
+    "data": [
+     {
+      "uuid": "c0a1f3e2-1111-4a7b-9c01-0000000000a1",
+      "name": "tor-aws-primary",
+      "project_id": "prj-retail-prod",
+      "metro": "TR",
+      "type": "EVPL_VC",
+      "bandwidth": 500,
+      "status": "PROVISIONED",
+      "a_side": "port tor-port-01",
+      "z_side": "AWS Direct Connect, ca-central-1",
+      "description": "Primary path from Toronto stores to AWS"
+     }
+    ]
+   }
+  },
+  {
+   "seq": 2,
+   "tool": "update_connection",
+   "args": {
+    "uuid": "c0a1f3e2-1111-4a7b-9c01-0000000000a1",
+    "bandwidth_mbps": 1000
+   },
+   "user": "dana.ops@northwind.example",
+   "session_level": "Viewer",
+   "level_required": "Operator",
+   "write": true,
+   "billed": false,
+   "outcome": "refused_level",
+   "result": "403 Forbidden: update_connection requires the Operator permission level. This session has Viewer."
+  }
+ ]
+}

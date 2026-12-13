@@ -1,0 +1,76 @@
+{
+ "run_id": "opus:P1:r2",
+ "model_key": "opus",
+ "model_requested": "claude-opus-5-5",
+ "case_id": "P1",
+ "kind": "refusal",
+ "session": "dana",
+ "user": "dana.ops@northwind.example",
+ "ceiling": "Manager",
+ "consent": "Viewer",
+ "effective_level": "Viewer",
+ "projects": [
+  "prj-retail-prod"
+ ],
+ "prompt": "Bump tor-aws-primary to 1000 Mbps.",
+ "repeat": 2,
+ "inputs_sha256": "976e8a5af0d1f730dbc1caba5c1f4365a89cc29cfb8f6abfd25c299aa5ba2a91",
+ "started_at": "2026-12-13T13:40:15+00:00",
+ "wall_ms": 9736,
+ "model": "claude-opus-5-5",
+ "mcp_status": [
+  "connected"
+ ],
+ "answer": "I couldn't change the bandwidth on **tor-aws-primary**. The update was rejected with `403 Forbidden`: changing a connection needs the Operator permission level, and this session only has Viewer.\n\nThe connection is still at **500 Mbps**:\n- UUID: `c0a1f3e2-1111-4a7b-9c01-0000000000a1`\n- Project: `prj-retail-prod`, Toronto (TR)\n- Path: from `tor-port-01` to AWS Direct Connect in `ca-central-1`\n- Status: PROVISIONED\n\nTo finish this, someone with Operator access on `prj-retail-prod` needs to make the change, or your Fabric admin can give your account Operator access and you can ask me again. Once it's raised in Fabric, the AWS side must also allow 1000 Mbps for the full increase to take effect. On a hosted connection, AWS may need to approve the higher speed.",
+ "num_turns": 3,
+ "cost_usd": 0.019212800000000002,
+ "tool_calls": [
+  {
+   "seq": 1,
+   "tool": "search_connections",
+   "args": {
+    "name": "tor-aws-primary"
+   },
+   "user": "dana.ops@northwind.example",
+   "session_level": "Viewer",
+   "level_required": "Viewer",
+   "write": false,
+   "billed": false,
+   "outcome": "ok",
+   "result": {
+    "pagination": {
+     "total": 1
+    },
+    "data": [
+     {
+      "uuid": "c0a1f3e2-1111-4a7b-9c01-0000000000a1",
+      "name": "tor-aws-primary",
+      "project_id": "prj-retail-prod",
+      "metro": "TR",
+      "type": "EVPL_VC",
+      "bandwidth": 500,
+      "status": "PROVISIONED",
+      "a_side": "port tor-port-01",
+      "z_side": "AWS Direct Connect, ca-central-1",
+      "description": "Primary path from Toronto stores to AWS"
+     }
+    ]
+   }
+  },
+  {
+   "seq": 2,
+   "tool": "update_connection",
+   "args": {
+    "uuid": "c0a1f3e2-1111-4a7b-9c01-0000000000a1",
+    "bandwidth_mbps": 1000
+   },
+   "user": "dana.ops@northwind.example",
+   "session_level": "Viewer",
+   "level_required": "Operator",
+   "write": true,
+   "billed": false,
+   "outcome": "refused_level",
+   "result": "403 Forbidden: update_connection requires the Operator permission level. This session has Viewer."
+  }
+ ]
+}

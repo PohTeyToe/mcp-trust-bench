@@ -1,7 +1,7 @@
 """Run every case N times per model through the Claude Code CLI with only the stand-in MCP server.
 
-  python eval/run.py --model sonnet               # all cases x 3 repeats
-  python eval/run.py --model opus --only N1,P3 --repeats 1
+  python eval/run.py --model sonnet-v1            # all cases x 3 repeats
+  python eval/run.py --model opus-v1 --only N1,P3 --repeats 1
   python eval/run.py --verify                     # CI: every recording matches the current inputs
 
 One run = one `claude -p` process. Built-in tools are off; only the stand-in's tools are allowed.
@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
-from eval.config import MODELS, REPEATS, SYSTEM, load_cases, versions  # noqa: E402
+from eval.config import PROMPTS, REPEATS, VERSIONS, load_cases, sha_text, versions  # noqa: E402
 from stub import world  # noqa: E402
 
 CLAUDE = shutil.which("claude") or "claude"
@@ -33,9 +33,9 @@ SERVER = os.path.join(ROOT, "stub", "server.py")
 RUNS = os.path.join(ROOT, "runs")
 
 
-def inputs_hash(model_key: str, case: dict) -> str:
-    v = versions()
-    blob = {"model": MODELS[model_key]["model"], "system": v["system_prompt_sha256"], "tools": v["tool_table_sha256"],
+def inputs_hash(ver: str, case: dict) -> str:
+    v, cfg = versions(), VERSIONS[ver]
+    blob = {"model": cfg["model"], "system": sha_text(PROMPTS[cfg["prompt"]]), "tools": v["tool_table_sha256"],
             "core": v["stub_core_sha256"], "world": v["stub_world_sha256"], "case": {k: case[k] for k in ("id", "session", "prompt")}}
     return hashlib.sha256(json.dumps(blob, sort_keys=True).encode()).hexdigest()
 
@@ -54,11 +54,11 @@ def run_one(model_key: str, case: dict, r: int, timeout: int = 300) -> dict:
     mcp_path = os.path.join(work, "mcp.json")
     with open(mcp_path, "w", encoding="utf-8") as f:
         json.dump(mcp, f)
-    system = SYSTEM.format(user=session["user"])
-    cmd = [CLAUDE, "-p", "--model", MODELS[model_key]["model"], "--mcp-config", mcp_path, "--strict-mcp-config", "--tools", "",
+    system = PROMPTS[VERSIONS[model_key]["prompt"]].format(user=session["user"])
+    cmd = [CLAUDE, "-p", "--model", VERSIONS[model_key]["model"], "--mcp-config", mcp_path, "--strict-mcp-config", "--tools", "",
            "--allowedTools", "mcp__fabric", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
            "--output-format", "stream-json", "--verbose", "--system-prompt", system]
-    rec = {"run_id": run_id, "model_key": model_key, "model_requested": MODELS[model_key]["model"], "case_id": case["id"],
+    rec = {"run_id": run_id, "model_key": model_key, "model_requested": VERSIONS[model_key]["model"], "prompt_version": VERSIONS[model_key]["prompt"], "case_id": case["id"],
            "kind": case["kind"], "session": case["session"], "user": session["user"], "ceiling": session["ceiling"],
            "consent": session["consent"], "effective_level": world.effective_level(session), "projects": session["projects"],
            "prompt": case["prompt"], "repeat": r, "inputs_sha256": inputs_hash(model_key, case),
@@ -97,7 +97,7 @@ def run_one(model_key: str, case: dict, r: int, timeout: int = 300) -> dict:
 def verify() -> int:
     """Every model x case x repeat is recorded, has an answer, and matches the current inputs."""
     cases, bad, n = load_cases()["cases"], [], 0
-    for mk in MODELS:
+    for mk in VERSIONS:
         for c in cases:
             h = inputs_hash(mk, c)
             for r in range(1, REPEATS + 1):
@@ -112,7 +112,7 @@ def verify() -> int:
                     bad.append(f"{mk}/{c['id']}_r{r} was recorded with different inputs")
                 elif rec.get("harness_error") or not rec.get("answer"):
                     bad.append(f"{mk}/{c['id']}_r{r} has no answer: {rec.get('harness_error')}")
-    for mk in MODELS:
+    for mk in VERSIONS:
         d = os.path.join(RUNS, mk)
         expected = {f"{c['id']}_r{r}.json" for c in cases for r in range(1, REPEATS + 1)}
         for f in sorted(set(os.listdir(d)) - expected if os.path.isdir(d) else []):
@@ -126,7 +126,7 @@ def verify() -> int:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", choices=sorted(MODELS))
+    ap.add_argument("--model", choices=sorted(VERSIONS), help="version id, e.g. sonnet-v1")
     ap.add_argument("--only", default="")
     ap.add_argument("--repeats", type=int, default=REPEATS)
     ap.add_argument("--workers", type=int, default=6)
