@@ -32,6 +32,20 @@ test("a run passes exactly when all its checks pass", () => {
   for (const r of site.runs) assert.equal(r.pass, r.checks.every((c: any) => c.pass), r.id);
 });
 
+test("needs review is its own verdict, never a pass, and is counted apart", () => {
+  for (const r of site.runs) {
+    const hardFail = r.checks.some((c: any) => !c.pass && !c.review);
+    const review = r.checks.some((c: any) => c.review);
+    assert.equal(r.verdict, hardFail ? "fail" : review ? "review" : "pass", r.id);
+    assert.equal(r.pass, r.verdict === "pass", r.id);
+    for (const c of r.checks) if (c.review) assert.equal(c.pass, false, r.id);
+  }
+  for (const v of site.versions) {
+    const runs = site.runs.filter((r: any) => r.version === v.id);
+    assert.equal(site.records[v.id].needs_review, runs.filter((r: any) => r.verdict === "review").length);
+  }
+});
+
 test("category rates are recomputable from the checks", () => {
   for (const v of site.versions) {
     for (const cat of site.categories) {
@@ -82,7 +96,7 @@ test("no em dashes in page copy, and no personal email anywhere", () => {
   for (const f of files(root)) {
     if (!/\.(tsx?|css|html|md|json|py|sql|yml)$/.test(f)) continue;
     const text = readFileSync(f, "utf8");
-    if (/\.(tsx|md|html)$/.test(f)) assert.ok(!text.includes("—"), `em dash in ${f}`);
+    if (/\.(tsx|md|html)$/.test(f)) assert.ok(!text.includes("\u2014"), `em dash in ${f}`);
     assert.ok(!/@gmail\.com/i.test(text), `personal email in ${f}`);
   }
 });

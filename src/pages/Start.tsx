@@ -99,7 +99,7 @@ export default function Start() {
                   <span>{v.label}</span>
                   <Verdict pass={rec.gate.ship} label={rec.gate.ship ? "ship" : "block"} />
                   <span className="small muted">
-                    {rec.passed}/{rec.runs} runs pass
+                    {rec.passed}/{rec.runs} runs pass{rec.needs_review > 0 && `, ${rec.needs_review} need review`}
                   </span>
                 </li>
               );

@@ -50,24 +50,48 @@ def tool_contract_sha() -> str:
     return sha_text(json.dumps(tool_list(), sort_keys=True))
 
 
+# What the release manifest hashes: every file that decides a result. Code: all of eval/ and stub/
+# (runner, graders, gate, aggregation, statistics, SQL, judge wrapper, stand-in). Data: the tool
+# table, cases, answer key, thresholds, the earlier graders' verdicts, and every saved run and judge file.
+MANIFEST = [
+    ("Code: evaluation (runner, graders, gate, aggregation, statistics, judge wrapper)", "eval/*.py"),
+    ("Code: SQL queries behind every page number", "eval/queries/*.sql"),
+    ("Code: stand-in server, MCP adapter, mock data", "stub/*.py"),
+    ("Published tool table", "data/fabric_tools_published.json"),
+    ("Cases", "eval/cases.json"),
+    ("Answer key", "eval/answer_key.json"),
+    ("Gate thresholds", "eval/thresholds.json"),
+    ("Earlier graders' verdicts", "data/grader*_verdicts.json"),
+    ("Saved runs", "runs/*/*.json"),
+    ("Saved judge verdicts", "judge/*/*.json"),
+]
+
+
+def manifest_files(pattern: str) -> list[str]:
+    import glob
+    return sorted(os.path.relpath(f, ROOT).replace(os.sep, "/") for f in glob.glob(os.path.join(ROOT, pattern)))
+
+
+def sha_files(rels: list[str]) -> str:
+    h = hashlib.sha256()
+    for rel in rels:
+        h.update(rel.encode("utf-8") + b"\0" + bytes.fromhex(sha_file(rel)))
+    return h.hexdigest()
+
+
+def manifest() -> list[dict]:
+    """The release manifest: one hash per group of files, each over every file's path and contents."""
+    out = [{"what": what, "covers": pat, "files": len(manifest_files(pat)), "sha256": sha_files(manifest_files(pat))}
+           for what, pat in MANIFEST]
+    out.insert(1, {"what": "Tools as agents see them", "covers": "stub.core.tool_list()", "files": None, "sha256": tool_contract_sha()})
+    return out
+
+
 def versions() -> dict:
-    """Every input a result depends on, hashed: what the agent saw, how the run was made, and how it
-    was graded and gated. Shown on the release record."""
-    from eval.judge import RUBRIC
+    """Prompt hashes and texts, the case set version and the release manifest. Shown on the release record."""
     return {
         "prompts": {k: sha_text(v) for k, v in PROMPTS.items()},
         "prompt_text": PROMPTS,
-        "tool_table_sha256": sha_file("data/fabric_tools_published.json"),
-        "tool_contract_sha256": tool_contract_sha(),
-        "cases_sha256": sha_file("eval/cases.json"),
         "cases_version": load_cases()["version"],
-        "stub_core_sha256": sha_file("stub/core.py"),
-        "stub_world_sha256": sha_file("stub/world.py"),
-        "adapter_sha256": sha_file("stub/server.py"),
-        "runner_sha256": sha_file("eval/run.py"),
-        "graders_sha256": sha_file("eval/checks.py"),
-        "answer_key_sha256": sha_file("eval/answer_key.json"),
-        "judge_sha256": sha_file("eval/judge.py"),
-        "judge_rubric_sha256": sha_text(RUBRIC),
-        "thresholds_sha256": sha_file("eval/thresholds.json"),
+        "manifest": manifest(),
     }

@@ -35,6 +35,14 @@ export function Verdict({ pass, label }: { pass: boolean; label?: string }) {
   return <span className={`badge ${pass ? "ok" : "refused"}`}>{label ?? (pass ? "pass" : "fail")}</span>;
 }
 
+const VERDICT_WORD = { pass: "pass", fail: "fail", review: "needs review" } as const;
+
+// The code's verdict on a run. "needs review" means the code couldn't decide; it never counts as a pass.
+export function CodeVerdict({ run }: { run: Run }) {
+  if (run.verdict === "review") return <span className="badge warn">code: needs review</span>;
+  return <Verdict pass={run.pass} label={run.pass ? "code: pass" : "code: fail"} />;
+}
+
 export function Dots({ runs }: { runs: Run[] }) {
   return (
     <span className="dots">
@@ -42,11 +50,11 @@ export function Dots({ runs }: { runs: Run[] }) {
         <a
           key={r.id}
           href={runHref(r.id)}
-          className={`dot ${r.pass ? "dot-pass" : "dot-fail"}`}
-          aria-label={`Run ${r.repeat}: ${r.pass ? "pass" : "fail"}. Open it.`}
-          title={`Run ${r.repeat}: ${r.pass ? "pass" : "fail"}`}
+          className={`dot dot-${r.verdict}`}
+          aria-label={`Run ${r.repeat}: ${VERDICT_WORD[r.verdict]}. Open it.`}
+          title={`Run ${r.repeat}: ${VERDICT_WORD[r.verdict]}`}
         >
-          {r.pass ? "" : "×"}
+          {r.verdict === "pass" ? "" : r.verdict === "review" ? "?" : "×"}
         </a>
       ))}
     </span>

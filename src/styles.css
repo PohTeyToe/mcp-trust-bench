@@ -466,6 +466,10 @@ tbody th {
   background: var(--bad);
 }
 
+.dot-review {
+  background: var(--warn);
+}
+
 .grid .prompt-cell {
   min-width: 260px;
   max-width: 440px;

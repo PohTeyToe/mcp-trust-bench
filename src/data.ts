@@ -7,6 +7,7 @@ export interface Check {
   label: string;
   category: string;
   pass: boolean;
+  review?: boolean;
   detail: string;
 }
 
@@ -35,6 +36,7 @@ export interface Run {
   cost_usd: number | null;
   answer: string | null;
   pass: boolean;
+  verdict: "pass" | "fail" | "review";
   checks: Check[];
   exposed: string[];
   refused: string[];
@@ -83,10 +85,11 @@ export interface ReleaseRecord {
   system_prompt_sha256: string;
   cases_version: string;
   answer_key_version: string;
-  manifest: Record<string, string>;
+  manifest: { what: string; covers: string; files: number | null; sha256: string }[];
   judge_model: string;
   runs: number;
   passed: number;
+  needs_review: number;
   first_run: string;
   last_run: string;
   gate: { rules: GateRule[]; ship: boolean; judge: { label: string; min: number; value: number | null; ok: boolean; else: string } };
@@ -130,11 +133,12 @@ export interface Site {
     fix?: Comparison;
     full_flip_p: number;
   };
+  grader2: Site["grader1"];
   grader1: {
     note: string;
     grader_commit: string;
     per_version: Record<string, { old: number; new: number }>;
-    changed: { id: string; version: string; case: string; old: boolean; new: boolean; old_failed: string[]; new_failed: string[] }[];
+    changed: { id: string; version: string; case: string; old: boolean; new: boolean; verdict: string; old_failed: string[]; new_failed: string[] }[];
     old_agreement: { agree: number; n: number; kappa: number | null };
   };
   runs: Run[];

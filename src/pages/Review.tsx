@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { StandIn, Verdict } from "../bits";
+import { CodeVerdict, StandIn, Verdict } from "../bits";
 import Markdown from "../Markdown";
 import { KIND_LABEL, casesById, fmtKappa, runHref, runsById, site } from "../data";
 import { load, save, type Labels } from "../lib/labels";
@@ -101,7 +101,7 @@ export default function Review() {
               {labelled && (
                 <div className="reveal small">
                   <Verdict pass={r.judge?.verdict === "pass"} label={`judge: ${r.judge?.verdict}`} />{" "}
-                  <Verdict pass={r.pass} label={r.pass ? "code: pass" : "code: fail"} /> <span>{r.judge?.reason}</span>{" "}
+                  <CodeVerdict run={r} /> <span>{r.judge?.reason}</span>{" "}
                   <a href={runHref(r.id)}>Open the run</a>
                 </div>
               )}

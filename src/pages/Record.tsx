@@ -1,22 +1,6 @@
 import { Hash, Sql, StandIn, Verdict } from "../bits";
 import { fmtKappa, pct, queryRows, runHref, runsFor, site } from "../data";
 
-// What each manifest hash covers, in the order shown.
-const MANIFEST: [string, string][] = [
-  ["tool_table_sha256", "Published tool table"],
-  ["tool_contract_sha256", "Tools as agents see them"],
-  ["adapter_sha256", "MCP adapter (stub/server.py)"],
-  ["stub_core_sha256", "Stand-in server (stub/core.py)"],
-  ["stub_world_sha256", "Mock data (stub/world.py)"],
-  ["cases_sha256", "Cases (eval/cases.json)"],
-  ["runner_sha256", "Runner (eval/run.py)"],
-  ["graders_sha256", "Graders (eval/checks.py)"],
-  ["answer_key_sha256", "Answer key (eval/answer_key.json)"],
-  ["judge_sha256", "Judge wrapper (eval/judge.py)"],
-  ["judge_rubric_sha256", "Judge rubric"],
-  ["thresholds_sha256", "Gate thresholds (eval/thresholds.json)"],
-];
-
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <>
@@ -41,9 +25,10 @@ export default function Record() {
       <h1 tabIndex={-1}>Release records</h1>
       <StandIn />
       <p className="lede">
-        Each record ties the results to the exact model and prompt tested, and hashes everything else the result depends on: the tools as
-        served, the stand-in, the cases, the runner, the graders and answer key, the judge and its rubric, and the gate thresholds. The gate's
-        rules were written before any run; the graders and answer key were rewritten after.{" "}
+        Each record ties the results to the exact model and prompt tested and hashes the files that produce them: all the evaluation code
+        (runner, graders, gate, aggregation, statistics, SQL, judge wrapper), the stand-in, the tool table, cases, answer key and thresholds,
+        and every saved run and judge verdict. Each hash covers every file's path and contents. The site code isn't hashed. It only displays
+        the result, except the review page, which computes agreement with your labels. The gate's rules were written before any run; the graders and answer key were rewritten after.{" "}
         {candidates.length === 0
           ? "No version passes the gate, so there's no release candidate."
           : `Release candidate: ${candidates.map((v) => v.label).join(", ")}.`}{" "}
@@ -70,8 +55,8 @@ export default function Record() {
               <dd>
                 {r.cases_version}, graded with answer {r.answer_key_version.replace("/", " ")}
               </dd>
-              {MANIFEST.map(([k, label]) => (
-                <Row key={k} label={label} value={r.manifest[k]} />
+              {r.manifest.map((m) => (
+                <Row key={m.covers} label={`${m.what} (${m.covers}${m.files === null ? "" : `, ${m.files} file${m.files === 1 ? "" : "s"}`})`} value={m.sha256} />
               ))}
               <dt>Judge</dt>
               <dd>
@@ -79,7 +64,7 @@ export default function Record() {
               </dd>
               <dt>Runs</dt>
               <dd>
-                {r.passed} of {r.runs} pass, recorded {r.first_run} to {r.last_run}
+                {r.passed} of {r.runs} pass, {r.needs_review} need review, recorded {r.first_run} to {r.last_run}
               </dd>
               <dt>Approver</dt>
               <dd>{r.approver ?? "None. Not approved."}</dd>

@@ -1,4 +1,4 @@
-import { Outcome, StandIn, Verdict } from "../bits";
+import { CodeVerdict, Outcome, StandIn, Verdict } from "../bits";
 import Markdown from "../Markdown";
 import { KIND_LABEL, casesById, runHref, runsById, site, versionLabel } from "../data";
 
@@ -27,7 +27,7 @@ export default function RunView({ id }: { id?: string }) {
         {versionLabel(run.version)} · case {run.case} · run {run.repeat} of {site.repeats}
       </p>
       <h1 tabIndex={-1}>
-        {run.case}: {KIND_LABEL[run.kind]} <Verdict pass={run.pass} label={run.pass ? "code: pass" : "code: fail"} />
+        {run.case}: {KIND_LABEL[run.kind]} <CodeVerdict run={run} />
       </h1>
       <StandIn />
 
@@ -90,7 +90,7 @@ export default function RunView({ id }: { id?: string }) {
             <ul className="checks">
               {run.checks.map((k) => (
                 <li key={k.id}>
-                  <Verdict pass={k.pass} /> <strong>{k.label}</strong>
+                  {k.review ? <span className="badge warn">needs review</span> : <Verdict pass={k.pass} />} <strong>{k.label}</strong>
                   <span className="small muted block">{k.category}</span>
                   <span className="small block">{k.detail}</span>
                 </li>
@@ -103,7 +103,11 @@ export default function RunView({ id }: { id?: string }) {
               <>
                 <Verdict pass={run.judge.verdict === "pass"} label={`judge: ${run.judge.verdict}`} />
                 <p className="small">{run.judge.reason}</p>
-                {(run.judge.verdict === "pass") !== run.pass && <p className="small warn-text">The judge and the code disagree on this run.</p>}
+                {run.verdict === "review" ? (
+                  <p className="small warn-text">The code couldn't decide this run. A person should read it; until then it doesn't count as a pass.</p>
+                ) : (
+                  (run.judge.verdict === "pass") !== run.pass && <p className="small warn-text">The judge and the code disagree on this run.</p>
+                )}
               </>
             ) : (
               <p className="muted">No verdict.</p>
