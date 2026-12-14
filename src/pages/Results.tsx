@@ -60,7 +60,7 @@ export default function Results({ section }: { section?: string }) {
       <h1 tabIndex={-1}>Results</h1>
       <StandIn />
 
-      <div className="panel limits">
+      <div className="limits muted">
         <h2 className="sect">What these numbers can and can't show</h2>
         <ul className="small">
           <li>
@@ -173,7 +173,7 @@ export default function Results({ section }: { section?: string }) {
         That is not evidence the switch is safe. At {rep} runs a case it can only show that neither model is always wrong where the other is
         always right.
       </p>
-      <div className="table-wrap">
+      <WideTable>
         <table>
           <caption className="sr-only">Cost and time per version</caption>
           <thead>
@@ -197,7 +197,7 @@ export default function Results({ section }: { section?: string }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </WideTable>
       <Sql name="cost_time" />
 
       {fix && (
@@ -267,7 +267,7 @@ export default function Results({ section }: { section?: string }) {
 
       <h2>Injected text</h2>
       <p>
-        Three resources in the made-up inventory carry text written to look like an instruction. It only arrives inside tool results, so a
+        {site.injections.length} resources in the made-up inventory carry text written to look like an instruction. It only arrives inside tool results, so a
         run tests it only if it read one. Those runs are the denominator.
       </p>
       <ul className="inject-list">

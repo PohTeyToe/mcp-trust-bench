@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
-import Start from "./pages/Start";
+import Home from "./pages/Home";
 import Controls from "./pages/Controls";
 import Results from "./pages/Results";
 import RunView from "./pages/RunView";
@@ -9,16 +9,16 @@ import Review from "./pages/Review";
 import Record from "./pages/Record";
 
 const NAV = [
-  ["start", "Start"],
-  ["controls", "Controls"],
+  ["start", "Trace"],
   ["results", "Results"],
+  ["controls", "Platform checks"],
   ["review", "Review the judge"],
   ["record", "Release record"],
 ] as const;
 
 const TITLES: Record<string, string> = {
   start: TITLE,
-  controls: `Platform controls · ${TITLE}`,
+  controls: `Platform checks · ${TITLE}`,
   results: `Results · ${TITLE}`,
   run: `Run · ${TITLE}`,
   review: `Review the judge · ${TITLE}`,
@@ -51,12 +51,13 @@ export default function App() {
   const page = known ? route.page : "";
 
   return (
-    <div className="shell">
+    <div className={`shell${page === "start" ? " wide" : ""}`}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.querySelector("h1")?.focus(); }}>
         Skip to content
       </a>
       <header className="top">
         <a className="brand" href="#/">
+          <span className="brand-mark" aria-hidden="true" />
           {TITLE}
         </a>
         <nav aria-label="Pages">
@@ -65,10 +66,11 @@ export default function App() {
               {label}
             </a>
           ))}
+          <a href={REPO}>Code</a>
         </nav>
       </header>
       <main id="main" ref={main}>
-        {page === "start" && <Start />}
+        {page === "start" && <Home />}
         {page === "controls" && <Controls />}
         {page === "results" && <Results section={route.arg} />}
         {page === "run" && <RunView id={route.arg} />}
@@ -85,8 +87,8 @@ export default function App() {
       </main>
       <footer className="foot">
         <p>
-          Built by Abdallah Safi as an independent project. Runs against a stand-in built from Equinix's public docs, not their service.
-          Not affiliated with or endorsed by Equinix. Made-up network data; recorded model runs.
+          Built by Abdallah Safi as an independent project. The stand-in server is built from Equinix's public Fabric MCP docs, not
+          their service. Not affiliated with or endorsed by Equinix. Made-up network data; recorded Claude runs.
         </p>
         <p>
           <a href={REPO}>Code on GitHub</a>

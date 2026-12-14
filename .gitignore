@@ -8,3 +8,6 @@ __pycache__/
 .playwright-cli/
 _review_screenshots/
 *.log
+BRIEF.md
+PRODUCT.md
+REVIEW.md

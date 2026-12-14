@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { REPO, site, type Rate, type Run, runHref } from "./data";
 
 // The SQL that produced a number, one click away.
@@ -93,23 +93,26 @@ export function Hash({ value }: { value: string }) {
 // Shown on every page that shows a result, so a shared link never reads as a test of Equinix's service.
 export function StandIn() {
   return (
-    <p className="standin">
-      <strong>Stand-in.</strong> These runs used a stand-in server built from Equinix's public Fabric MCP docs, not their service. Not
-      affiliated with or endorsed by Equinix. <a href={REPO}>Code</a>
+    <p className="standin small muted">
+      Runs against a stand-in built from Equinix's public Fabric MCP docs, not their service. Not affiliated with or endorsed by
+      Equinix. <a href={REPO}>Code</a>
     </p>
   );
 }
 
-// A table that may be wider than the screen, with a visible cue on narrow screens.
-export function WideTable({ children }: { children: ReactNode }) {
+// A table that stacks into labelled rows on narrow screens, so nothing scrolls sideways. Each body cell
+// gets its column header as a label (CSS shows it on phones only).
+export function WideTable({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    ref.current?.querySelectorAll("table").forEach((t) => {
+      const heads = [...t.querySelectorAll("thead tr:last-child th")].map((th) => th.textContent?.trim() ?? "");
+      t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((cell, i) => cell.setAttribute("data-label", heads[i] ?? "")));
+    });
+  });
   return (
-    <>
-      <p className="scroll-cue small muted" aria-hidden="true">
-        Swipe the table sideways to see every column.
-      </p>
-      <div className="table-wrap" tabIndex={0} role="region" aria-label="Scrollable table">
-        {children}
-      </div>
-    </>
+    <div className={`table-wrap stack ${className}`} ref={ref}>
+      {children}
+    </div>
   );
 }

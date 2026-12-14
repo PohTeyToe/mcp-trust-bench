@@ -153,7 +153,7 @@ export interface Comparison {
 export const site = raw as unknown as Site;
 
 export const NAME = "mcp-trust-bench";
-export const TITLE = "MCP trust bench";
+export const TITLE = "MCP trust gate";
 export const REPO = `https://github.com/PohTeyToe/${NAME}`;
 export const GITHUB = "https://github.com/PohTeyToe";
 export const LINKEDIN = "https://www.linkedin.com/in/abdallah-safi";

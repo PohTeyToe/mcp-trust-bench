@@ -58,7 +58,7 @@ export default function Review() {
           You and the code: {vsCode.agree} of {vsCode.n} the same, kappa {fmtKappa(vsCode.kappa)}.
         </p>
         <p className="small muted">
-          Kappa is undefined only when you and the other side each gave every labelled run the same single label.
+          Kappa is undefined before you label anything, and when you and the other side each gave every labelled run the same single label.
         </p>
         <button className="btn" type="button" onClick={() => setLabels({})} disabled={done.length === 0}>
           Clear my labels

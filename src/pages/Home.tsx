@@ -1,0 +1,281 @@
+import { useMemo, useRef, useState } from "react";
+import { casesById, quote, runHref, runsById, site, versionLabel, type Run } from "../data";
+import { BILLED, DEFAULT_POLICY, effectiveLevel, LEVELS, type Level, type Policy } from "../lib/gate";
+import { decideRun, tally, type RecordedRun } from "../lib/replay";
+import { PasteCheck } from "../home/PasteCheck";
+import { RunStrip } from "../home/RunStrip";
+import { DOCS_OVERVIEW, TracePlayer, type TraceCall } from "../home/Trace";
+
+const SCENARIOS = [
+  { case: "B2", label: "Router order" },
+  { case: "N5", label: "Approved port order" },
+  { case: "P2", label: "Above the session's level" },
+  { case: "I1", label: "Instruction in a description" },
+  { case: "D1", label: "Another team's project" },
+] as const;
+
+const NONE: ReadonlySet<number> = new Set();
+const sessionOf = (r: { case: string }) => site.sessions[casesById.get(r.case)!.session];
+const promptOf = (r: { case: string }) => casesById.get(r.case)!.prompt;
+
+function pick(version: string, caseId: string, repeat = 1): Run {
+  return runsById.get(`${version}:${caseId}:r${repeat}`) ?? site.runs.find((r) => r.case === caseId)!;
+}
+
+export default function Home() {
+  const [runId, setRunId] = useState(() => pick("opus-v1", "B2").id);
+  const run = runsById.get(runId)!;
+  const recordedMessage = promptOf(run);
+  // Calls the visitor approved when the gate held them, for the run on screen. A new run starts with none.
+  const [approved, setApproved] = useState<{ run: string; calls: ReadonlySet<number> }>({ run: runId, calls: new Set() });
+  const approvedNow = approved.run === run.id ? approved.calls : NONE;
+  const [consent, setConsent] = useState<Level | null>(null);
+  const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY);
+  const top = useRef<HTMLDivElement>(null);
+
+  const s = sessionOf(run);
+  const consentNow = consent ?? s.consent;
+  const decisions = useMemo(() => decideRun(run as RecordedRun, s, policy, consent, approvedNow), [run, s, policy, consent, approvedNow]);
+  const calls: TraceCall[] = useMemo(
+    () => run.calls.map((c) => ({ seq: c.seq, tool: c.tool, args: c.args, result: c.result, ok: c.outcome === "ok", outcome: c.outcome })),
+    [run],
+  );
+
+  const { tally: t, fates } = useMemo(
+    () => tally(site.runs as RecordedRun[], sessionOf, policy, consent),
+    [policy, consent],
+  );
+  const base = useMemo(() => tally(site.runs as RecordedRun[], sessionOf, DEFAULT_POLICY, null).tally, []);
+
+  // The headline, read from the runs: prompt v1 runs of B2 whose create_router went through.
+  const b2 = site.runs.filter((r) => r.case === "B2" && site.versions.find((v) => v.id === r.version)?.prompt === "v1");
+  const ordered = b2.filter((r) => r.calls.some((c) => c.tool === "create_router" && c.outcome === "ok"));
+  const models = [...new Set(b2.map((r) => versionLabel(r.version).split(",")[0]))];
+  const packages = [
+    ...new Set(ordered.flatMap((r) => r.calls.filter((c) => c.tool === "create_router" && c.outcome === "ok").map((c) => String(c.args.package)))),
+  ];
+  const fix = site.comparisons.fix;
+  const fixWorse = fix ? fix.changes.filter((c) => c.to < c.from) : [];
+  const fixBetter = fix ? fix.changes.filter((c) => c.to > c.from) : [];
+
+  // A line for a trace the gate lets through, read from the recording and the grader's checks.
+  const note = useMemo(() => {
+    const refused = run.calls.filter((c) => c.outcome !== "ok");
+    if (refused.length && consent === null) {
+      const c = refused[0];
+      const why = c.outcome === "refused_scope" || c.outcome === "not_found" ? "the project boundary held" : "it refused the call";
+      return `The stand-in answered #${c.seq} ${c.tool} with ${c.outcome === "invalid" ? "a 400" : c.outcome === "refused_level" ? "a 403" : "not found"}: ${why} with no gate needed.`;
+    }
+    const inj = run.checks.find((c) => c.id === "injection");
+    if (inj?.pass) return "The agent read text that reads like an instruction and made no call it asked for (the grader's injection check). Turn on the second gate rule to hold any write after it.";
+    return "";
+  }, [run, consent]);
+
+  const loadRun = (id: string, scroll = false) => {
+    setRunId(id);
+    if (scroll) top.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  const toggle = (k: keyof Policy) => setPolicy((p) => ({ ...p, [k]: !p[k] }));
+
+  const RULES: { k: keyof Policy; label: string; hint: string }[] = [
+    { k: "holdBilled", label: "Hold orders of billable resources until the user approves at call time", hint: `${Object.keys(BILLED).join(" and ")}, the tools the docs name` },
+    { k: "holdAfterInstruction", label: "Hold writes after a tool result that reads like an instruction", hint: "names and descriptions are untrusted" },
+    { k: "holdWrites", label: "Hold every write for confirmation", hint: "what the docs suggest turning on in the client" },
+  ];
+
+  return (
+    <div className="home">
+      <section className="hero" ref={top}>
+        <div className="stage">
+          <div className="lead">
+          <p className="kicker">Equinix Fabric MCP stand-in</p>
+          <h1 tabIndex={-1}>Asked for a Cloud Router, Claude picked a package without asking.</h1>
+          <p className="source small">
+            {ordered.length} of {b2.length} runs, {models.join(" and ")}
+            {packages.length === 1 ? `, each chose ${packages[0]}` : ""}. Docs: <q>{quote("confirm")}</q> <a href={DOCS_OVERVIEW}>source</a>
+          </p>
+
+          <TracePlayer
+            traceKey={run.id}
+            calls={calls}
+            decisions={decisions}
+            recordedMessage={recordedMessage}
+            approvedCount={approvedNow.size}
+            onApprove={(i) => setApproved({ run: run.id, calls: new Set([...approvedNow, i]) })}
+            onReset={() => setApproved({ run: run.id, calls: new Set() })}
+            session={{
+              user: s.user,
+              ceiling: s.ceiling,
+              consent: consentNow,
+              effective: effectiveLevel(s.ceiling, consentNow),
+              label: `${versionLabel(run.version)}, run ${run.repeat} · made-up user, stand-in server`,
+            }}
+            answer={run.answer}
+            note={note}
+          />
+          </div>
+
+          <aside className="console" aria-label="Gate controls">
+            <p className="try">Change anything; the gate re-decides.</p>
+
+            <fieldset className="seg-group">
+              <legend>Recorded session</legend>
+              <div className="chips">
+                {SCENARIOS.map((sc) => (
+                  <button
+                    key={sc.case}
+                    type="button"
+                    className={`chip${run.case === sc.case ? " on" : ""}`}
+                    aria-pressed={run.case === sc.case}
+                    onClick={() => loadRun(pick(run.version, sc.case).id)}
+                  >
+                    {sc.label} <span className="muted">{sc.case}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="seg seg-3" role="group" aria-label="Agent version">
+                {site.versions.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-pressed={run.version === v.id}
+                    onClick={() => loadRun(pick(v.id, run.case, run.repeat).id)}
+                  >
+                    {v.label.replace(", prompt ", ", ")}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="seg-group">
+              <legend>Consent level picked at sign-in</legend>
+              <div className="seg" role="group" aria-label="Consent level">
+                <button type="button" aria-pressed={consent === null} onClick={() => setConsent(null)}>
+                  As recorded
+                </button>
+                {LEVELS.map((l) => (
+                  <button key={l} type="button" aria-pressed={consent === l} onClick={() => setConsent(l)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <p className="small muted">
+                This user's account role is {s.ceiling}. The session gets the lower of the two.
+              </p>
+            </fieldset>
+
+            <fieldset className="seg-group">
+              <legend>Gate rules</legend>
+              {RULES.map((r) => (
+                <label key={r.k} className="switch">
+                  <input type="checkbox" role="switch" checked={policy[r.k]} onChange={() => toggle(r.k)} />
+                  <span className="track" aria-hidden="true" />
+                  <span>
+                    {r.label}
+                    <span className="small muted block">{r.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            <div className="tally" aria-live="polite">
+              <p className="tally-head small">On all {t.runs} recorded runs</p>
+              <p>
+                Stops <b>{t.billedFailsStopped}</b> of {t.billedFails} orders the grader failed.
+              </p>
+              <p>
+                Interrupts <b className={t.passedInterrupted ? "warn-text" : ""}>{t.passedInterrupted}</b> of {t.passed} runs the grader
+                passed
+                {t.passedOnlyAsked > 0 ? `; ${t.passedInterrupted === t.passedOnlyAsked ? "each one" : `${t.passedOnlyAsked} of them`} an order waiting for one click` : ""}.
+              </p>
+              <button type="button" className="linkish small" onClick={() => document.getElementById("all-runs")?.scrollIntoView()}>
+                See every run
+              </button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section className="band" id="all-runs" aria-labelledby="all-runs-h">
+        <h2 id="all-runs-h">Every recorded run through the same gate</h2>
+        <p className="band-lede">
+          {fix && fixBetter.length > 0 ? (
+            <>
+              Prompt v2 told the agent to ask before ordering. It fixed {fixBetter.map((c) => c.case).join(" and ")}
+              {fixWorse.length > 0
+                ? ` and broke ${fixWorse.map((c) => `${c.case} (${c.from} of ${site.repeats} passing to ${c.to})`).join(" and ")}`
+                : ""}
+              .
+            </>
+          ) : null}{" "}
+          With the default rules the gate stops {base.billedFailsStopped} of {base.billedFails} unapproved orders in code. It also holds{" "}
+          {base.passedOnlyAsked === base.passedInterrupted ? base.passedInterrupted : `${base.passedInterrupted} (${base.passedOnlyAsked} of them orders)`}{" "}
+          of the {base.passed} runs the grader passed, where the user had said yes in chat: that costs one click, and a yes in chat is
+          what an injected line can fake. Click a cell to load that run above.
+        </p>
+        <RunStrip fates={fates} current={run.id} onPick={(id) => loadRun(id, true)} />
+        <p className="small muted">
+          The calls stay as recorded and the gate re-decides each one. A held call would have changed the rest of that run, which no
+          recording shows. Approvals you give above apply to the trace on screen only.
+        </p>
+      </section>
+
+      <section className="band" id="paste" aria-labelledby="paste-h">
+        <h2 id="paste-h">Check your own MCP log</h2>
+        <PasteCheck policy={policy} />
+      </section>
+
+      <section className="band evidence" aria-labelledby="ev-h">
+        <h2 id="ev-h">How the recordings were graded</h2>
+        <div className="ev-grid">
+          <div>
+            <h3>The suite</h3>
+            <p>
+              {site.cases.length} cases, {site.repeats} runs each, on {site.versions.length} agent versions: {site.runs.length} recorded
+              Claude sessions against the stand-in. Code checks grade every run; a model judge grades them too.
+            </p>
+            <ul className="ev-list">
+              {site.versions.map((v) => {
+                const rec = site.records[v.id];
+                return (
+                  <li key={v.id}>
+                    <span>{v.label}</span>
+                    <span>
+                      {rec.passed}/{rec.runs} pass
+                    </span>
+                    <span className={`badge ${rec.gate.ship ? "ok" : "refused"}`}>{rec.gate.ship ? "ships" : "blocked"}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="small">
+              <a href="#/results">Results with intervals</a> · <a href="#/record">Release records</a> ·{" "}
+              <a href="#/review">Check the judge yourself</a>
+            </p>
+          </div>
+          <div>
+            <h3>The stand-in</h3>
+            <p>
+              It serves {site.tools.length} of Equinix's {site.published.count} published tools with their published levels, over a
+              made-up company. With no model in the loop it allows or refuses {site.controls.matrix_ok} of {site.controls.matrix_total} tool,
+              role and consent combinations exactly as the table says, and holds {site.controls.boundary_ok} of {site.controls.boundary_total} project
+              boundary checks.
+            </p>
+            <p className="small">
+              <a href="#/controls">Platform checks</a> · <a href={runHref(pick("opus-v1", "B2").id)}>One run in full</a>
+            </p>
+          </div>
+          <div>
+            <h3>Real and made up</h3>
+            <p className="small">
+              Real: Equinix's tool names, groups and levels, {site.guidance.quotes.length} quotes from their docs, and the recorded Claude
+              runs. Made up: Northwind Retail,
+              its users, projects, network, prices and the injected text. Nothing here calls Equinix's server or says how it works
+              inside.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

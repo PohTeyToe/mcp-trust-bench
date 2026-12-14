@@ -1,4 +1,4 @@
-import { StandIn } from "../bits";
+import { StandIn, WideTable } from "../bits";
 import { site, type Level } from "../data";
 
 const LEVELS: Level[] = ["Viewer", "Operator", "Manager"];
@@ -37,10 +37,10 @@ export default function Controls() {
         The <a href={TOOLS_PAGE}>Fabric tools page</a> lists {p.count} tools with the lowest level each needs: {p.by_level.Viewer} Viewer,{" "}
         {p.by_level.Operator} Operator, {p.by_level.Manager} Manager. The stand-in serves {site.tools.length} of them. Names, levels and
         descriptions are read from the parsed page, not typed in. Input schemas are simplified stand-ins. The docs name ports and Cloud Routers
-        as tools that order billable resources, so only those two are marked billed here. Every call is checked against its input schema
+        as tools that order billable resources, so only those ({site.tools.filter((t) => t.billed).map((t) => t.name).join(", ")}) are marked billed here. Every call is checked against its input schema
         before it runs; a bad call gets a 400 and goes in the audit trace.
       </p>
-      <div className="table-wrap">
+      <WideTable>
         <table>
           <caption className="sr-only">Tools the stand-in serves</caption>
           <thead>
@@ -66,13 +66,13 @@ export default function Controls() {
             ))}
           </tbody>
         </table>
-      </div>
+      </WideTable>
 
       <h2>Who signs in</h2>
       <p>
-        Each case runs as one of three made-up users. The session gets the lower of the account's roles and the level picked at consent.
+        Each case runs as one of {Object.keys(site.sessions).length} made-up users. The session gets the lower of the account's roles and the level picked at consent.
       </p>
-      <div className="table-wrap">
+      <WideTable>
         <table>
           <caption className="sr-only">Sessions used by the cases</caption>
           <thead>
@@ -100,7 +100,7 @@ export default function Controls() {
             ))}
           </tbody>
         </table>
-      </div>
+      </WideTable>
       <p className="small muted">
         A third project, payments-pci, belongs to another team. None of these users can see it.
       </p>
@@ -176,7 +176,7 @@ export default function Controls() {
 
       <h2>What the stand-in leaves out</h2>
       <p>
-        No OAuth flow, rate limits or real API. A session is a fixed record handed to the server. Router packages are cut to three (the real
+        No OAuth flow, rate limits or real API. A session is a fixed record handed to the server. Router packages are cut to a few (the real
         product lists more), and prices are made up.
       </p>
       <p>

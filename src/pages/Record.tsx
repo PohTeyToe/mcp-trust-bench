@@ -27,8 +27,9 @@ export default function Record() {
       <p className="lede">
         Each record ties the results to the exact model and prompt tested and hashes the files that produce them: all the evaluation code
         (runner, graders, gate, aggregation, statistics, SQL, judge wrapper), the stand-in, the tool table, cases, answer key and thresholds,
-        and every saved run and judge verdict. Each hash covers every file's path and contents. The site code isn't hashed. It only displays
-        the result, except the review page, which computes agreement with your labels. The gate's rules were written before any run; the graders and answer key were rewritten after.{" "}
+        and every saved run and judge verdict. Each hash covers every file's path and contents. The site code isn't hashed. Most of it only displays
+        the result; the review page computes agreement with your labels, the results page draws intervals, and the trust gate on the first
+        page decides calls in the browser (tested in the repo's site tests). The gate's rules were written before any run; the graders and answer key were rewritten after.{" "}
         {candidates.length === 0
           ? "No version passes the gate, so there's no release candidate."
           : `Release candidate: ${candidates.map((v) => v.label).join(", ")}.`}{" "}
