@@ -96,17 +96,19 @@ export function parseLog(input: string): Parsed {
   const formats = new Set<string>();
   let firstSeen: { at: number; text: string } | null = null;
 
+  // Every way arguments enter a call goes through here, so nothing too deep to render gets in.
+  const safeArgs = (args: unknown) => {
+    if (!deeper(args)) return args;
+    out.tooDeep = true;
+    return { _: TOO_DEEP };
+  };
   const add = (rawName: unknown, args: unknown, fmt: string): ParsedCall | undefined => {
     if (typeof rawName !== "string" || !rawName.trim()) return undefined;
     if (out.calls.length >= MAX_CALLS) {
       out.truncated = true;
       return undefined;
     }
-    if (deeper(args)) {
-      out.tooDeep = true;
-      args = { _: TOO_DEEP };
-    }
-    const c: ParsedCall = { tool: rawName, rawName, args: args ?? {}, prior: firstSeen };
+    const c: ParsedCall = { tool: rawName, rawName, args: safeArgs(args) ?? {}, prior: firstSeen };
     out.calls.push(c);
     formats.add(fmt);
     return c;
@@ -156,7 +158,7 @@ export function parseLog(input: string): Parsed {
       const id = typeof o.id === "string" ? o.id : undefined;
       const known = id ? byUseId.get(id) : undefined;
       if (known) {
-        if (o.input && typeof o.input === "object" && Object.keys(o.input).length) known.args = o.input;
+        if (o.input && typeof o.input === "object" && Object.keys(o.input).length) known.args = safeArgs(o.input);
         return;
       }
       const c = add(o.name, o.input, "tool_use blocks");

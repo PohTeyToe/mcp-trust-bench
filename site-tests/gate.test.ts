@@ -302,3 +302,14 @@ test("r3: JSON-RPC ids past 2^53 are reported and never paired to the wrong call
   assert.equal(p.unsafeIds, true);
   assert.deepEqual(p.calls.map((c) => c.result), [undefined, undefined]);
 });
+
+// ---- Codex review, round 4 -------------------------------------------------------------------------
+test("r4: a repeated streamed tool_use with deep input is reported and stays renderable", () => {
+  let input = "1";
+  for (let i = 0; i < 10000; i++) input = `{"a":${input}}`;
+  const log = `{"type":"tool_use","id":"a","name":"create_router","input":{}}\n{"type":"tool_use","id":"a","name":"create_router","input":${input}}`;
+  const p = parseLog(log);
+  assert.equal(p.calls.length, 1);
+  assert.equal(p.tooDeep, true);
+  assert.doesNotThrow(() => JSON.stringify(p.calls[0].args));
+});
