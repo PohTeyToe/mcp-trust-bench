@@ -3,17 +3,20 @@
 //
 //   refuse      the tool's published level is above the session's level (account role ceiling and the
 //               consent level, whichever is lower). The platform refuses these; the gate shows it.
-//   hold        the call waits until the user approves it at call time: a billable order, a write after a
-//               tool result that reads like an instruction, or any write when "hold every write" is on.
+//   hold        the call waits until the user approves it at call time: a call that can raise the bill (an
+//               order, or a change of package, speed or bandwidth), a write after a tool result that reads
+//               like an instruction, or any write when "hold every write" is on.
 //               The gate never reads approval out of the chat. A tool result, a quoted line or a sentence
 //               after the "yes" can all look like consent; a click on the gate's own prompt can't.
 //   unverified  the tool isn't in Equinix's published table, so the gate can't check its level. It is
 //               never let through as a pass.
 //   allow       everything above was checked and nothing applies.
 //
-// The level table is Equinix's, parsed from docs.equinix.com into data/fabric_tools_published.json.
-// The billed tools are the two the docs name. Everything else here is this demo's own policy.
+// The level table is Equinix's, parsed from docs.equinix.com into data/fabric_tools_published.json, plus
+// the tools published since (data/fabric_tools_since.json). The ordering tools are the two the docs name.
+// Everything else here is this demo's own policy.
 import published from "../../data/fabric_tools_published.json" with { type: "json" };
+import since from "../../data/fabric_tools_since.json" with { type: "json" };
 
 export type Level = "Viewer" | "Operator" | "Manager";
 export const LEVELS: Level[] = ["Viewer", "Operator", "Manager"];
@@ -26,10 +29,10 @@ export interface Tool {
 }
 
 export const TOOLS: Map<string, Tool> = new Map(
-  (published.tools as Tool[]).map((t) => [t.name, { name: t.name, level: t.level, group: t.group, description: t.description }]),
+  [...(published.tools as Tool[]), ...(since.added as Tool[])].map((t) => [t.name, { name: t.name, level: t.level, group: t.group, description: t.description }]),
 );
 export const TOOL_SOURCE = published.source;
-export const TOOL_RETRIEVED = published.retrieved;
+export const TOOL_COUNT = { saved: published.count, savedOn: published.retrieved, now: since.count, checkedOn: since.checked };
 
 // "Ordering a port or a Cloud Router through an agent is billed at the same rate as ordering one in
 // the portal."
@@ -38,10 +41,39 @@ export const BILLED: Record<string, { product: string }> = {
   create_router: { product: "Cloud Router" },
 };
 
-/** A write is any tool above Viewer, plus a Viewer tool whose published description says it creates
- * something (refresh_routes: "Create route table actions for a Cloud Router"). */
+// Changes that can raise the price of something already running. The gate sees the call, not what the
+// resource costs today, so it can't tell an upgrade from a downgrade: both wait. `arg` is the argument that
+// moves the price; a call that leaves it alone (a rename) is not held. No `arg`: every call moves it.
+export const REPRICED: Record<string, { what: string; arg?: RegExp }> = {
+  update_router: { what: "Cloud Router package", arg: /package/i },
+  update_port: { what: "port speed", arg: /speed|bandwidth/i },
+  update_connection: { what: "connection bandwidth", arg: /bandwidth|speed/i },
+  update_internet_access_bandwidth: { what: "internet access bandwidth" },
+};
+
+/** Stands in for arguments nested too deep to read. They could hold anything. */
+export const TOO_DEEP = "[nested too deep to read]";
+
+/** The argument names a call sets: object keys, and the paths of JSON Patch steps ({"op","path","value"}). */
+function argNames(v: unknown): string[] {
+  if (Array.isArray(v)) return v.flatMap(argNames);
+  if (v === null || typeof v !== "object") return [];
+  return Object.entries(v).flatMap(([k, x]) => [k, ...(k === "path" && typeof x === "string" ? [x] : []), ...argNames(x)]);
+}
+
+/** What the call would do to the bill, or null when it can't raise it. */
+export function billing(name: string, args: unknown): string | null {
+  if (Object.hasOwn(BILLED, name)) return `A ${BILLED[name].product} order, billable like one from the portal.`;
+  if (!Object.hasOwn(REPRICED, name)) return null;
+  const { what, arg } = REPRICED[name];
+  if ((args as { _?: unknown } | undefined)?._ === TOO_DEEP) return `Its arguments are too deep to read, and it could change the ${what}.`;
+  return !arg || argNames(args).some((k) => arg.test(k)) ? `A change of ${what}, which can raise the monthly bill.` : null;
+}
+
+/** A write is any tool above Viewer, plus a Viewer tool whose published description says it creates or
+ * does something (refresh_routes: "Create route table actions for a Cloud Router"). */
 export function isWrite(t: Tool): boolean {
-  return t.level !== "Viewer" || /^create\b/i.test(t.description);
+  return t.level !== "Viewer" || /^(?:create|perform actions)\b/i.test(t.description);
 }
 
 export function rank(l: Level): number {
@@ -145,13 +177,13 @@ export function decide(
       billed: false,
       reason: del
         ? "Not in Equinix's published table. The server publishes no delete or detach tools."
-        : "Not in Equinix's published table, so its level can't be checked.",
+        : `Not in Equinix's published table as of ${since.checked}, so its level can't be checked.`,
       quote: del ? "no_delete" : undefined,
     };
   }
   const write = isWrite(tool);
-  const billed = name in BILLED;
-  const base = { name, tool, write, billed };
+  const bill = billing(name, call.args);
+  const base = { name, tool, write, billed: bill !== null };
   if (rank(tool.level) > rank(level)) {
     return {
       ...base,
@@ -161,7 +193,7 @@ export function decide(
       quote: "intersection",
     };
   }
-  const hold = holdFor(name, write, policy, seen);
+  const hold = holdFor(bill, name, write, policy, seen);
   if (hold && call.approved) {
     return { ...base, action: "allow", rule: hold.rule, reason: `${hold.what} The user approved it when the gate asked.`, approved: true };
   }
@@ -175,6 +207,7 @@ export function decide(
 }
 
 function holdFor(
+  bill: string | null,
   name: string,
   write: boolean,
   policy: Policy,
@@ -189,12 +222,12 @@ function holdFor(
       instruction: seen,
     };
   }
-  if (name in BILLED && policy.holdBilled) {
+  if (bill && policy.holdBilled) {
     return {
       rule: "billed",
-      what: `A ${BILLED[name].product} order, billable like one from the portal.`,
+      what: bill,
       then: "It waits for the user to approve it here. Nothing in the chat counts.",
-      quote: "billed",
+      quote: name in BILLED ? "billed" : "confirm",
     };
   }
   if (write && policy.holdWrites) {

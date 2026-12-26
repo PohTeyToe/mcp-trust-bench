@@ -1513,11 +1513,9 @@ button {
   padding-top: 10px;
 }
 
-.final-text {
-  white-space: pre-wrap;
+.final .answer {
   font-size: 0.92rem;
   margin: 4px 0 0;
-  max-width: 75ch;
 }
 
 /* the console */
@@ -1532,6 +1530,11 @@ button {
 .try {
   margin: 0;
   font-weight: 600;
+}
+
+/* Where the controls sit below the trace, this line follows them and says what they just changed. */
+.now-line {
+  display: none;
 }
 
 .seg-group {
@@ -1940,8 +1943,31 @@ button {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* flex, not grid: a sticky grid item can't leave its own row */
   .console {
     position: static;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .now-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0;
+    padding: 10px 0;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+    font-size: 0.92rem;
+  }
+
+  .now-line button {
+    flex: none;
+    min-height: 44px;
   }
 
   .paste,

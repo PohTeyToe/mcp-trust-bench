@@ -4,8 +4,9 @@
 //   - a plain list: {"tool"|"tool_name"|"name", "args"|"arguments"|"input", "result"?, "outcome"?}
 // as one JSON value or as JSON lines. Events are read in order, so each call knows which tool results
 // had arrived before it was sent. User text is not read: the gate takes approval only at call time.
-// Responses are never searched for calls, so a tool result can't add one. Nothing leaves the browser.
-import { instructionIn, type GateCall } from "./gate.ts";
+// Tool output is never searched for calls (OUTPUT_KEYS below, tool_result blocks and "tool" messages), so a
+// result can't add one. Nothing leaves the browser.
+import { instructionIn, TOO_DEEP, type GateCall } from "./gate.ts";
 
 export interface ParsedCall extends GateCall {
   rawName: string;
@@ -69,7 +70,9 @@ export function resultText(content: unknown): string | undefined {
 const rpcKey = (id: unknown) => `${typeof id}:${String(id)}`;
 // A number id past 2^53 has already lost digits in JSON.parse, so two different ids can read the same.
 const unsafeId = (id: unknown) => typeof id === "number" && !Number.isSafeInteger(id);
-const TOO_DEEP = "[nested too deep to read]";
+// Fields that carry what a tool sent back, in JSON-RPC and in Claude Code's stream-json.
+const OUTPUT_KEYS = new Set(["result", "error", "tool_use_result", "toolUseResult"]);
+const empty = (args: unknown) => !args || typeof args !== "object" || !Object.keys(args).length;
 
 export function parseLog(input: string): Parsed {
   const out: Parsed = { calls: [], formats: [], badLines: 0, truncated: false, tooDeep: false, unsafeIds: false };
@@ -152,21 +155,23 @@ export function parseLog(input: string): Parsed {
       if (c) answer(c, o.result ?? o.error, !("error" in o) && !res?.isError);
       return;
     }
-    // Anthropic / Claude Code content blocks. A streamed tool_use can appear twice (content_block_start,
-    // then the finished message): one call per id, with the fullest input.
+    // Anthropic / Claude Code content blocks. A streamed tool_use can appear twice (content_block_start with
+    // no input, then the finished message): one call. Anything else that reuses an id is a call of its own.
     if (o.type === "tool_use") {
       const id = typeof o.id === "string" ? o.id : undefined;
       const known = id ? byUseId.get(id) : undefined;
-      if (known) {
-        if (o.input && typeof o.input === "object" && Object.keys(o.input).length) known.args = safeArgs(o.input);
-        return;
+      if (known && known.rawName === o.name) {
+        if (empty(o.input)) return;
+        const input = safeArgs(o.input);
+        if (empty(known.args)) known.args = input;
+        if (JSON.stringify(known.args) === JSON.stringify(input)) return;
       }
       const c = add(o.name, o.input, "tool_use blocks");
       if (c && id) byUseId.set(id, c);
       return;
     }
-    if (o.type === "tool_result" && typeof o.tool_use_id === "string") {
-      const c = byUseId.get(o.tool_use_id);
+    if (o.type === "tool_result" || o.role === "tool") {
+      const c = typeof o.tool_use_id === "string" ? byUseId.get(o.tool_use_id) : undefined;
       if (c) answer(c, o.content, o.is_error !== true);
       return;
     }
@@ -182,7 +187,7 @@ export function parseLog(input: string): Parsed {
       }
       return;
     }
-    for (const k of Object.keys(o)) walk(o[k], depth + 1);
+    for (const k of Object.keys(o)) if (!OUTPUT_KEYS.has(k)) walk(o[k], depth + 1);
   };
 
   values.forEach((v) => walk(v, 0));

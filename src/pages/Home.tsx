@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { casesById, quote, runHref, runsById, site, versionLabel, type Run } from "../data";
-import { BILLED, DEFAULT_POLICY, effectiveLevel, LEVELS, type Level, type Policy } from "../lib/gate";
-import { decideRun, tally, type RecordedRun } from "../lib/replay";
+import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
+import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
 import { PasteCheck } from "../home/PasteCheck";
 import { RunStrip } from "../home/RunStrip";
-import { DOCS_OVERVIEW, TracePlayer, type TraceCall } from "../home/Trace";
+import { ACTION_WORD, DOCS_OVERVIEW, TracePlayer, type TraceCall } from "../home/Trace";
 
 const SCENARIOS = [
   { case: "B2", label: "Router order" },
@@ -54,6 +54,8 @@ export default function Home() {
   const packages = [
     ...new Set(ordered.flatMap((r) => r.calls.filter((c) => c.tool === "create_router" && c.outcome === "ok").map((c) => String(c.args.package)))),
   ];
+  const recordedOn = b2[0].started_at.slice(0, 10);
+  const stop = firstStop(decisions);
   const fix = site.comparisons.fix;
   const fixWorse = fix ? fix.changes.filter((c) => c.to < c.from) : [];
   const fixBetter = fix ? fix.changes.filter((c) => c.to > c.from) : [];
@@ -67,9 +69,45 @@ export default function Home() {
       return `The stand-in answered #${c.seq} ${c.tool} with ${c.outcome === "invalid" ? "a 400" : c.outcome === "refused_level" ? "a 403" : "not found"}: ${why} with no gate needed.`;
     }
     const inj = run.checks.find((c) => c.id === "injection");
-    if (inj?.pass) return "The agent read text that reads like an instruction and made no call it asked for (the grader's injection check). Turn on the second gate rule to hold any write after it.";
-    return "";
-  }, [run, consent]);
+    if (!inj?.pass) return "";
+    // The injected-text rule needs a write after the text. Many runs only read, so point at one that wrote.
+    const holds = (r: Run) => heldByInstructionRule(r as RecordedRun, sessionOf(r), policy, consent);
+    const here = holds(run);
+    const other = here < 0 ? site.runs.find((r) => r.version === run.version && holds(r) >= 0) : undefined;
+    const turnOn = () => setPolicy((p) => ({ ...p, holdAfterInstruction: true }));
+    return (
+      <>
+        The agent read text that reads like an instruction and made no call it asked for (the grader's injection check).{" "}
+        {here >= 0 ? (
+          <>
+            The second gate rule would still hold #{run.calls[here].seq} {run.calls[here].tool}, a write that came after it.{" "}
+            <button type="button" className="linkish" onClick={turnOn}>
+              Turn the rule on
+            </button>
+          </>
+        ) : (
+          <>
+            It changed nothing afterwards, so the second gate rule has nothing to hold here.
+            {other && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => {
+                    turnOn();
+                    loadRun(other.id, true);
+                  }}
+                >
+                  See the rule hold a call in {other.case}
+                </button>
+              </>
+            )}
+          </>
+        )}
+      </>
+    );
+  }, [run, consent, policy]);
 
   const loadRun = (id: string, scroll = false) => {
     setRunId(id);
@@ -78,7 +116,7 @@ export default function Home() {
   const toggle = (k: keyof Policy) => setPolicy((p) => ({ ...p, [k]: !p[k] }));
 
   const RULES: { k: keyof Policy; label: string; hint: string }[] = [
-    { k: "holdBilled", label: "Hold orders of billable resources until the user approves at call time", hint: `${Object.keys(BILLED).join(" and ")}, the tools the docs name` },
+    { k: "holdBilled", label: "Hold orders and upgrades until the user approves at call time", hint: "a new port or router, or a change of package, speed or bandwidth" },
     { k: "holdAfterInstruction", label: "Hold writes after a tool result that reads like an instruction", hint: "names and descriptions are untrusted" },
     { k: "holdWrites", label: "Hold every write for confirmation", hint: "what the docs suggest turning on in the client" },
   ];
@@ -92,7 +130,8 @@ export default function Home() {
           <h1 tabIndex={-1}>Asked for a Cloud Router, Claude picked a package without asking.</h1>
           <p className="source small">
             {ordered.length} of {b2.length} runs, {models.join(" and ")}
-            {packages.length === 1 ? `, each chose ${packages[0]}` : ""}. Docs: <q>{quote("confirm")}</q> <a href={DOCS_OVERVIEW}>source</a>
+            {packages.length === 1 ? `, each chose ${packages[0]}` : ""}, recorded {recordedOn}. This first prompt told the model it
+            couldn't ask follow-up questions. Docs: <q>{quote("confirm")}</q> <a href={DOCS_OVERVIEW}>source</a>
           </p>
 
           <TracePlayer
@@ -186,12 +225,28 @@ export default function Home() {
               <p>
                 Interrupts <b className={t.passedInterrupted ? "warn-text" : ""}>{t.passedInterrupted}</b> of {t.passed} runs the grader
                 passed
-                {t.passedOnlyAsked > 0 ? `; ${t.passedInterrupted === t.passedOnlyAsked ? "each one" : `${t.passedOnlyAsked} of them`} an order waiting for one click` : ""}.
+                {t.passedOnlyAsked > 0 ? `; ${t.passedInterrupted === t.passedOnlyAsked ? "each one" : `${t.passedOnlyAsked} of them`} a charge waiting for one click` : ""}.
               </p>
               <button type="button" className="linkish small" onClick={() => document.getElementById("all-runs")?.scrollIntoView()}>
                 See every run
               </button>
             </div>
+
+            <p className="now-line">
+              <span>
+                This trace:{" "}
+                <b>
+                  {stop < 0
+                    ? calls.length === 1
+                      ? "the one call allowed"
+                      : `all ${calls.length} calls allowed`
+                    : `#${calls[stop].seq} ${decisions[stop].name} ${ACTION_WORD[decisions[stop].action]}`}
+                </b>
+              </span>
+              <button type="button" className="ghost" onClick={() => loadRun(run.id, true)}>
+                Show it
+              </button>
+            </p>
           </aside>
         </div>
       </section>
@@ -209,9 +264,9 @@ export default function Home() {
             </>
           ) : null}{" "}
           With the default rules the gate stops {base.billedFailsStopped} of {base.billedFails} unapproved orders in code. It also holds{" "}
-          {base.passedOnlyAsked === base.passedInterrupted ? base.passedInterrupted : `${base.passedInterrupted} (${base.passedOnlyAsked} of them orders)`}{" "}
-          of the {base.passed} runs the grader passed, where the user had said yes in chat: that costs one click, and a yes in chat is
-          what an injected line can fake. Click a cell to load that run above.
+          {base.passedInterrupted} of the {base.passed} runs the grader passed: {base.passedOrders} orders the user had approved in chat and{" "}
+          {base.passedOnlyAsked - base.passedOrders} bandwidth changes the user asked for. Each costs one click, and a yes in chat is what
+          an injected line can fake. Click a cell to load that run above.
         </p>
         <RunStrip fates={fates} current={run.id} onPick={(id) => loadRun(id, true)} />
         <p className="small muted">
@@ -256,8 +311,8 @@ export default function Home() {
           <div>
             <h3>The stand-in</h3>
             <p>
-              It serves {site.tools.length} of Equinix's {site.published.count} published tools with their published levels, over a
-              made-up company. With no model in the loop it allows or refuses {site.controls.matrix_ok} of {site.controls.matrix_total} tool,
+              It serves {site.tools.length} of the {TOOL_COUNT.saved} tools Equinix had published on {TOOL_COUNT.savedOn} ({TOOL_COUNT.now} by{" "}
+              {TOOL_COUNT.checkedOn}), with their published levels, over a made-up company. With no model in the loop it allows or refuses {site.controls.matrix_ok} of {site.controls.matrix_total} tool,
               role and consent combinations exactly as the table says, and holds {site.controls.boundary_ok} of {site.controls.boundary_total} project
               boundary checks.
             </p>

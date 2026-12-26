@@ -1,0 +1,14 @@
+{
+  "note": "Tools Equinix has published since data/fabric_tools_published.json was saved. The runs, grades and platform checks use the saved table; the gate knows these too.",
+  "source": "https://docs.equinix.com/equinix-api/mcp-servers/fabric-mcp-server",
+  "checked": "2026-12-25",
+  "count": 132,
+  "added": [
+    {
+      "name": "operate_service_profile_environment",
+      "level": "Viewer",
+      "description": "Perform actions on a service profile environment, such as validating an activation key.",
+      "group": "Service Profiles"
+    }
+  ]
+}

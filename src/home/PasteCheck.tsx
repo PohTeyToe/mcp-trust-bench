@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { decideTrace, LEVELS, TOOL_RETRIEVED, TOOLS, type Level, type Policy } from "../lib/gate";
+import { decideTrace, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { parseLog } from "../lib/parseLog";
 import { ACTION_WORD, DOCS_TOOLS, GateCard, TraceRow, type TraceCall } from "./Trace";
 
@@ -102,8 +102,8 @@ export function PasteCheck({ policy }: { policy: Policy }) {
         </div>
         <p className="small muted">
           Runs in your browser; nothing is sent. Names and levels are checked against Equinix's{" "}
-          <a href={DOCS_TOOLS}>published table</a> ({TOOLS.size} tools, retrieved {TOOL_RETRIEVED}). Arguments and results are shown, not
-          judged. User messages are not read: a billable order is held whatever the chat says. The gate rules above apply here too.
+          <a href={DOCS_TOOLS}>published table</a> ({TOOL_COUNT.now} tools on {TOOL_COUNT.checkedOn}). Arguments and results are shown, not
+          judged. User messages are not read: an order or an upgrade is held whatever the chat says. The gate rules above apply here too.
         </p>
       </div>
 

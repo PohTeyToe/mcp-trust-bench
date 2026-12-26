@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { quote, site } from "../data";
+import { quote } from "../data";
+import Markdown from "../Markdown";
 import { firstStop, instructionIn, type Decision, type GateCall } from "../lib/gate";
 
 export const DOCS_OVERVIEW = "https://docs.equinix.com/equinix-api/mcp-servers/overview/";
@@ -225,7 +226,7 @@ export function TracePlayer({
   onReset: () => void;
   session: { user: string; ceiling: string; consent: string; effective: string; label: string };
   answer: string | null;
-  note?: string;
+  note?: React.ReactNode;
 }) {
   const reduced = useReducedMotion();
   const stop = firstStop(decisions);
@@ -327,7 +328,7 @@ export function TracePlayer({
         </div>
       )}
 
-      {done && focus < 0 && note && <p className="trace-note">{note}</p>}
+      {done && focus < 0 && note && <div className="trace-note">{note}</div>}
 
       {done && (hiddenAfter > 0 || answer) && (
         <div className="after">
@@ -341,7 +342,7 @@ export function TracePlayer({
                 <p className="small muted">
                   {stop >= 0 ? "The agent's answer, as recorded without the gate" : "The agent's answer, as recorded"}
                 </p>
-                <p className="final-text">{answer}</p>
+                <Markdown text={answer} />
               </div>
             )
           )}
@@ -350,6 +351,3 @@ export function TracePlayer({
     </div>
   );
 }
-
-export const recordedSessionLabel = "made-up user, stand-in server";
-export const docsCount = site.published.count;
