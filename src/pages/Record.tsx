@@ -29,7 +29,7 @@ export default function Record() {
         (runner, graders, gate, aggregation, statistics, SQL, judge wrapper), the stand-in, the tool table, cases, answer key and thresholds,
         and every saved run and judge verdict. Each hash covers every file's path and contents. The site code isn't hashed. Most of it only displays
         the result; the review page computes agreement with your labels, the results page draws intervals, and the trust gate on the first
-        page decides calls in the browser (tested in the repo's site tests). The gate's rules were written before any run; the graders and answer key were rewritten after.{" "}
+        page decides calls in the browser (tested in the repo's site tests). The release thresholds predate the recordings. The browser gate and revised graders came later.{" "}
         {candidates.length === 0
           ? "No version passes the gate, so there's no release candidate."
           : `Release candidate: ${candidates.map((v) => v.label).join(", ")}.`}{" "}

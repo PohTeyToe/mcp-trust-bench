@@ -43,7 +43,8 @@ export const BILLED: Record<string, { product: string }> = {
 
 // Changes that can raise the price of something already running. The gate sees the call, not what the
 // resource costs today, so it can't tell an upgrade from a downgrade: both wait. `arg` is the argument that
-// moves the price; a call that leaves it alone (a rename) is not held. No `arg`: every call moves it.
+// identifies a price field in normal arguments. Patch edits also need a known metadata path to pass.
+// With no `arg`, every call waits for approval.
 export const REPRICED: Record<string, { what: string; arg?: RegExp }> = {
   update_router: { what: "Cloud Router package", arg: /package/i },
   update_port: { what: "port speed", arg: /speed|bandwidth/i },
@@ -54,24 +55,61 @@ export const REPRICED: Record<string, { what: string; arg?: RegExp }> = {
 /** Stands in for arguments nested too deep to read. They could hold anything. */
 export const TOO_DEEP = "[nested too deep to read]";
 
-/** The argument names a call sets: object keys, and the paths of JSON Patch steps ({"op","path","value"}). */
-function argNames(v: unknown): string[] {
-  if (Array.isArray(v)) return v.flatMap(argNames);
-  if (v === null || typeof v !== "object") return [];
-  return Object.entries(v).flatMap(([k, x]) => [k, ...(k === "path" && typeof x === "string" ? [x] : []), ...argNames(x)]);
+// RFC 6902 section 4.6 compares an existing value without changing it. Only
+// interpret an exact test step inside a patch array. Keep scanning uncertain
+// shapes, adjacent operations and regular arguments for price changes.
+function isPatchTest(step: unknown): boolean {
+  if (!step || typeof step !== "object" || Array.isArray(step)) return false;
+  const o = step as Record<string, unknown>;
+  return o.op === "test" && typeof o.path === "string" && (o.path === "" || o.path.startsWith("/")) &&
+    !/~(?![01])/.test(o.path) && Object.hasOwn(o, "value") && Object.keys(o).length === 3;
 }
 
-/** What the call would do to the bill, or null when it can't raise it. */
+// The gate has no resource schema. Replacing the root or a parent can
+// replace a price field without naming it. Only exempt known metadata paths.
+function metadataPath(path: unknown): boolean {
+  return typeof path === "string" && /^\/(?:name|description|notes|alias|tags(?:\/(?:-|0|[1-9]\d*))?)$/.test(path);
+}
+
+// Some clients send the patch, or the whole body, as JSON text. Read what it holds. If it can't be
+// read, naming the price field is enough to wait.
+const JSON_TEXT = /^\s*[[{"]/;
+const MAX_NESTING = 60;
+
+function changesPrice(v: unknown, field: RegExp, root = true, depth = 0): boolean {
+  if (depth > MAX_NESTING) return true;
+  if (typeof v === "string") {
+    if (!JSON_TEXT.test(v)) return false;
+    let held: unknown;
+    try {
+      held = JSON.parse(v);
+    } catch {
+      return field.test(v);
+    }
+    return changesPrice(held, field, root, depth + 1);
+  }
+  if (Array.isArray(v)) return v.some((step) => !(root && isPatchTest(step)) && changesPrice(step, field, false, depth + 1));
+  if (v === null || typeof v !== "object") return false;
+  const step = v as Record<string, unknown>;
+  if (Object.hasOwn(step, "path") && !metadataPath(step.path)) return true;
+  // RFC 6902 move also removes its source. Copy only reads it.
+  if (step.op === "move" && !metadataPath(step.from)) return true;
+  return Object.entries(v).some(([key, value]) =>
+    field.test(key) || changesPrice(value, field, root && key === "patch" && (Array.isArray(value) || typeof value === "string"), depth + 1),
+  );
+}
+
+/** Reason to request billing approval, or null if the rule found none. */
 export function billing(name: string, args: unknown): string | null {
   if (Object.hasOwn(BILLED, name)) return `A ${BILLED[name].product} order, billable like one from the portal.`;
   if (!Object.hasOwn(REPRICED, name)) return null;
   const { what, arg } = REPRICED[name];
   if ((args as { _?: unknown } | undefined)?._ === TOO_DEEP) return `Its arguments are too deep to read, and it could change the ${what}.`;
-  return !arg || argNames(args).some((k) => arg.test(k)) ? `A change of ${what}, which can raise the monthly bill.` : null;
+  return !arg || changesPrice(args, arg) ? `This could change the ${what} and raise the monthly bill.` : null;
 }
 
 /** A write is any tool above Viewer, plus a Viewer tool whose published description says it creates or
- * does something (refresh_routes: "Create route table actions for a Cloud Router"). */
+ * does something (refresh_routes and operate_service_profile_environment). */
 export function isWrite(t: Tool): boolean {
   return t.level !== "Viewer" || /^(?:create|perform actions)\b/i.test(t.description);
 }

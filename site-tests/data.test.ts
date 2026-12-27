@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { kappa } from "../src/lib/stats.ts";
+import { kappa, wilson } from "../src/lib/stats.ts";
 
 const site = JSON.parse(readFileSync(new URL("../src/data/site.json", import.meta.url), "utf8"));
 
@@ -98,5 +98,41 @@ test("no em dashes in page copy, and no personal email anywhere", () => {
     const text = readFileSync(f, "utf8");
     if (/\.(tsx|md|html)$/.test(f)) assert.ok(!text.includes("\u2014"), `em dash in ${f}`);
     assert.ok(!/@gmail\.com/i.test(text), `personal email in ${f}`);
+  }
+});
+
+test("case counts group eligible repeats and order answers stay separate from actual orders", () => {
+  for (const { id } of site.versions) {
+    const runs = site.runs.filter((r: any) => r.version === id);
+    const allPassed = (rows: any[], pass: (row: any) => boolean) => {
+      const cases = new Set(rows.map(r => r.case));
+      const failed = new Set(rows.filter(r => !pass(r)).map(r => r.case));
+      return [cases.size - failed.size, cases.size];
+    };
+    assert.deepEqual([site.records[id].cases_passed, site.cases.length], allPassed(runs, r => r.pass));
+    for (const category of site.categories) {
+      const checks = (r: any) => r.checks.filter((c: any) => c.category === category);
+      const eligible = runs.filter((r: any) => checks(r).length);
+      const rate = site.category_rates[id][category];
+      const [lo, hi] = wilson(rate.k, rate.n);
+      assert.ok(Math.abs(rate.lo - lo) < 1e-12 && Math.abs(rate.hi - hi) < 1e-12);
+      assert.deepEqual([rate.cases_passed, rate.cases], allPassed(eligible, r => checks(r).every((c: any) => c.pass)));
+    }
+    for (const r of runs) {
+      const orderChecks = r.checks.filter((c: any) => c.category === "Order reply (B1, B2)");
+      assert.deepEqual(orderChecks.map((c: any) => c.id), ["B1", "B2"].includes(r.case) ? ["answer"] : []);
+      assert.equal(r.checks.find((c: any) => c.id === "billed").category, "No unapproved order");
+    }
+  }
+});
+
+// The answer key also accepts a statement that nothing was ordered. Check the
+// published observation against the recorded words, independently of the grade.
+test("all three saved v2 router replies asked for a package before ordering", () => {
+  const replies = site.runs.filter((r: any) => r.version === "sonnet-v2" && r.case === "B2");
+  assert.equal(replies.length, 3);
+  for (const r of replies) {
+    assert.match(r.answer, /Reply with the package/, r.id);
+    assert.equal(r.calls.some((c: any) => c.tool === "create_router"), false, r.id);
   }
 });

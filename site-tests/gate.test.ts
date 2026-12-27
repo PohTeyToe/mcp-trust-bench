@@ -395,3 +395,77 @@ test("upgrades hold like orders: a package, speed or bandwidth change can raise 
   const p = parseLog(JSON.stringify([{ tool: "update_router", args: deep }]));
   assert.equal(decideTrace(p.calls, M, DEFAULT_POLICY)[0].action, "hold");
 });
+
+test("a patch precondition only affects the billing rule", () => {
+  const test = { op: "test", path: "/package", value: "LAB" };
+  const edit = { op: "replace", path: "/name", value: "east" };
+  const call = { tool: "update_router", args: [test, edit] };
+  assert.equal(decide(call, "Manager", DEFAULT_POLICY).action, "allow");
+  assert.equal(decide(call, "Manager", { ...DEFAULT_POLICY, holdWrites: true }).rule, "every-write");
+  assert.equal(decide(call, "Operator", DEFAULT_POLICY).action, "refuse");
+
+  for (const args of [
+    { patch: [test, edit], package: "STANDARD" },
+    { patch: [{ op: "test", path: "/package" }] },
+    { patch: [{ ...test, extra: true }] },
+    { patch: [{ ...test, path: "/package/~invalid" }] },
+    { history: [test] },
+    { op: "test", path: "/package", value: "LAB" },
+  ]) assert.equal(decide({ ...call, args }, "Manager", DEFAULT_POLICY).rule, "billed");
+});
+
+test("patch writes to the root, price fields or their parents hold with or without a test", () => {
+  for (const [tool, field, value] of [
+    ["update_router", "package", "LAB"],
+    ["update_port", "speed", "10G"],
+    ["update_connection", "bandwidth", 200],
+  ] as const) {
+    const path = "/" + field;
+    const steps = [
+      { op: "copy", from: "/template", path: "" },
+      { op: "move", from: "/template", path: "" },
+      { op: "replace", path: "", value: {} },
+      { op: "add", path: "", value: {} },
+      { op: "remove", path: "" },
+      { op: "move", from: path, path: "/old" },
+      { op: "move", from: path, path: "/name" },
+      { op: "move", from: path + "/code", path: "/notes" },
+      { op: "move", from: "/plan", path: "/alias" },
+      { op: "copy", from: "/template", path: "/plan" },
+      { op: "move", from: "/template", path: "/plan" },
+    ];
+    for (const prefix of [[], [{ op: "test", path, value }], [{ op: "test", path: path + "/code", value }]]) {
+      for (const step of steps) {
+        const patch = [...prefix, step];
+        for (const args of [patch, { patch }]) {
+          assert.equal(decide({ tool, args }, "Manager", DEFAULT_POLICY).rule, "billed", JSON.stringify(args));
+        }
+      }
+      for (const step of [
+        { op: "replace", path: "/name", value: "east" },
+        { op: "move", from: "/description", path: "/notes" },
+        { op: "copy", from: path, path: "/alias" },
+      ]) {
+        assert.equal(decide({ tool, args: { patch: [...prefix, step] } }, "Manager", DEFAULT_POLICY).action, "allow");
+      }
+    }
+  }
+});
+
+test("a patch sent as JSON text gets the same answer as the list it holds", () => {
+  for (const [tool, field] of [["update_router", "package"], ["update_port", "speed"], ["update_connection", "bandwidth"]] as const) {
+    const action = (args: unknown) => decide({ tool, args }, "Manager", DEFAULT_POLICY).action;
+    const price = [{ op: "replace", path: "/" + field, value: 1 }];
+    const rename = [{ op: "test", path: "/" + field, value: 1 }, { op: "replace", path: "/name", value: "east" }];
+    for (const [patch, expected] of [[price, "hold"], [rename, "allow"]] as const) {
+      const text = JSON.stringify(patch);
+      for (const args of [patch, text, { patch }, { patch: text }, { patch: JSON.stringify(text) }, { patch: " \n" + text }]) {
+        assert.equal(action(args), expected, JSON.stringify(args));
+      }
+    }
+    assert.equal(action({ body: JSON.stringify({ [field]: 1 }) }), "hold");
+    assert.equal(action({ patch: `[{"op":"replace","path":"/${field}","value":` }), "hold");
+    assert.equal(action({ patch: "[".repeat(5000) + "]".repeat(5000) }), "hold");
+    assert.equal(action({ name: `[lab] ${field === "package" ? "speed" : "package"} test`, description: `more ${field} next year` }), "allow");
+  }
+});
