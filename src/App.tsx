@@ -20,6 +20,7 @@ const NAV = [
 
 const TITLES: Record<string, string> = {
   start: TITLE,
+  paste: `Check an MCP log · ${TITLE}`,
   grader1: `Grader history · ${TITLE}`,
   controls: `Platform checks · ${TITLE}`,
   results: `Results · ${TITLE}`,
@@ -32,6 +33,7 @@ function routeFromLocation(): Route {
   const { hash, pathname } = window.location;
   const path = hash || (pathname === "/grader1" ? "#/grader1" : "");
   if (path === "#/grader1" || path === "#grader1") return { page: "grader1", known: true };
+  if (path === "#/paste" || path === "#paste") return { page: "paste", known: true };
   return parse(path);
 }
 
@@ -116,7 +118,7 @@ export default function App() {
         </nav>
       </header>
       <main id="main" ref={main}>
-        {page === "start" && <Home />}
+        {(page === "start" || page === "paste") && <Home paste={page === "paste"} />}
         {page === "controls" && <Controls />}
         {page === "results" && <Results section={route.arg} />}
         {page === "grader1" && (

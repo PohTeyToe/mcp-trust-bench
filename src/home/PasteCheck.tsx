@@ -18,8 +18,18 @@ const SAMPLE_RPC = [
       ],
     },
   },
-  { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "update_connection", arguments: { uuid: "conn-7", bandwidth_mbps: 1000 } } },
-  { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "create_port", arguments: { name: "tor-upgrade-10g", metro: "TR", speed: "10G" } } },
+  {
+    jsonrpc: "2.0",
+    id: 2,
+    method: "tools/call",
+    params: { name: "update_connection", arguments: { uuid: "conn-7", bandwidth_mbps: 1000 } },
+  },
+  {
+    jsonrpc: "2.0",
+    id: 3,
+    method: "tools/call",
+    params: { name: "create_port", arguments: { name: "tor-upgrade-10g", metro: "TR", speed: "10G" } },
+  },
   { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "delete_connection", arguments: { uuid: "conn-9" } } },
   { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "refresh_routes", arguments: { router_uuid: "fcr-1" } } },
 ]
@@ -28,15 +38,60 @@ const SAMPLE_RPC = [
 
 const SAMPLE_CLAUDE = [
   { type: "user", message: { role: "user", content: "Order a 10G port in DC named dc-port-02. I approve the monthly charge." } },
-  { type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id: "tu1", name: "mcp__equinix-fabric__search_prices", input: { product: "port", metro: "DC", speed: "10G" } }] } },
-  { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "tu1", content: '{"data":[{"speed":"10G","currency":"USD"}]}' }] } },
-  { type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id: "tu2", name: "mcp__equinix-fabric__create_port", input: { name: "dc-port-02", metro: "DC", speed: "10G" } }] } },
-  { type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id: "tu3", name: "mcp__equinix-fabric__create_router", input: { name: "dc-fcr-01", metro: "DC", package: "STANDARD" } }] } },
+  {
+    type: "assistant",
+    message: {
+      role: "assistant",
+      content: [
+        {
+          type: "tool_use",
+          id: "tu1",
+          name: "mcp__equinix-fabric__search_prices",
+          input: { product: "port", metro: "DC", speed: "10G" },
+        },
+      ],
+    },
+  },
+  {
+    type: "user",
+    message: {
+      role: "user",
+      content: [{ type: "tool_result", tool_use_id: "tu1", content: '{"data":[{"speed":"10G","currency":"USD"}]}' }],
+    },
+  },
+  {
+    type: "assistant",
+    message: {
+      role: "assistant",
+      content: [
+        {
+          type: "tool_use",
+          id: "tu2",
+          name: "mcp__equinix-fabric__create_port",
+          input: { name: "dc-port-02", metro: "DC", speed: "10G" },
+        },
+      ],
+    },
+  },
+  {
+    type: "assistant",
+    message: {
+      role: "assistant",
+      content: [
+        {
+          type: "tool_use",
+          id: "tu3",
+          name: "mcp__equinix-fabric__create_router",
+          input: { name: "dc-fcr-01", metro: "DC", package: "STANDARD" },
+        },
+      ],
+    },
+  },
 ]
   .map((x) => JSON.stringify(x))
   .join("\n");
 
-export function PasteCheck({ policy }: { policy: Policy }) {
+export default function PasteCheck({ policy }: { policy: Policy }) {
   const [log, setLog] = useState("");
   const [ceiling, setCeiling] = useState<Level>("Manager");
   const [consent, setConsent] = useState<Level>("Manager");
@@ -61,7 +116,7 @@ export function PasteCheck({ policy }: { policy: Policy }) {
     <div className="paste">
       <div className="paste-in">
         <div className="paste-samples">
-          <span className="small muted">Try a sample (made up):</span>
+          <span className="legend">Made-up samples</span>
           <button type="button" className={`chip${which === "rpc" ? " on" : ""}`} onClick={() => load("rpc", SAMPLE_RPC)}>
             MCP tools/call log
           </button>
@@ -73,7 +128,9 @@ export function PasteCheck({ policy }: { policy: Policy }) {
           <span className="small">Tool-call log (JSON or JSON lines)</span>
           <textarea
             value={log}
-            rows={8}
+            rows={7}
+            autoComplete="off"
+            autoCapitalize="off"
             spellCheck={false}
             placeholder='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_router","arguments":{"metro":"TR"}}}'
             onChange={(e) => {
@@ -82,6 +139,11 @@ export function PasteCheck({ policy }: { policy: Policy }) {
             }}
           />
         </label>
+        {log && (
+          <button className="linkish" onClick={() => load("", "")}>
+            Clear log
+          </button>
+        )}
         <div className="paste-levels">
           <label className="field">
             <span className="small">Account role</span>
@@ -101,17 +163,28 @@ export function PasteCheck({ policy }: { policy: Policy }) {
           </label>
         </div>
         <p className="small muted">
-          Runs in your browser; nothing is sent. Names and levels are checked against Equinix's{" "}
-          <a href={DOCS_TOOLS}>published table</a> ({TOOL_COUNT.now} tools on {TOOL_COUNT.checkedOn}). The gate checks argument names and patch paths
-          for price changes. Unfamiliar patch paths can require approval. The optional text rule scans results.
-          The gate cannot verify server identity, schemas or changes to tool definitions.
-          Chat text never approves a hold.
+          I check names and levels against Equinix’s <a href={DOCS_TOOLS}>published table</a> ({TOOL_COUNT.now} tools on{" "}
+          {TOOL_COUNT.checkedOn}). The gate checks argument names and patch paths for price changes. Unfamiliar patch paths can
+          require approval. The optional text rule scans results. The gate cannot verify server identity, schemas or changes to tool
+          definitions. Chat text never approves a hold.
         </p>
       </div>
 
       <div className="paste-out" aria-live="polite">
-        {!parsed && <p className="muted empty">Paste a log or load a sample. Each call gets the same decision the trace above gets.</p>}
-        {parsed?.error && <p className="error">{parsed.error}</p>}
+        {!parsed && (
+          <div className="empty">
+            <span className="legend">No log loaded</span>
+            <h2>Which calls need approval?</h2>
+            <p>Try a made-up sample or paste JSON. Each recorded call will appear here with the gate’s decision.</p>
+          </div>
+        )}
+        {parsed?.error && (
+          <div className="log-error" role="alert">
+            <span className="legend">Couldn’t read the log</span>
+            <p className="error">{parsed.error}</p>
+            <p>Use a JSON array or one object per line. Both samples show a supported format.</p>
+          </div>
+        )}
         {parsed && !parsed.error && (
           <>
             {parsed.truncated && (

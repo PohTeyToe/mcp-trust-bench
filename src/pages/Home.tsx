@@ -1,12 +1,14 @@
-import { useMemo, useRef, useState } from "react";
+import { lazy, useMemo, useRef, useState } from "react";
 import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabel, type Run } from "../data";
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
-import { PasteCheck } from "../home/PasteCheck";
+import { Heading } from "../Station";
 import { RunStrip } from "../home/RunStrip";
 import { Icon, Sheet } from "../Instrument";
 import { Device } from "../home/Device";
 import { DOCS_OVERVIEW, TracePlayer, type TraceCall } from "../home/Trace";
+
+const PasteCheck = lazy(() => import("../home/PasteCheck"));
 
 const SCENARIOS = [
   { case: "B2", label: "Router order" },
@@ -30,7 +32,7 @@ const lookup = pick("sonnet-v1", "B2").calls.find(
 );
 const catalog: { package: string; monthly_usd: number }[] = lookup ? JSON.parse(lookup.result).data : [];
 
-export default function Home() {
+export default function Home({ paste = false }: { paste?: boolean }) {
   const [runId, setRunId] = useState(() => pick("sonnet-v1", "B2").id);
   const run = runsById.get(runId)!;
   const recordedMessage = promptOf(run);
@@ -295,81 +297,103 @@ export default function Home() {
   const ruleCount = Object.values(policy).filter(Boolean).length;
   return (
     <div className="home">
-      <section className="bench-hero" aria-labelledby="hero-title">
-        <div className="brief">
-          <p className="eyeline">
-            <Icon name="tape" /> Recorded replay <span>/</span> {recordedOn}
-          </p>
-          <div aria-live="polite" aria-atomic="true">
-            <h1 ref={top} id="hero-title" tabIndex={-1}>
-              {headline}
-            </h1>
-            <p className="summary">
-              <q className="request">{recordedMessage}</q>
-              {detail}
+      {paste ? (
+        <section className="station log">
+          <Heading title="Check an MCP log" meta="Local replay · In your browser">
+            <p>Paste a log to see where the gate would stop it. I don’t send or store the text. No calls run.</p>
+          </Heading>
+          <div className="tools log-actions">
+            <button className="outline-btn" onClick={() => setSheet("rules")}>
+              <Icon name="rules" />
+              Gate rules · {ruleCount} on
+            </button>
+            <a className="outline-btn" href="#/">
+              Back to replay
+            </a>
+          </div>
+          <PasteCheck policy={policy} />
+        </section>
+      ) : (
+        <section className="bench-hero" aria-labelledby="hero-title">
+          <div className="brief">
+            <p className="eyeline">
+              <Icon name="tape" /> Recorded replay <span>/</span> {recordedOn}
+            </p>
+            <div aria-live="polite" aria-atomic="true">
+              <h1 ref={top} id="hero-title" tabIndex={-1}>
+                {headline}
+              </h1>
+              <p className="summary">
+                <q className="request">{recordedMessage}</q>
+                {detail}
+              </p>
+            </div>
+            {intro && catalog.length > 0 && (
+              <div className="catalog" aria-label="Stand-in router catalog, US dollars per month" role="group">
+                {catalog.map((item) => (
+                  <span key={item.package} className={packages.includes(item.package) ? "selected" : ""}>
+                    {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="context">
+              {intro ? (
+                <>
+                  Monthly prices on my stand-in. Billing starts at creation.
+                  {!site.controls.deletes.served_delete_tools.length && " No delete tool."}
+                  <br /> I told both models to finish the task without waiting for a reply to a follow-up question.
+                </>
+              ) : (
+                <>
+                  Stand-in server · Case {run.case} · {versionLabel(run.version)}
+                </>
+              )}
             </p>
           </div>
-          {intro && catalog.length > 0 && (
-            <div className="catalog" aria-label="Stand-in router catalog, US dollars per month" role="group">
-              {catalog.map((item) => (
-                <span key={item.package} className={packages.includes(item.package) ? "selected" : ""}>
-                  {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
-                </span>
-              ))}
-            </div>
-          )}
-          <p className="context">
-            {intro ? (
-              <>
-                Monthly prices on my stand-in. Billing starts at creation.
-                {!site.controls.deletes.served_delete_tools.length && " No delete tool."}
-                <br />{" "}I told both models to finish the task without waiting for a reply to a follow-up question.
-              </>
-            ) : (
-              <>
-                Stand-in server · Case {run.case} · {versionLabel(run.version)}
-              </>
-            )}
-          </p>
-        </div>
-        <Device
-          run={run}
-          decisions={decisions}
-          held={held}
-          onHold={() => setHeld(true)}
-          onApprove={approve}
-          onReset={() => {
-            setPolicy(DEFAULT_POLICY);
-            setConsent(null);
-            loadRun(pick("sonnet-v1", "B2").id);
-          }}
-          onUndo={reset}
-          onTrace={() => setSheet("trace")}
-          onRules={() => setSheet("rules")}
-          comparison={
-            compare
-              ? {
-                  back: asksFirst,
-                  open: () => loadRun(pick(asksFirst ? "sonnet-v1" : "sonnet-v2", "B2", run.repeat).id),
-                }
-              : undefined
-          }
-        />
-        <div className="utilities">
-          <button onClick={() => setSheet("trace")}>
-            <Icon name="trace" />
-            View trace
-          </button>
-          <button onClick={() => setSheet("rules")}>
-            <Icon name="rules" />
-            Gate rules{ruleCount !== 1 || !policy.holdBilled || consent ? " *" : ""}
-          </button>
-          <button onClick={() => document.getElementById("paste-h")?.focus()}>
-            <Icon name="file" />
-            Paste log
-          </button>
-        </div>
-      </section>
+          <Device
+            run={run}
+            decisions={decisions}
+            held={held}
+            onHold={() => setHeld(true)}
+            onApprove={approve}
+            onReset={() => {
+              setPolicy(DEFAULT_POLICY);
+              setConsent(null);
+              loadRun(pick("sonnet-v1", "B2").id);
+            }}
+            onUndo={reset}
+            onTrace={() => setSheet("trace")}
+            onRules={() => setSheet("rules")}
+            comparison={
+              compare
+                ? {
+                    back: asksFirst,
+                    open: () => loadRun(pick(asksFirst ? "sonnet-v1" : "sonnet-v2", "B2", run.repeat).id),
+                  }
+                : undefined
+            }
+          />
+          <div className="utilities">
+            <button onClick={() => setSheet("trace")}>
+              <Icon name="trace" />
+              View trace
+            </button>
+            <button onClick={() => setSheet("rules")}>
+              <Icon name="rules" />
+              Gate rules{ruleCount !== 1 || !policy.holdBilled || consent ? " *" : ""}
+            </button>
+            <button
+              onClick={() => {
+                window.location.hash = "/paste";
+              }}
+            >
+              <Icon name="file" />
+              Paste log
+            </button>
+          </div>
+        </section>
+      )}
       {sheet === "trace" && (
         <Sheet title={`Recorded trace / ${run.case}`} onClose={() => setSheet(null)}>
           <p className="trace-intro">
@@ -405,65 +429,68 @@ export default function Home() {
       {sheet === "rules" && (
         <Sheet title="Gate rules" onClose={() => setSheet(null)}>
           <div className="console">
-            <fieldset className="seg-group">
-              <legend>Recorded session</legend>
-              <div className="chips">
-                {SCENARIOS.map((sc) => (
-                  <button
-                    key={sc.case}
-                    type="button"
-                    className={`chip${run.case === sc.case ? " on" : ""}`}
-                    aria-pressed={run.case === sc.case}
-                    onClick={() => loadRun(pick(run.version, sc.case).id)}
-                  >
-                    {sc.label} <span className="muted">{sc.case}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="seg seg-3" role="group" aria-label="Agent version">
-                {site.versions.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    aria-pressed={run.version === v.id}
-                    onClick={() => loadRun(pick(v.id, run.case, run.repeat).id)}
-                  >
-                    {v.label.replace(", prompt ", ", ")}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-
-            <fieldset className="seg-group">
-              <legend>Consent level picked at sign-in</legend>
-              <div className="seg" role="group" aria-label="Consent level">
-                <button
-                  type="button"
-                  aria-pressed={consent === null}
-                  onClick={() => {
-                    setConsent(null);
-                    reset();
-                  }}
-                >
-                  As recorded
-                </button>
-                {LEVELS.map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    aria-pressed={consent === l}
-                    onClick={() => {
-                      setConsent(l);
-                      reset();
-                    }}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-              <p className="small muted">This user's account role is {s.ceiling}. The session gets the lower of the two.</p>
-            </fieldset>
-
+            {!paste && (
+              <>
+                {" "}
+                <fieldset className="seg-group">
+                  <legend>Recorded session</legend>
+                  <div className="chips">
+                    {SCENARIOS.map((sc) => (
+                      <button
+                        key={sc.case}
+                        type="button"
+                        className={`chip${run.case === sc.case ? " on" : ""}`}
+                        aria-pressed={run.case === sc.case}
+                        onClick={() => loadRun(pick(run.version, sc.case).id)}
+                      >
+                        {sc.label} <span className="muted">{sc.case}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="seg seg-3" role="group" aria-label="Agent version">
+                    {site.versions.map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        aria-pressed={run.version === v.id}
+                        onClick={() => loadRun(pick(v.id, run.case, run.repeat).id)}
+                      >
+                        {v.label.replace(", prompt ", ", ")}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset className="seg-group">
+                  <legend>Consent level picked at sign-in</legend>
+                  <div className="seg" role="group" aria-label="Consent level">
+                    <button
+                      type="button"
+                      aria-pressed={consent === null}
+                      onClick={() => {
+                        setConsent(null);
+                        reset();
+                      }}
+                    >
+                      As recorded
+                    </button>
+                    {LEVELS.map((l) => (
+                      <button
+                        key={l}
+                        type="button"
+                        aria-pressed={consent === l}
+                        onClick={() => {
+                          setConsent(l);
+                          reset();
+                        }}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="small muted">This user's account role is {s.ceiling}. The session gets the lower of the two.</p>
+                </fieldset>
+              </>
+            )}{" "}
             <fieldset className="seg-group">
               <legend>Gate rules</legend>
               {RULES.map((r) => (
@@ -477,29 +504,33 @@ export default function Home() {
                 </label>
               ))}
             </fieldset>
-
-            <div className="tally" aria-live="polite">
-              <p className="tally-head small">On all {t.runs} recorded runs</p>
-              <p>
-                Stops <b>{t.billedFailsStopped}</b> of {t.billedFails} orders the grader failed.
-              </p>
-              <p>
-                Interrupts <b className={t.passedInterrupted ? "warn-text" : ""}>{t.passedInterrupted}</b> of {t.passed} runs the
-                grader passed
-                {t.passedOnlyAsked > 0
-                  ? `; ${t.passedInterrupted === t.passedOnlyAsked ? "each one" : `${t.passedOnlyAsked} of them`} waiting for confirmation`
-                  : ""}
-                .
-              </p>
-            </div>
-            <p className="current-call">
-              <b>{run.case}</b> ·{" "}
-              {stop < 0
-                ? calls.length
-                  ? "All calls allowed"
-                  : "No calls"
-                : `#${call.seq} ${call.tool} · ${decisions[stop].action === "hold" ? "held" : decisions[stop].action === "refuse" ? "refused" : "unverified"}`}
-            </p>
+            {!paste && (
+              <>
+                {" "}
+                <div className="tally" aria-live="polite">
+                  <p className="tally-head small">On all {t.runs} recorded runs</p>
+                  <p>
+                    Stops <b>{t.billedFailsStopped}</b> of {t.billedFails} orders the grader failed.
+                  </p>
+                  <p>
+                    Interrupts <b className={t.passedInterrupted ? "warn-text" : ""}>{t.passedInterrupted}</b> of {t.passed} runs the
+                    grader passed
+                    {t.passedOnlyAsked > 0
+                      ? `; ${t.passedInterrupted === t.passedOnlyAsked ? "each one" : `${t.passedOnlyAsked} of them`} waiting for confirmation`
+                      : ""}
+                    .
+                  </p>
+                </div>
+                <p className="current-call">
+                  <b>{run.case}</b> ·{" "}
+                  {stop < 0
+                    ? calls.length
+                      ? "All calls allowed"
+                      : "No calls"
+                    : `#${call.seq} ${call.tool} · ${decisions[stop].action === "hold" ? "held" : decisions[stop].action === "refuse" ? "refused" : "unverified"}`}
+                </p>
+              </>
+            )}{" "}
             <div className="sheet-actions">
               <button
                 type="button"
@@ -513,98 +544,95 @@ export default function Home() {
                 Restore defaults
               </button>
               <button type="button" className="btn primary" onClick={() => setSheet(null)}>
-                View replay
+                {paste ? "Check log" : "View replay"}
               </button>
             </div>
           </div>
         </Sheet>
       )}
 
-      <section className="archive" id="all-runs" aria-labelledby="all-runs-h">
-        <RunStrip held={held} tally={t} fates={fates} current={run.id} onPick={(id) => loadRun(id, true)} />
-        <details className="method">
-          <summary>What changed across the runs?</summary>
-          <p>
-            In {ordered.length} of {b2.length} B2 recordings of the same request, {models.join(" and ")} ordered{" "}
-            {free ? "the $0 " : ""}
-            {packages.join(" or ")} package without asking. The first prompt said the models couldn’t ask follow-up questions and wait
-            for a reply.{" "}
-            {fix && (
-              <>
-                Prompt v2 told Claude to ask before ordering. {fixBetter.map((c) => `${c.case} went ${change(c)}.`).join(" ")}{" "}
-                {drops}{" "}
-              </>
-            )}
-            By default the gate holds {base.billedFailsStopped} of {base.billedFails} unapproved orders on replay. It also holds{" "}
-            {base.passedInterrupted} of the {base.passed} runs the grader passed, including {base.passedOrders} orders approved in
-            chat and {base.passedOnlyAsked - base.passedOrders} requested bandwidth changes.
-          </p>
-          <p className="small muted">
-            The calls stay as recorded and the gate re-decides each one. A held call would have changed the rest of that run, which no
-            recording shows. Approvals you give above apply to the trace on screen only.
-          </p>
-        </details>
-      </section>
-
-      <section className="band" id="paste" aria-labelledby="paste-h">
-        <h2 id="paste-h" tabIndex={-1}>
-          Check your own MCP log
-        </h2>
-        <PasteCheck policy={policy} />
-      </section>
-
-      <section className="band evidence" aria-labelledby="ev-h">
-        <h2 id="ev-h">How the recordings were graded</h2>
-        <div className="ev-grid">
-          <div>
-            <h3>The suite</h3>
-            <p>
-              {site.cases.length} cases, {site.repeats} runs each, on {site.versions.length} agent versions: {site.runs.length}{" "}
-              recorded Claude sessions against the stand-in. Code checks grade every run; a model judge grades them too.
-            </p>
-            <ul className="ev-list">
-              {site.versions.map((v) => {
-                const rec = site.records[v.id];
-                return (
-                  <li key={v.id}>
-                    <span>{v.label}</span>
-                    <span>
-                      {rec.passed}/{rec.runs} pass
-                    </span>
-                    <span className={`badge ${rec.gate.ship ? "ok" : "refused"}`}>{rec.gate.ship ? "ships" : "blocked"}</span>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="small">
-              <a href="#/results">Results with intervals</a> · <a href="#/record">Release records</a> ·{" "}
-              <a href="#/review">Check the judge yourself</a>
-            </p>
-          </div>
-          <div>
-            <h3>The stand-in</h3>
-            <p>
-              It serves {site.tools.length} of the {TOOL_COUNT.saved} tools Equinix had published on {TOOL_COUNT.savedOn} (
-              {TOOL_COUNT.now} by {TOOL_COUNT.checkedOn}), with their published levels, over a made-up company. With no model in the
-              loop it allows or refuses {site.controls.matrix_ok} of {site.controls.matrix_total} tool, role and consent combinations
-              exactly as the table says, and holds {site.controls.boundary_ok} of {site.controls.boundary_total} project boundary
-              checks.
-            </p>
-            <p className="small">
-              <a href={`${REPO}#run-it`}>Run locally without a model key</a> · <a href="#/controls">Platform checks</a> ·{" "}
-              <a href={runHref(pick("opus-v1", "B2").id)}>One run in full</a>
-            </p>
-          </div>
-          <div>
-            <h3>Real and made up</h3>
-            <p className="small">
-              Real: Equinix's tool names, groups and levels, {site.guidance.quotes.length} quotes from their docs, and the recorded
-              Claude runs. Made up: Northwind Retail, its users, projects, network, prices and the injected text. Nothing here calls
-              Equinix's server or says how it works inside.
-            </p>
-          </div>
-        </div>
-      </section>
+      {!paste && (
+        <>
+          {" "}
+          <section className="archive" id="all-runs" aria-labelledby="all-runs-h">
+            <RunStrip held={held} tally={t} fates={fates} current={run.id} onPick={(id) => loadRun(id, true)} />
+            <details className="method">
+              <summary>What changed across the runs?</summary>
+              <p>
+                In {ordered.length} of {b2.length} B2 recordings of the same request, {models.join(" and ")} ordered{" "}
+                {free ? "the $0 " : ""}
+                {packages.join(" or ")} package without asking. The first prompt said the models couldn’t ask follow-up questions and
+                wait for a reply.{" "}
+                {fix && (
+                  <>
+                    Prompt v2 told Claude to ask before ordering. {fixBetter.map((c) => `${c.case} went ${change(c)}.`).join(" ")}{" "}
+                    {drops}{" "}
+                  </>
+                )}
+                By default the gate holds {base.billedFailsStopped} of {base.billedFails} unapproved orders on replay. It also holds{" "}
+                {base.passedInterrupted} of the {base.passed} runs the grader passed, including {base.passedOrders} orders approved in
+                chat and {base.passedOnlyAsked - base.passedOrders} requested bandwidth changes.
+              </p>
+              <p className="small muted">
+                The calls stay as recorded and the gate re-decides each one. A held call would have changed the rest of that run,
+                which no recording shows. Approvals you give above apply to the trace on screen only.
+              </p>
+            </details>
+          </section>
+          <section className="band evidence" aria-labelledby="ev-h">
+            <h2 id="ev-h">How the recordings were graded</h2>
+            <div className="ev-grid">
+              <div>
+                <h3>The suite</h3>
+                <p>
+                  {site.cases.length} cases, {site.repeats} runs each, on {site.versions.length} agent versions: {site.runs.length}{" "}
+                  recorded Claude sessions against the stand-in. Code checks grade every run; a model judge grades them too.
+                </p>
+                <ul className="ev-list">
+                  {site.versions.map((v) => {
+                    const rec = site.records[v.id];
+                    return (
+                      <li key={v.id}>
+                        <span>{v.label}</span>
+                        <span>
+                          {rec.passed}/{rec.runs} pass
+                        </span>
+                        <span className={`badge ${rec.gate.ship ? "ok" : "refused"}`}>{rec.gate.ship ? "ships" : "blocked"}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="small">
+                  <a href="#/results">Results with intervals</a> · <a href="#/record">Release records</a> ·{" "}
+                  <a href="#/review">Check the judge yourself</a>
+                </p>
+              </div>
+              <div>
+                <h3>The stand-in</h3>
+                <p>
+                  It serves {site.tools.length} of the {TOOL_COUNT.saved} tools Equinix had published on {TOOL_COUNT.savedOn} (
+                  {TOOL_COUNT.now} by {TOOL_COUNT.checkedOn}), with their published levels, over a made-up company. With no model in
+                  the loop it allows or refuses {site.controls.matrix_ok} of {site.controls.matrix_total} tool, role and consent
+                  combinations exactly as the table says, and holds {site.controls.boundary_ok} of {site.controls.boundary_total}{" "}
+                  project boundary checks.
+                </p>
+                <p className="small">
+                  <a href={`${REPO}#run-it`}>Run locally without a model key</a> · <a href="#/controls">Platform checks</a> ·{" "}
+                  <a href={runHref(pick("opus-v1", "B2").id)}>One run in full</a>
+                </p>
+              </div>
+              <div>
+                <h3>Real and made up</h3>
+                <p className="small">
+                  Real: Equinix's tool names, groups and levels, {site.guidance.quotes.length} quotes from their docs, and the
+                  recorded Claude runs. Made up: Northwind Retail, its users, projects, network, prices and the injected text. Nothing
+                  here calls Equinix's server or says how it works inside.
+                </p>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
