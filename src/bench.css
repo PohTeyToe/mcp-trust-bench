@@ -455,3 +455,5 @@ html:has(dialog[open]) { overflow: hidden; }
   .brief .summary { font-size: 16px; }
   .instrument { max-width: 310px; }
 }
+.badge.failed, .dot.dot-fail { color:white; background:var(--fail); border-color:var(--fail); }
+.badge.failed { font-weight:600; }

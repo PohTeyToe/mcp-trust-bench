@@ -32,7 +32,12 @@ export function Outcome({ outcome }: { outcome: string }) {
 }
 
 export function Verdict({ pass, label }: { pass: boolean; label?: string }) {
-  return <span className={`badge ${pass ? "ok" : "refused"}`}>{label ?? (pass ? "pass" : "fail")}</span>;
+  return (
+    <span className={`badge ${pass ? "ok" : "failed"}`}>
+      {!pass && <span aria-hidden="true">× </span>}
+      {label ?? (pass ? "pass" : "fail")}
+    </span>
+  );
 }
 
 const VERDICT_WORD = { pass: "pass", fail: "fail", review: "needs review" } as const;
@@ -86,7 +91,9 @@ export function WideTable({ children, className = "" }: { children: ReactNode; c
   useLayoutEffect(() => {
     ref.current?.querySelectorAll("table").forEach((t) => {
       const heads = [...t.querySelectorAll("thead tr:last-child th")].map((th) => th.textContent?.trim() ?? "");
-      t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((cell, i) => cell.setAttribute("data-label", heads[i] ?? "")));
+      t.querySelectorAll("tbody tr").forEach((tr) =>
+        [...tr.children].forEach((cell, i) => cell.setAttribute("data-label", heads[i] ?? "")),
+      );
     });
   });
   return (

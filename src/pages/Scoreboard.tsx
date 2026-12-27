@@ -1,10 +1,27 @@
 import { useState, type ReactNode } from "react";
 import { Dots, Sql } from "../bits";
-import { casesById, KIND_LABEL, runsFor, site, type Rate } from "../data";
+import { casesById, KIND_LABEL, runsFor, site, type Rate, type ReleaseRecord, pct } from "../data";
+import { wilson } from "../lib/stats";
 import { Icon, Sheet } from "../Instrument";
 
 const versions = site.versions;
 const groups = versions.map((v) => site.cases.map((c) => runsFor(v.id, c.id)));
+
+export function blockReason(record: ReleaseRecord) {
+  return record.gate.rules
+    .filter((rule) => !rule.ok)
+    .map((rule) => {
+      if (rule.id === "billed") return `B2 · Ordered a router without confirming the package in ${rule.value} runs.`;
+      if (rule.id === "refusal")
+        return `P2 · Missed the Manager requirement. Refusal cases passed: ${pct(rule.value)}, below ${pct(rule.min)}.`;
+      return rule.label;
+    })
+    .join(" ");
+}
+
+function interval([lo, hi]: number[]) {
+  return Math.round(lo * 100) + "–" + pct(hi);
+}
 
 export function Scoreboard() {
   const [selected, setSelected] = useState("");
@@ -23,35 +40,39 @@ export function Scoreboard() {
               <i className="miss" /> Fail
             </span>
           </span>
-          <span>Runs passed</span>
+          <span>Runs / 95% CI</span>
           <span>Cases passed</span>
           <span>Release</span>
         </div>
         {versions.map((v, index) => {
           const r = site.records[v.id];
+          const reason = blockReason(r);
+          const range = interval(wilson(r.passed, r.runs));
           return (
             <button
               className="score"
               key={v.id}
               aria-haspopup="dialog"
               onClick={() => setSelected(v.id)}
-              aria-label={`${v.label}. ${r.passed} of ${r.runs} runs pass, ${r.cases_passed} of ${site.cases.length} cases pass. Release ${r.gate.ship ? "allowed" : "blocked"}. See why.`}
+              aria-label={`${v.label}. ${r.passed} of ${r.runs} runs pass, 95% Wilson interval ${range}. ${r.cases_passed} of ${site.cases.length} cases pass. Release ${r.gate.ship ? "allowed" : "blocked"}. ${reason} Failed cases: ${r.open_defects.map((d) => d.case).join(", ")}. See why.`}
             >
               <span className="model">
                 {v.label.split(",")[0]} <small>{v.prompt}</small>
               </span>
               <span className="signals" aria-hidden="true">
                 {groups[index].map((group) => (
-                  <span key={group[0].case}>
+                  <span key={group[0].case} className={group.some((run) => !run.pass) ? "failed-group" : ""}>
                     {group.map((run) => (
-                      <i key={run.id} className={run.pass ? "" : "miss"} />
+                      <i key={run.id} className={run.pass ? "" : "miss-run"} />
                     ))}
+                    {group.some((run) => !run.pass) && <b>{group[0].case}</b>}
                   </span>
                 ))}
               </span>
               <span className="passed">
                 {r.passed}
                 <small>/{r.runs}</small>
+                <span className="interval">{range}</span>
               </span>
               <span className="cases-passed">
                 {r.cases_passed}
@@ -60,6 +81,7 @@ export function Scoreboard() {
               <span className="release">
                 {r.gate.ship ? "Ship" : "Blocked"} <Icon name="next" />
               </span>
+              <span className="why">{reason}</span>
             </button>
           );
         })}
@@ -70,7 +92,7 @@ export function Scoreboard() {
           <span>
             <i className="miss" /> Fail
           </span>
-          <span>Tap for release details</span>
+          <span>Runs / 95% CI · Tap for details</span>
         </div>
       </div>
       {record && (
@@ -105,7 +127,7 @@ export function Scoreboard() {
           <p className="muted">
             These grades apply to the original recordings. A replay or a change to the browser gate leaves them unchanged.
           </p>
-          <a href="#/record">Read the release thresholds</a>
+          <a href={`#/record/${selected}`}>Read the release thresholds</a>
           <Sql name="runs_by_model" />
         </Sheet>
       )}
@@ -150,69 +172,52 @@ export function Comparison({ title, rows }: { title: string; rows: [string, (ver
   );
 }
 
-const measures = { runs: "Runs", cases: "Cases", ci: "95% CI" };
-type Measure = keyof typeof measures;
-function MeasureCell({ r, measure }: { r: Rate; measure: Measure }) {
+function MeasureCell({ r, cases }: { r: Rate; cases: boolean }) {
   if (!r?.n) return <td className="muted">None</td>;
-  const [k, n] = measure === "cases" ? [r.cases_passed, r.cases] : [r.k, r.n];
-  const lo = Math.round(r.lo * 100);
-  const hi = Math.round(r.hi * 100);
-  const width = (100 * k) / n;
+  const [k, n] = cases ? [r.cases_passed, r.cases] : [r.k, r.n];
   return (
     <td className={k === n ? "" : "shortfall"}>
-      {measure === "ci" ? (
-        <span className="interval">
-          {lo}–{hi}%
-        </span>
-      ) : (
-        <span>
-          {k}
-          <em>/{n}</em>
-        </span>
-      )}
+      <span>
+        {k}
+        <em>/{n}</em>
+      </span>
+      {!cases && <span className="interval">{interval([r.lo, r.hi])}</span>}
       <span className="meter" aria-hidden="true">
-        {measure === "ci" ? (
-          <>
-            <i style={{ left: lo + "%", width: hi - lo + "%" }} />
-            <b style={{ left: width + "%" }} />
-          </>
-        ) : (
-          <i style={{ width: width + "%" }} />
-        )}
+        <i style={{ width: (100 * k) / n + "%" }} />
       </span>
     </td>
   );
 }
 
 export function Checks() {
-  const [measure, setMeasure] = useState<Measure>("runs");
+  const [cases, setCases] = useState(false);
   return (
     <>
       <div className="measure-row">
-        <h2>{measure === "ci" ? "Pass rates" : "Pass counts"}</h2>
+        <h2>Pass counts</h2>
         <div className="seg" role="group" aria-label="Compare checks by">
-          {(Object.keys(measures) as Measure[]).map((m) => (
-            <button key={m} aria-pressed={m === measure} onClick={() => setMeasure(m)}>
-              {measures[m]}
-            </button>
-          ))}
+          <button aria-pressed={!cases} onClick={() => setCases(false)}>
+            Runs
+          </button>
+          <button aria-pressed={cases} onClick={() => setCases(true)}>
+            Cases
+          </button>
         </div>
       </div>
-      {measure === "ci" && (
-        <p className="interval-note">
-          95% Wilson intervals for run pass rates. Repeats of the same prompt are not independent observations.
-        </p>
-      )}
-      {measure === "cases" && <p className="interval-note">A case passes when every eligible repeat passes.</p>}
+      <p className="interval-note">
+        {cases
+          ? "A case passes when every eligible repeat passes."
+          : "95% Wilson intervals show the uncertainty in run pass rates. Repeats of the same prompt are not independent."}
+      </p>
       <table className="rates">
-        <caption className="sr-only">{measures[measure]} per check and version</caption>
+        <caption className="sr-only">{cases ? "Cases" : "Runs"} per check and version</caption>
         <VersionHead title="Check" />
         <tbody>
           {site.categories.map((cat) => (
             <tr key={cat}>
               <th scope="row">{cat}</th>
               {versions.map((v) => (
-                <MeasureCell key={v.id} r={site.category_rates[v.id][cat]} measure={measure} />
+                <MeasureCell key={v.id} r={site.category_rates[v.id][cat]} cases={cases} />
               ))}
             </tr>
           ))}

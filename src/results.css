@@ -309,3 +309,62 @@
 
 .result-heading time { white-space: nowrap; }
 @media (max-width: 365px) { .result-heading p:last-child { font-size: 13px; } }
+.score { row-gap: 6px; }
+.score .why {
+  grid-column: 1/-1;
+  font-size: 15px;
+  font-weight: 450;
+  letter-spacing: .005em;
+  line-height: 1.32;
+  color: #dddcd6;
+}
+.score .release { color: #ffbed4; }
+.scoreboard .miss, .scoreboard .miss-run {
+  background: #df608b;
+  box-shadow: inset 0 1px 0 #fb92b7;
+  position:relative;
+}
+.scoreboard .miss { width:12px; }
+.signals > span {position:relative;}
+.failed-group::before {
+  content:"×";
+  font: 700 16px/.9 var(--sans);
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  background:var(--fail);
+  color:white;
+  text-align:center;
+  width: 100%;
+  z-index:1;
+}
+.signals { margin-bottom:17px; }
+.signals b {
+  position:absolute;
+  color:#ffbed4;
+  font: 500 12px/1 var(--mono);
+  top:calc(100% + 4px);
+  left:50%;
+  transform:translateX(-50%);
+}
+.score .interval { display:block; font:500 13px/1.4 var(--mono); letter-spacing: 0; color:#d0d1c8; }
+.rates .shortfall,.rates .shortfall em {color:var(--fail);}
+.rates .interval {font:500 14px/1.4 var(--mono); color:var(--muted);}
+.rates .meter {display:block; height:5px; width:100%; margin-top:6px;}
+.rates .shortfall .meter {background:#be3763;}
+.rates .shortfall .interval + .meter i {background:#61655d;}
+.rates .shortfall .interval + .meter {background:#be3763;}
+.rates td > span:first-child {min-width:4.3em;}
+@media(max-width: 900px) {
+  .score {grid-template-areas:"model counts ship" "lights lights lights" "why why why";}
+  .score .why {grid-area:why; font-size:14px; }
+  .rates .interval {display:block; font-size:12px; letter-spacing:-.035em;}
+  .score .interval {font-size:12px;}
+}
+@media(max-width: 400px) {
+  .rates:not(.comparison) tr>:first-child {width:34%;}
+  .rates tr > * {padding-inline:2px;}
+  .rates .interval {font-size:11.5px;}
+  .rates td > span:first-child {min-width:0;}
+}
