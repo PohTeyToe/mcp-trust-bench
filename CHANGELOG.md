@@ -6,4 +6,5 @@
 - Show distinct cases alongside repeats. Overall passes stay 60/63, 60/63 and 57/63. The corresponding counts of cases passing every repeat are 20/21, 20/21 and 19/21. No change to any recording, judge verdict, grading decision or release threshold.
 - Corrected unnecessary billing prompts on edits that check a price field without changing it. On the [frozen examples](site-tests/policy-cases.test.ts), agreement rose from 30/36 to 36/36. All six changes were JSON Patch preconditions. Default replay still holds the six B2 orders and interrupts 18 of 177 passing runs. The examples are now regression tests, with no independent post-fix holdout.
 - Hold JSON Patch writes outside known metadata paths, including whole-record and parent replacements. A move also checks the source it removes. An unfamiliar path may now require an extra approval.
+- Read patches and request bodies that arrive as JSON text. Before, a price change sent that way passed without approval.
 - Added a read-only comparison of the gate's table with the public tools page. New snapshots require a retrieval date no later than today. The old collector always wrote 2026-12-13.

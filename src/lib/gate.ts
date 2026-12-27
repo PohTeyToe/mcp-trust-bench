@@ -71,15 +71,31 @@ function metadataPath(path: unknown): boolean {
   return typeof path === "string" && /^\/(?:name|description|notes|alias|tags(?:\/(?:-|0|[1-9]\d*))?)$/.test(path);
 }
 
-function changesPrice(v: unknown, field: RegExp, root = true): boolean {
-  if (Array.isArray(v)) return v.some((step) => !(root && isPatchTest(step)) && changesPrice(step, field, false));
+// Some clients send the patch, or the whole body, as JSON text. Read what it holds. If it can't be
+// read, naming the price field is enough to wait.
+const JSON_TEXT = /^\s*[[{"]/;
+const MAX_NESTING = 60;
+
+function changesPrice(v: unknown, field: RegExp, root = true, depth = 0): boolean {
+  if (depth > MAX_NESTING) return true;
+  if (typeof v === "string") {
+    if (!JSON_TEXT.test(v)) return false;
+    let held: unknown;
+    try {
+      held = JSON.parse(v);
+    } catch {
+      return field.test(v);
+    }
+    return changesPrice(held, field, root, depth + 1);
+  }
+  if (Array.isArray(v)) return v.some((step) => !(root && isPatchTest(step)) && changesPrice(step, field, false, depth + 1));
   if (v === null || typeof v !== "object") return false;
   const step = v as Record<string, unknown>;
   if (Object.hasOwn(step, "path") && !metadataPath(step.path)) return true;
   // RFC 6902 move also removes its source. Copy only reads it.
   if (step.op === "move" && !metadataPath(step.from)) return true;
   return Object.entries(v).some(([key, value]) =>
-    field.test(key) || changesPrice(value, field, root && key === "patch" && Array.isArray(value)),
+    field.test(key) || changesPrice(value, field, root && key === "patch" && (Array.isArray(value) || typeof value === "string"), depth + 1),
   );
 }
 

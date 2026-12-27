@@ -18,6 +18,8 @@ Under [JSON Patch](https://datatracker.ietf.org/doc/html/rfc6902#section-4) (Apr
 
 A separate check applied 600 synthetic patches to sample records. Of 480 that changed or removed a price field, the original allowed 240, [the first draft](https://github.com/PohTeyToe/mcp-trust-bench/commit/869f25e) allowed 480 and this revision allowed none. It allowed all 120 renames. These are variations of five operations.
 
+A wider check now runs with the tests: [20,000 random patches](site-tests/random-patches.test.ts) of one to three steps, applied to an invented resource and tried on three tools, as a list and as JSON text. All 22,111 decisions where a price field changed were held. So were 13,332 of the 24,065 harmless ones, because an unfamiliar path waits. Plain metadata edits pass.
+
 ## How this fits with existing work
 
 - [MCP](https://modelcontextprotocol.io/specification/2026-07-28) and [Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) (2026-07-28) cover consent and discovery. This replay assumes a session and a saved tool table.

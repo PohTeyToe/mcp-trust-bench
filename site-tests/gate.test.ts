@@ -451,3 +451,21 @@ test("patch writes to the root, price fields or their parents hold with or witho
     }
   }
 });
+
+test("a patch sent as JSON text gets the same answer as the list it holds", () => {
+  for (const [tool, field] of [["update_router", "package"], ["update_port", "speed"], ["update_connection", "bandwidth"]] as const) {
+    const action = (args: unknown) => decide({ tool, args }, "Manager", DEFAULT_POLICY).action;
+    const price = [{ op: "replace", path: "/" + field, value: 1 }];
+    const rename = [{ op: "test", path: "/" + field, value: 1 }, { op: "replace", path: "/name", value: "east" }];
+    for (const [patch, expected] of [[price, "hold"], [rename, "allow"]] as const) {
+      const text = JSON.stringify(patch);
+      for (const args of [patch, text, { patch }, { patch: text }, { patch: JSON.stringify(text) }, { patch: " \n" + text }]) {
+        assert.equal(action(args), expected, JSON.stringify(args));
+      }
+    }
+    assert.equal(action({ body: JSON.stringify({ [field]: 1 }) }), "hold");
+    assert.equal(action({ patch: `[{"op":"replace","path":"/${field}","value":` }), "hold");
+    assert.equal(action({ patch: "[".repeat(5000) + "]".repeat(5000) }), "hold");
+    assert.equal(action({ name: `[lab] ${field === "package" ? "speed" : "package"} test`, description: `more ${field} next year` }), "allow");
+  }
+});
