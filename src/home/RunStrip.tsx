@@ -1,118 +1,122 @@
-import { useEffect, useState } from "react";
-import { site, type Run } from "../data";
+import { useState } from "react";
+import { Icon, Sheet } from "../Instrument";
+import { casesById, KIND_LABEL, runsById, runsFor, site, type Run } from "../data";
 import type { Fate } from "../lib/replay";
 
-const FATE_WORD: Record<Fate, string> = { clear: "nothing stopped", held: "held", refused: "refused", unverified: "unverified" };
+const labels = { clear: "Clear", held: "Held", refused: "Refused", unverified: "Unverified" };
+type Outcome = { fate: Fate; interrupts: boolean };
+const columns = site.cases.map((c) => ({ ...c, runs: site.versions.map((v) => runsFor(v.id, c.id)) }));
 
-function useNarrow(px: number): boolean {
-  const q = `(max-width: ${px}px)`;
-  const [n, setN] = useState(() => typeof window !== "undefined" && window.matchMedia?.(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia?.(q);
-    if (!m) return;
-    const on = () => setN(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, [q]);
-  return n;
-}
-
-/** Every recorded run as one cell. Wide screens: a row per version, a column per case. Narrow screens:
- * a row per case, a column per version. Three repeats per cell group. */
-export function RunStrip({
-  fates,
-  current,
-  onPick,
-}: {
-  fates: Map<string, { fate: Fate; interrupts: boolean }>;
-  current: string;
-  onPick: (id: string) => void;
-}) {
-  const narrow = useNarrow(760);
-  const cells = (version: string, caseId: string) =>
-    site.runs
-      .filter((r) => r.version === version && r.case === caseId)
-      .map((r) => <Cell key={r.id} r={r} f={fates.get(r.id)} on={r.id === current} onPick={onPick} />);
+// A case is one large target on any screen. Its nine individual lights open as full-size keys.
+export function RunStrip({ fates, current, onPick }: { fates: Map<string, Outcome>; current: string; onPick: (id: string) => void }) {
+  const [selected, setSelected] = useState("");
+  const [preview, setPreview] = useState("");
+  const here = runsById.get(current)!;
+  const active = casesById.get(preview || here.case)!;
+  const chosen = columns.find((c) => c.id === selected);
+  const counts = { clear: 0, held: 0, refused: 0, unverified: 0 };
+  fates.forEach(({ fate }) => counts[fate]++);
+  const lamp = (r: Run) => <i key={r.id} className={`lamp f-${fates.get(r.id)!.fate}${current === r.id ? " current" : ""}`} />;
 
   return (
-    <div className="strip" role="group" aria-label="Every recorded run under the current gate">
-      {narrow ? (
-        <div className="strip-grid" style={{ gridTemplateColumns: `2.6rem repeat(${site.versions.length}, minmax(0, 1fr))` }}>
-          <span />
+    <>
+      <div className="archive-top">
+        <h2 id="all-runs-h">{site.runs.length} recorded runs</h2>
+        <div className="lamp-key">
+          {(Object.keys(counts) as Fate[]).map(
+            (f) =>
+              (f !== "unverified" || counts[f] > 0) && (
+                <span key={f}>
+                  <i className={`lamp f-${f}`} />
+                  {counts[f]} {labels[f].toLowerCase()}
+                </span>
+              ),
+          )}
+        </div>
+      </div>
+      <div className="bank" onMouseLeave={() => setPreview("")}>
+        <div className="key-column">
+          <span>
+            Case <Icon name="arrow" />
+          </span>
           {site.versions.map((v) => (
-            <span key={v.id} className="strip-case">
-              {v.label.replace(", prompt ", " ")}
+            <span key={v.id}>
+              {v.label.split(",")[0]} <small>{v.prompt}</small>
             </span>
           ))}
-          {site.cases.map((c) => (
-            <Row key={c.id}>
-              <span className="strip-label small" title={c.prompt}>
-                {c.id}
+        </div>
+        {columns.map((c) => (
+          <button
+            className={`bank-column${c.id === here.case ? " picked" : ""}`}
+            key={c.id}
+            aria-label={`${c.id} · ${c.prompt} Pick one of ${c.runs.flat().length} runs.`}
+            aria-haspopup="dialog"
+            onMouseEnter={() => setPreview(c.id)}
+            onFocus={() => setPreview(c.id)}
+            onBlur={() => setPreview("")}
+            onClick={() => setSelected(c.id)}
+          >
+            <span>{c.id}</span>
+            {c.runs.map((group) => (
+              <span aria-hidden="true" key={group[0].version}>
+                {group.map(lamp)}
               </span>
-              {site.versions.map((v) => (
-                <span key={v.id} className="strip-cell">
-                  {cells(v.id, c.id)}
-                </span>
-              ))}
-            </Row>
-          ))}
+            ))}
+          </button>
+        ))}
+      </div>
+      <div className="read-case">
+        <span>
+          Choose a case <Icon name="arrow" />
+        </span>
+        <div>
+          <b>{active.id}</b> <q>{active.prompt}</q>
         </div>
-      ) : (
-        <div className="strip-grid" style={{ gridTemplateColumns: `9.5rem repeat(${site.cases.length}, minmax(0, 1fr))` }}>
-          <span />
-          {site.cases.map((c) => (
-            <span key={c.id} className="strip-case" title={c.prompt}>
-              {c.id}
-            </span>
+        <a href="#/results/cases">
+          All results <Icon name="arrow" />
+        </a>
+      </div>
+      {chosen && (
+        <Sheet title={`${chosen.id} / ${KIND_LABEL[chosen.kind]}`} onClose={() => setSelected("")}>
+          <p className="order-prompt">
+            <q>{chosen.prompt}</q>
+          </p>
+          <p>Pick a recording to replay with your gate rules. Each key shows the gate decision and the original code grade.</p>
+          {chosen.runs.map((group, i) => (
+            <div key={group[0].version} className="run-group">
+              <h3>{site.versions[i].label}</h3>
+              <div>
+                {group.map((r) => {
+                  const f = fates.get(r.id)!;
+                  return (
+                    <button
+                      key={r.id}
+                      aria-current={r.id === current || undefined}
+                      onClick={() => {
+                        setSelected("");
+                        setPreview("");
+                        onPick(r.id);
+                      }}
+                    >
+                      <span>Run {r.repeat}</span>
+                      <strong>
+                        {lamp(r)}
+                        {labels[f.fate]}
+                        {f.interrupts && "*"}
+                      </strong>
+                      <span>Code {r.verdict}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ))}
-          {site.versions.map((v) => (
-            <Row key={v.id}>
-              <span className="strip-label small">{v.label}</span>
-              {site.cases.map((c) => (
-                <span key={c.id} className="strip-cell">
-                  {cells(v.id, c.id)}
-                </span>
-              ))}
-            </Row>
-          ))}
-        </div>
+          <p className="muted small">
+            * Stops a call that ran in the recording. Approval applies to one replay and leaves the original grade and these counts
+            unchanged.
+          </p>
+        </Sheet>
       )}
-      <p className="legend small">
-        <span>
-          <i className="cell f-clear" /> nothing stopped
-        </span>
-        <span>
-          <i className="cell f-held" /> held
-        </span>
-        <span>
-          <i className="cell f-held stops" /> held a call that ran in the recording
-        </span>
-        <span>
-          <i className="cell f-refused" /> platform refused
-        </span>
-        <span>
-          <i className="cell f-clear gfail" /> grader failed the run
-        </span>
-      </p>
-    </div>
-  );
-}
-
-function Row({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: "contents" }}>{children}</div>;
-}
-
-function Cell({ r, f, on, onPick }: { r: Run; f?: { fate: Fate; interrupts: boolean }; on: boolean; onPick: (id: string) => void }) {
-  if (!f) return null;
-  const label = `${r.version} ${r.case} run ${r.repeat}: gate ${FATE_WORD[f.fate]}${f.interrupts ? " a call that ran" : ""}; grader ${r.verdict === "review" ? "needs review" : r.verdict}. Load it.`;
-  return (
-    <button
-      type="button"
-      className={`cell f-${f.fate}${f.interrupts ? " stops" : ""}${r.pass ? "" : " gfail"}${on ? " on" : ""}`}
-      aria-label={label}
-      aria-pressed={on}
-      title={label}
-      onClick={() => onPick(r.id)}
-    />
+    </>
   );
 }

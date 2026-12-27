@@ -231,19 +231,19 @@ export function TracePlayer({
   const reduced = useReducedMotion();
   const stop = firstStop(decisions);
   const limit = stop < 0 ? calls.length : stop + 1;
-  const [shown, setShown] = useState(reduced ? limit : 0);
+  const [shown, setShown] = useState(calls.length);
   const [paused, setPaused] = useState(false);
   const [rest, setRest] = useState(false);
   const lastKey = useRef(traceKey);
 
-  // A new trace starts from the top.
+  // Open at the first decision. The visitor can restart playback with Replay.
   useEffect(() => {
     if (lastKey.current === traceKey) return;
     lastKey.current = traceKey;
-    setShown(reduced ? limit : 0);
+    setShown(calls.length);
     setRest(false);
     setPaused(false);
-  }, [traceKey, reduced, limit]);
+  }, [traceKey, calls.length]);
 
   useEffect(() => {
     if (reduced) {
@@ -264,6 +264,7 @@ export function TracePlayer({
 
   const status = useMemo(() => {
     if (!done) return `Replaying call ${Math.min(shown + 1, calls.length)} of ${calls.length}`;
+    if (!calls.length) return "No tool calls";
     if (!stopD) return calls.length === 1 ? "The one call allowed" : `All ${calls.length} calls allowed`;
     return `Stopped at call #${calls[stop].seq}: ${ACTION_WORD[stopD.action]}`;
   }, [done, shown, calls, stop, stopD]);
@@ -287,7 +288,7 @@ export function TracePlayer({
               {paused ? "Play" : "Pause"}
             </button>
           )}
-          {done && !reduced && (
+          {done && !reduced && calls.length > 0 && (
             <button
               type="button"
               className="ghost"

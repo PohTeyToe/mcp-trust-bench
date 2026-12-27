@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
+import { Icon, Mark } from "./Instrument";
 import Home from "./pages/Home";
 import Controls from "./pages/Controls";
 import Results from "./pages/Results";
@@ -9,7 +10,7 @@ import Review from "./pages/Review";
 import Record from "./pages/Record";
 
 const NAV = [
-  ["start", "Trace"],
+  ["start", "Replay"],
   ["results", "Results"],
   ["controls", "Platform checks"],
   ["review", "Review the judge"],
@@ -27,6 +28,8 @@ const TITLES: Record<string, string> = {
 
 export default function App() {
   const [route, setRoute] = useState<Route>(() => parse(window.location.hash));
+  const [menu, setMenu] = useState(false);
+  const menuKey = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
 
@@ -37,6 +40,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    setMenu(false);
     document.title = (route.known && TITLES[route.page]) || `Not found · ${TITLE}`;
     if (first.current) {
       first.current = false;
@@ -51,22 +55,55 @@ export default function App() {
   const page = known ? route.page : "";
 
   return (
-    <div className={`shell${page === "start" ? " wide" : ""}`}>
-      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.querySelector("h1")?.focus(); }}>
+    <div className={`shell${page === "start" || page === "results" ? " wide" : ""}`}>
+      <a
+        className="skip"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          main.current?.querySelector("h1")?.focus();
+        }}
+      >
         Skip to content
       </a>
-      <header className="top">
-        <a className="brand" href="#/">
-          <span className="brand-mark" aria-hidden="true" />
-          {TITLE}
+      <header
+        className="top"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && menu) {
+            setMenu(false);
+            menuKey.current?.focus();
+          }
+        }}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false);
+        }}
+      >
+        <a className="brand" href="#/" onClick={() => setMenu(false)}>
+          <Mark />
+          MCP Trust Bench
         </a>
-        <nav aria-label="Pages">
+        <a className="mobile-tab" href={page === "results" ? "#/" : "#/results"}>
+          {page === "results" ? "Replay" : "Results"}
+        </a>
+        <button
+          className="plain nav-key"
+          aria-expanded={menu}
+          aria-label="Menu"
+          aria-controls="site-nav"
+          ref={menuKey}
+          onClick={() => setMenu(!menu)}
+        >
+          <Icon name={menu ? "close" : "menu"} />
+        </button>
+        <nav aria-label="Pages" id="site-nav" className={menu ? "expanded" : ""} onClick={() => setMenu(false)}>
           {NAV.map(([id, label]) => (
             <a key={id} href={id === "start" ? "#/" : `#/${id}`} aria-current={page === id ? "page" : undefined}>
               {label}
             </a>
           ))}
-          <a href={REPO}>Code</a>
+          <a href={REPO}>
+            Code <Icon name="external" />
+          </a>
         </nav>
       </header>
       <main id="main" ref={main}>
@@ -88,7 +125,8 @@ export default function App() {
       <footer className="foot">
         <p>
           Built by Abdallah Safi as an independent project. The stand-in server is built from Equinix's public Fabric MCP docs, not
-          their service. Not affiliated with or endorsed by Equinix. Made-up network data; recorded Claude runs.
+          their service. Neither Equinix nor Anthropic sponsors or endorses this work. The network data is made up. The Claude runs
+          are recorded.
         </p>
         <p>
           <a href={REPO}>Code on GitHub</a>

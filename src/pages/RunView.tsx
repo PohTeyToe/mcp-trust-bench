@@ -9,7 +9,7 @@ export default function RunView({ id }: { id?: string }) {
       <section className="page">
         <h1 tabIndex={-1}>Run not found</h1>
         <p>
-          No recorded run is called <code>{id ?? "(none)"}</code>. <a href="#/results">See every case</a>.
+          No recorded run is called <code>{id ?? "(none)"}</code>. <a href="#/results/cases">See every case</a>.
         </p>
       </section>
     );
@@ -123,7 +123,7 @@ export default function RunView({ id }: { id?: string }) {
           </div>
           <nav className="pager" aria-label="Other runs">
             {prev ? <a href={runHref(prev.id)}>Previous run</a> : <span />}
-            <a href="#/results">All cases</a>
+            <a href="#/results/cases">All cases</a>
             {next ? <a href={runHref(next.id)}>Next run</a> : <span />}
           </nav>
         </aside>

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { REPO, site, type Rate, type Run, runHref } from "./data";
+import { REPO, site, type Run, runHref } from "./data";
 
 // The SQL that produced a number, one click away.
 export function Sql({ name, children }: { name: string; children?: ReactNode }) {
@@ -57,27 +57,6 @@ export function Dots({ runs }: { runs: Run[] }) {
           {r.verdict === "pass" ? "" : r.verdict === "review" ? "?" : "×"}
         </a>
       ))}
-    </span>
-  );
-}
-
-// k/n with a 95% Wilson interval drawn as a bar.
-export function RateCell({ r }: { r: Rate | undefined }) {
-  if (!r || r.n === 0) return <span className="muted">none</span>;
-  const lo = Math.round(r.lo * 100);
-  const hi = Math.round(r.hi * 100);
-  return (
-    <span className="rate">
-      <span className="rate-num">
-        {r.k}/{r.n} runs · {r.cases_passed}/{r.cases} cases
-      </span>
-      <span className="ci" aria-hidden="true">
-        <span className="ci-band" style={{ left: `${lo}%`, width: `${Math.max(1, hi - lo)}%` }} />
-        <span className="ci-point" style={{ left: `${Math.round((r.rate ?? 0) * 100)}%` }} />
-      </span>
-      <span className="muted small">
-        95% CI {lo} to {hi}%
-      </span>
     </span>
   );
 }

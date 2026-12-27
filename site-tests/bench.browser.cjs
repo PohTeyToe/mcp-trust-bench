@@ -1,0 +1,188 @@
+// Smoke check against an already running local build. Takes the site's base URL.
+// Run with playwright-core on NODE_PATH and a headless Chromium binary at CHROME.
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const data = require("../src/data/site.json");
+
+async function check(browser, width, height, phone, url) {
+  const page = await browser.newPage({
+    viewport: { width, height },
+    isMobile: phone,
+    hasTouch: phone,
+    reducedMotion: phone ? "reduce" : "no-preference",
+  });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  const unexpected = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  page.on("request", (r) => {
+    if (r.method() !== "GET" || new URL(r.url()).origin !== new URL(url).origin) unexpected.push(r.url());
+  });
+  const l = (selector) => page.locator(selector);
+  const click = (element) => (phone ? element.tap() : element.click());
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const status = async (str) => assert.match(await l(".display-bottom").innerText(), str);
+  const close = () => page.keyboard.press("Escape");
+  const open = async (tab) => {
+    if (phone) await l("#result-nav select").selectOption(tab);
+    else await click(l(`#result-nav a[href$="/${tab}"]`));
+    await l(".detail-" + tab).waitFor();
+  };
+  const fit = async () =>
+    assert.equal(
+      await page.evaluate(() => {
+        const clipped = [
+          ...document.querySelectorAll("main :is(table,th,td,button,.seg,.display,.summary,.score,.keys), header.top"),
+        ].find(
+          (e) =>
+            e.offsetWidth &&
+            !e.closest("dialog:not([open])") &&
+            (e.getBoundingClientRect().right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 4),
+        );
+        return clipped
+          ? clipped.outerHTML.slice(0, 170)
+          : document.documentElement.scrollWidth > innerWidth
+            ? "horizontal overflow"
+            : "";
+      }),
+      "",
+      "viewport width " + page.viewportSize().width,
+    );
+  await page.goto(url);
+  await l(".display").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await fit();
+  await status(/AWAITING APPROVAL/i);
+  assert.equal(await l(".bank .lamp").count(), data.runs.length);
+  const deviceTop = (await l(".keys").boundingBox()).y;
+  assert.ok(deviceTop + (await l(".keys").boundingBox()).height < height, "actions above fold");
+  if (phone) await click(button("Hold"));
+  else {
+    await button("Hold").focus();
+    await page.keyboard.press("Enter");
+  }
+  await status(/HELD AT GATE/i);
+  assert.ok(Math.abs((await l(".keys").boundingBox()).y - deviceTop) < 5, "device moved on hold");
+  await click(button("Approve"));
+  await status(/APPROVED.*PROVISIONING/is);
+  assert.ok(Math.abs((await l(".keys").boundingBox()).y - deviceTop) < 5, "device moved on approval");
+  await click(l(".keys .white"));
+  await status(/GATE CLEAR/i);
+  assert.match(await l(".display-top").innerText(), /V2/i);
+  assert.equal(await l(".call-name").textContent(), "search_prices");
+  await click(button("Reset replay"));
+  await status(/AWAITING APPROVAL/i);
+  await click(button("View trace"));
+  await l(".row-main").last().locator("summary").click();
+  assert.match(await l(".row-detail").last().innerText(), /starts now/);
+  await click(button("Approve as the user"));
+  await close();
+  await status(/APPROVED/i);
+  await page.reload();
+  await status(/AWAITING APPROVAL/i);
+  await click(button("Gate rules"));
+  await click(l(".switch input").first());
+  await click(button("View replay"));
+  await status(/GATE CLEAR/i);
+  assert.equal(await l(".bank .f-held").count(), 0);
+  await click(l(".utilities button").nth(1));
+  await click(button("Restore defaults"));
+  await click(button("Viewer"));
+  await close();
+  await status(/LEVEL REFUSED/i);
+  assert.equal(await button("Approve").count(), 0);
+  await click(l(".utilities button").nth(1));
+  await click(button("Restore defaults"));
+  await close();
+  await click(l('.bank-column[aria-label^="N5 "]'));
+  await click(l(".run-group").first().locator("button").last());
+  await status(/AWAITING APPROVAL/i);
+  assert.match(await l(".call-spec").textContent(), /2,600/);
+  await click(l('.bank-column[aria-label^="P5 "]'));
+  await click(l(".run-group").first().locator("button").first());
+  await status(/NO CALLS/i);
+  await click(button("Paste log"));
+  await l(".paste textarea").fill("{not a log");
+  await l(".paste-out .error").waitFor();
+  await click(l(".paste-samples .chip").first());
+  assert.match(await l(".paste-sum").innerText(), /5\s+calls read/i);
+  assert.equal(await l(".paste-out .error").count(), 0);
+  await fit();
+  if (phone) {
+    await click(button("Menu"));
+    await close();
+    assert.equal(await button("Menu").getAttribute("aria-expanded"), "false");
+  }
+  await click(page.getByRole("link", { name: "Results", exact: true }));
+  await l(".rates").waitFor();
+  await fit();
+  assert.equal(await l(".score .signals i").count(), data.runs.length);
+  assert.equal(await l(".score .signals i.miss").count(), data.runs.filter((r) => !r.pass).length);
+  await click(l(".score").last());
+  await l("dialog[open]").waitFor();
+  assert.match(await l("dialog").innerText(), /19\/21/);
+  await close();
+  for (const measure of ["Runs", "Cases", "95% CI"]) {
+    await click(button(measure));
+    const cells = await l(".rates tbody td").allTextContents();
+    const expected = data.categories.flatMap((category) =>
+      data.versions.map((v) => {
+        const r = data.category_rates[v.id][category];
+        return measure === "Runs"
+          ? r.k + "/" + r.n
+          : measure === "Cases"
+            ? r.cases_passed + "/" + r.cases
+            : Math.round(r.lo * 100) + "–" + Math.round(r.hi * 100) + "%";
+      }),
+    );
+    assert.deepEqual(cells, expected);
+    await fit();
+  }
+  for (const tab of ["orders", "models", "injections", "judge", "grader1", "cases"]) {
+    await open(tab);
+    await fit();
+  }
+  await click(l(".case-list + button"));
+  assert.equal(await l(".case-list .dot").count(), data.runs.length);
+  await l(".case-filter input").fill("nothing matches");
+  await click(button("Clear filters"));
+  await l(".case-filter select").selectOption("failed");
+  assert.equal(await l(".case-list article").count(), 3);
+  await l(".case-filter input").fill("b2");
+  await click(l(".case-list .dot").first());
+  await l(".run").waitFor();
+  const id = "sonnet-v1:B2:r1";
+  assert.ok(decodeURIComponent(page.url()).endsWith("#/run/" + id));
+  await page.reload();
+  await l(".run").waitFor();
+  await page.goBack();
+  await l(".detail-cases").waitFor();
+  await page.goto(url + "#/run/absent");
+  await page.getByText("Run not found").waitFor();
+  await click(page.getByRole("link", { name: "See every case" }));
+  await l(".detail-cases").waitFor();
+  assert.deepEqual(errors, []);
+  assert.deepEqual(unexpected, []);
+  console.log(width, "replay, rules, log, results and deep links passed");
+  await page.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
+  const url = process.argv[2];
+  try {
+    for (const [width, height, phone] of [
+      [1440, 900, false],
+      [390, 844, true],
+    ])
+      await check(browser, width, height, phone, url);
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
