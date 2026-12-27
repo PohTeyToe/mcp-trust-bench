@@ -66,6 +66,8 @@ def main() -> None:
     args = parser.parse_args()
     if bool(args.save) != bool(args.retrieved):
         parser.error("use --save and --retrieved YYYY-MM-DD together")
+    if args.retrieved and args.retrieved > date.today():
+        parser.error("--retrieved cannot be in the future")
     raw = args.src.read_bytes()
     tools = parse(lines_of(raw.decode("utf-8")))
     if not tools or len(tools) != len({t["name"] for t in tools}):

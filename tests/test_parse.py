@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sys
+from datetime import date, timedelta
 
 import pytest
 
@@ -37,10 +38,15 @@ def test_snapshot_requires_a_date_and_preserves_source_bytes(tmp_path, monkeypat
     with pytest.raises(SystemExit):
         main()
     assert not out.exists()
-    argv.extend(["--retrieved", "2026-12-27"])
+    today = date.today()
+    argv.extend(["--retrieved", (today + timedelta(days=1)).isoformat()])
+    with pytest.raises(SystemExit, match="2"):
+        main()
+    assert not out.exists()
+    argv[-1] = today.isoformat()
     main()
     doc = json.loads(out.read_text())
-    assert doc["retrieved"] == "2026-12-27"
+    assert doc["retrieved"] == today.isoformat()
     assert doc["page_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
     assert doc["count"] == 3
     with pytest.raises(FileExistsError):
