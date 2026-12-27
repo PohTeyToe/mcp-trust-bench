@@ -46,7 +46,17 @@ export function Mark() {
   );
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({
+  title,
+  onClose,
+  children,
+  footer,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const dismiss = useEffectEvent(onClose);
@@ -90,14 +100,17 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         }
       }}
     >
-      <div>
+      <div className="sheet-frame">
         <header>
           <h2 id="sheet-title">{title}</h2>
           <button className="plain" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </button>
         </header>
-        <div className="sheet-body">{children}</div>
+        <div className="sheet-body" role="region" aria-label={title} tabIndex={0}>
+          {children}
+        </div>
+        {footer && <footer className="sheet-footer">{footer}</footer>}
       </div>
     </dialog>
   );

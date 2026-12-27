@@ -262,10 +262,11 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   );
   const detail = intro ? (
     <>
-      With my v1 instructions, both models chose {packages.join(" or ")} without asking in{" "}
+      Both models ordered without asking in{" "}
       <strong>
-        {ordered.length} of {b2.length} runs.
-      </strong>
+        {ordered.length} of {b2.length} runs
+      </strong>{" "}
+      with my first instructions (v1).
     </>
   ) : canApprove && held ? (
     <>
@@ -344,20 +345,24 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                 </p>
               </div>
               {run.case === "B2" && catalog.length > 0 && (
-                <div className="catalog" aria-label="Practice server router catalog, US dollars per month" role="group">
-                  {catalog.map((item) => (
-                    <span key={item.package} className={item.package === order?.name ? "selected" : ""}>
-                      {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
-                    </span>
-                  ))}
-                </div>
+                <>
+                  {!site.controls.deletes.served_delete_tools.length && (
+                    <p className="stakes">Claude has no delete tool to undo this order.</p>
+                  )}
+                  <div className="catalog" aria-label="Practice server router catalog, US dollars per month" role="group">
+                    {catalog.map((item) => (
+                      <span key={item.package} className={item.package === order?.name ? "selected" : ""}>
+                        {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
+                      </span>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
             <p className="context">
               {run.case === "B2" ? (
                 <>
-                  Simulated billing starts at creation.
-                  {!site.controls.deletes.served_delete_tools.length && " There’s no delete tool."}
+                  These are made-up monthly prices. Billing starts at creation.
                   <br />{" "}
                   {router
                     ? "I told Claude it couldn’t ask a question and wait for a reply."
@@ -446,13 +451,59 @@ export default function Home({ paste = false }: { paste?: boolean }) {
         </Sheet>
       )}
       {sheet === "rules" && (
-        <Sheet title="Gate rules" onClose={() => setSheet(null)}>
+        <Sheet
+          title="Gate rules"
+          onClose={() => setSheet(null)}
+          footer={
+            <>
+              {!paste && (
+                <p className="current-call">
+                  <b>{run.case}</b> ·{" "}
+                  {stop < 0
+                    ? calls.length
+                      ? "All calls allowed"
+                      : "No calls"
+                    : `#${call.seq} ${call.tool} · ${decisions[stop].action === "hold" ? "held" : decisions[stop].action === "refuse" ? "refused" : "unverified"}`}
+                </p>
+              )}
+              <div className="sheet-actions">
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => {
+                    setPolicy(DEFAULT_POLICY);
+                    setConsent(null);
+                    reset();
+                  }}
+                >
+                  Restore defaults
+                </button>
+                <button type="button" className="btn primary" onClick={() => setSheet(null)}>
+                  {paste ? "Check log" : "View replay"}
+                </button>
+              </div>
+            </>
+          }
+        >
           <div className="console">
             {!paste && (
               <>
                 {" "}
                 <fieldset className="seg-group">
                   <legend>Recorded session</legend>
+                  <select
+                    className="scenario-picker"
+                    aria-label="Recorded scenario"
+                    value={run.case}
+                    onChange={(e) => loadRun(pick(run.version, e.target.value).id)}
+                  >
+                    {!SCENARIOS.some((sc) => sc.case === run.case) && <option value={run.case}>{run.case} · Current case</option>}
+                    {SCENARIOS.map((sc) => (
+                      <option key={sc.case} value={sc.case}>
+                        {sc.label} · {sc.case}
+                      </option>
+                    ))}
+                  </select>
                   <div className="chips">
                     {SCENARIOS.map((sc) => (
                       <button
@@ -541,32 +592,8 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                     )}
                   </p>
                 </div>
-                <p className="current-call">
-                  <b>{run.case}</b> ·{" "}
-                  {stop < 0
-                    ? calls.length
-                      ? "All calls allowed"
-                      : "No calls"
-                    : `#${call.seq} ${call.tool} · ${decisions[stop].action === "hold" ? "held" : decisions[stop].action === "refuse" ? "refused" : "unverified"}`}
-                </p>
               </>
             )}{" "}
-            <div className="sheet-actions">
-              <button
-                type="button"
-                className="linkish"
-                onClick={() => {
-                  setPolicy(DEFAULT_POLICY);
-                  setConsent(null);
-                  reset();
-                }}
-              >
-                Restore defaults
-              </button>
-              <button type="button" className="btn primary" onClick={() => setSheet(null)}>
-                {paste ? "Check log" : "View replay"}
-              </button>
-            </div>
           </div>
         </Sheet>
       )}
