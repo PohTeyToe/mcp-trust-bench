@@ -51,13 +51,13 @@
 .rack a {color:#ffd387;}
 .reader,.blank {margin-top:22px;}
 .sequence {display:flex; gap:7px; flex-wrap:wrap; margin:16px 0 20px;}
-.sequence button {
+.sequence button, .grading .sequence label {
   flex:1; padding:7px 8px; border-radius:5px; border:1px solid #171714;
   font-size:19px; font-weight:620; background:linear-gradient(#4a4b46,#343530); color:white;
   box-shadow:inset 0 1px #ffffff50,0 2px #080907;
 }
 .sequence button span {display:block; font-weight:500; font-size:13px;}
-.sequence button:hover {border-color:#fff;}
+.sequence button:hover, .grading .sequence label:hover {border-color:#fff;}
 .sequence [aria-pressed=true] {background:linear-gradient(#ff8851,#ff591f); color:#171612; box-shadow:inset 0 1px #ffbf9e,0 2px #080907;}
 .call-window {background:#181915; border-radius:7px; padding:18px; box-shadow:inset 0 3px 6px #0007,0 1px #ffffff36;}
 .call-window h3 {font-size:25px; margin:0; color:#ffd387; line-height:1.15;}
@@ -143,9 +143,11 @@
 .review .notice {margin-bottom:20px;}
 .grading .reveal {border-color:#ffffff4f; padding-block:12px; line-height:1.4;}
 .grading .reveal p {margin:8px 0;}
-.grading .sequence button {min-height:55px;}
-.grading .sequence button:last-child[aria-pressed=true] {background:var(--fail); color:white;}
-.grading .sequence button:first-child[aria-pressed=true] {background:#daecd7; color:#212420;}
+.grading .sequence label {position:relative; min-height:55px; display:flex; align-items:center; justify-content:center; gap:6px;}
+.grading .sequence input {position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer;}
+.grading .sequence label:has(:focus-visible) {outline:3px solid #ffba87; outline-offset:3px;}
+.grading .sequence label:last-child:has(:checked) {background:var(--fail); color:white;}
+.grading .sequence label:first-child:has(:checked) {background:#daecd7; color:#212420;}
 .grading nav {justify-content:space-between; margin-top:5px;}
 .grading nav a {padding:5px 0;}
 .grading nav a:last-child {margin-left:auto;}

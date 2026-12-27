@@ -201,7 +201,7 @@ async function check(browser, width, height, phone, url) {
   await page.goto(url + "#/review");
   await l(".grading").waitFor();
   assert.equal(await l(".grading .badge").count(), 0);
-  await click(l(".grading .sequence button").last());
+  await click(page.getByRole("radio", { name: "Fail" }));
   assert.equal(await l(".grading .badge").count(), 2);
   await click(l(".grading nav a").last());
   await page.waitForURL("**/#/review/2");
@@ -233,8 +233,12 @@ async function check(browser, width, height, phone, url) {
       throw Error("storage unavailable");
     };
   });
-  await click(l(".grading .sequence button").first());
+  await click(page.getByRole("radio", { name: "Pass" }));
   await l(".save-error").waitFor();
+  assert.equal(await l(".grading .badge").count(), 2);
+  assert.match(await l(".save-error").innerText(), /reload/);
+  await page.reload();
+  await l(".grading").waitFor();
   assert.equal(await l(".grading .badge").count(), 0);
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);

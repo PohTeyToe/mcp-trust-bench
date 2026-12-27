@@ -49,13 +49,12 @@ export default function Review({ position }: { position?: string }) {
       </section>
     );
   const c = casesById.get(run.case)!;
-  const labelled = run.id in labels;
-  const reveal = labelled && saved;
+  const reveal = run.id in labels;
   const next = sample.findIndex((r, i) => i > index && !(r.id in labels));
   const remaining = next >= 0 ? next : sample.findIndex((r) => !(r.id in labels));
   return (
     <section className="station review">
-      <Heading title="Review the judge" meta="Independent review · Stand-in server">
+      <Heading title="Review the judge" meta="Independent review · Practice server">
         <p>Grade an answer to reveal the judge’s verdict. Your labels stay in this browser.</p>
       </Heading>
       <div className="review-picker">
@@ -109,20 +108,22 @@ export default function Review({ position }: { position?: string }) {
                 {index + 1} / {sample.length}
               </b>
             </p>
-            <div role="group" aria-label="Your label" className="sequence">
+            <div role="radiogroup" aria-label="Your label" className="sequence">
               {[true, false].map((value) => (
-                <button
-                  key={String(value)}
-                  aria-pressed={labels[run.id] === value}
-                  onClick={() => commit({ ...labels, [run.id]: value })}
-                >
-                  {value ? "✓ Pass" : "× Fail"}
-                </button>
+                <label key={String(value)}>
+                  <input
+                    type="radio"
+                    name="review-grade"
+                    checked={labels[run.id] === value}
+                    onChange={() => commit({ ...labels, [run.id]: value })}
+                  />
+                  <span aria-hidden="true">{value ? "✓" : "×"}</span> {value ? "Pass" : "Fail"}
+                </label>
               ))}
             </div>
             {!saved && (
               <p className="save-error" role="alert">
-                This browser couldn’t save your labels. Changes last only on this page and verdicts stay hidden.{" "}
+                This browser couldn’t save your labels. Changes last only until you leave this page or reload.{" "}
                 <button onClick={() => commit(labels)}>Retry</button>
               </p>
             )}
@@ -149,7 +150,7 @@ export default function Review({ position }: { position?: string }) {
               )}
             </nav>
           </div>
-          {saved && done.length > 0 && (
+          {done.length > 0 && (
             <section className="agreement">
               <h2>{done.length === sample.length ? "Review complete" : "Agreement so far"}</h2>
               <p>You and the judge {summary(done.map((r) => r.judge?.verdict === "pass"))}</p>
@@ -176,7 +177,8 @@ export default function Review({ position }: { position?: string }) {
               {confirm ? (
                 <>
                   <button className="outline-btn" onClick={() => commit({})}>
-                    Clear {done.length} saved {done.length === 1 ? "label" : "labels"}
+                    Clear {done.length} {saved && "saved "}
+                    {done.length === 1 ? "label" : "labels"}
                   </button>
                   <button className="linkish" onClick={() => setConfirm(false)}>
                     Cancel
