@@ -187,7 +187,7 @@
 .results .dots { gap: 4px; vertical-align: middle; }
 .results .dot { width: 31px; height: 32px; border-radius: 4px; color: var(--ink); font-size: 21px; }
 .results .dot-pass { background: linear-gradient(#d0d1cb,#c5c6bf); border: 1px solid #a1a49c; }
-.results .dot-fail { background: #ff6a28; border: 1px solid #bf480c; }
+.results .dot-fail { background: var(--fail); border: 1px solid var(--fail); color:white; }
 .results .dot:hover { outline: solid 2px var(--ink); }
 @media (max-width: 1040px) {
   .scoreboard { padding-inline: 21px; }
@@ -356,7 +356,7 @@
 .rates .shortfall .interval + .meter i {background:#61655d;}
 .rates .shortfall .interval + .meter {background:#be3763;}
 .rates td > span:first-child {min-width:4.3em;}
-@media(max-width: 900px) {
+@media(max-width: 870px) {
   .score {grid-template-areas:"model counts ship" "lights lights lights" "why why why";}
   .score .why {grid-area:why; font-size:14px; }
   .rates .interval {display:block; font-size:12px; letter-spacing:-.035em;}

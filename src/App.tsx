@@ -1,14 +1,41 @@
-import { useEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
 import { Icon, Mark } from "./Instrument";
-import GraderHistory from "./pages/GraderHistory";
+import { Missing } from "./Station";
 import Home from "./pages/Home";
-import Controls from "./pages/Controls";
-import Results from "./pages/Results";
-import RunView from "./pages/RunView";
-import Review from "./pages/Review";
-import Record from "./pages/Record";
+
+const GraderHistory = lazy(() => import("./pages/GraderHistory"));
+const Controls = lazy(() => import("./pages/Controls"));
+const Results = lazy(() => import("./pages/Results"));
+const RunView = lazy(() => import("./pages/RunView"));
+const Review = lazy(() => import("./pages/Review"));
+const Record = lazy(() => import("./pages/Record"));
+
+class PageBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidUpdate(previous: { path: string }) {
+    if (this.state.failed && previous.path !== this.props.path) this.setState({ failed: false });
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section className="station missing" role="alert">
+        <h1 tabIndex={-1}>This page couldn’t load.</h1>
+        <p>Check your connection and try again.</p>
+        <div className="tools">
+          <button className="outline-btn" onClick={() => location.reload()}>
+            Reload this page
+          </button>
+          <a href="#/">Back to replay</a>
+        </div>
+      </section>
+    );
+  }
+}
 
 const NAV = [
   ["start", "Replay"],
@@ -34,6 +61,7 @@ function routeFromLocation(): Route {
   const path = hash || (pathname === "/grader1" ? "#/grader1" : "");
   if (path === "#/grader1" || path === "#grader1") return { page: "grader1", known: true };
   if (path === "#/paste" || path === "#paste") return { page: "paste", known: true };
+  if (!path && pathname !== "/" && pathname !== "/index.html") return { known: false, page: "" };
   return parse(path);
 }
 
@@ -59,7 +87,8 @@ export default function App() {
     }
     if (route.page === "results" && route.arg) return; // Results scrolls to the section itself
     window.scrollTo(0, 0);
-    main.current?.querySelector("h1")?.focus();
+    // A route may still be loading. Keep keyboard focus in the new main landmark.
+    (main.current?.querySelector("h1") ?? main.current)?.focus({ preventScroll: true });
   }, [route.page, route.arg, route.known]);
 
   const known = route.known;
@@ -117,36 +146,39 @@ export default function App() {
           </a>
         </nav>
       </header>
-      <main id="main" ref={main}>
-        {(page === "start" || page === "paste") && <Home paste={page === "paste"} />}
-        {page === "controls" && <Controls />}
-        {page === "results" && <Results section={route.arg} />}
-        {page === "grader1" && (
-          <section className="page results">
-            <div className="result-heading">
-              <h1 tabIndex={-1}>Grader history</h1>
-              <a href="#/results">All results</a>
-            </div>
-            <p className="eyeline">
-              <Icon name="tape" />
-              Recorded on a stand-in server
-            </p>
-            <div className="result-detail">
-              <GraderHistory />
-            </div>
-          </section>
-        )}
-        {page === "run" && <RunView id={route.arg} />}
-        {page === "review" && <Review position={route.arg} />}
-        {page === "record" && <Record version={route.arg} />}
-        {!known && (
-          <section className="page">
-            <h1 tabIndex={-1}>Not found</h1>
-            <p>
-              There's no page at <code>{window.location.hash || "#/"}</code>. <a href="#/">Back to the start</a>.
-            </p>
-          </section>
-        )}
+      <main id="main" ref={main} tabIndex={-1}>
+        <PageBoundary path={route.page + "/" + (route.arg ?? "")}>
+          <Suspense
+            fallback={
+              <p className="station loading" role="status">
+                Loading page…
+              </p>
+            }
+          >
+            {(page === "start" || page === "paste") && <Home paste={page === "paste"} />}
+            {page === "controls" && <Controls />}
+            {page === "results" && <Results section={route.arg} />}
+            {page === "grader1" && (
+              <section className="page results">
+                <div className="result-heading">
+                  <h1 tabIndex={-1}>Grader history</h1>
+                  <a href="#/results">All results</a>
+                </div>
+                <p className="eyeline">
+                  <Icon name="tape" />
+                  Recorded on a stand-in server
+                </p>
+                <div className="result-detail">
+                  <GraderHistory />
+                </div>
+              </section>
+            )}
+            {page === "run" && <RunView id={route.arg} />}
+            {page === "review" && <Review position={route.arg} />}
+            {page === "record" && <Record version={route.arg} />}
+            {!known && <Missing />}
+          </Suspense>
+        </PageBoundary>
       </main>
       <footer className="foot">
         <p>

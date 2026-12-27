@@ -457,3 +457,5 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 .badge.failed, .dot.dot-fail { color:white; background:var(--fail); border-color:var(--fail); }
 .badge.failed { font-weight:600; }
+main:focus {outline:none;}
+.loading {min-height:50vh;}

@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { REPO, site, type Run, runHref } from "./data";
+import { type ReactNode } from "react";
+import { site, type Run, runHref } from "./data";
 
 // The SQL that produced a number, one click away.
 export function Sql({ name, children }: { name: string; children?: ReactNode }) {
@@ -63,42 +63,5 @@ export function Dots({ runs }: { runs: Run[] }) {
         </a>
       ))}
     </span>
-  );
-}
-
-export function Hash({ value }: { value: string }) {
-  return (
-    <code className="hash" title={value}>
-      {value.slice(0, 12)}
-    </code>
-  );
-}
-
-// Shown on every page that shows a result, so a shared link never reads as a test of Equinix's service.
-export function StandIn() {
-  return (
-    <p className="standin small muted">
-      Runs against a stand-in built from Equinix's public Fabric MCP docs, not their service. Not affiliated with or endorsed by
-      Equinix. <a href={REPO}>Code</a>
-    </p>
-  );
-}
-
-// A table that stacks into labelled rows on narrow screens, so nothing scrolls sideways. Each body cell
-// gets its column header as a label (CSS shows it on phones only).
-export function WideTable({ children, className = "" }: { children: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    ref.current?.querySelectorAll("table").forEach((t) => {
-      const heads = [...t.querySelectorAll("thead tr:last-child th")].map((th) => th.textContent?.trim() ?? "");
-      t.querySelectorAll("tbody tr").forEach((tr) =>
-        [...tr.children].forEach((cell, i) => cell.setAttribute("data-label", heads[i] ?? "")),
-      );
-    });
-  });
-  return (
-    <div className={`table-wrap stack ${className}`} ref={ref}>
-      {children}
-    </div>
   );
 }

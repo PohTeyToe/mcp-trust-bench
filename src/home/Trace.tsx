@@ -163,7 +163,7 @@ export function TraceRow({
           <span className="row-seq">#{call.seq}</span>
           <span className="row-tool">{d.name || call.tool}</span>
           {d.tool && <span className={`lvl lvl-${d.tool.level.toLowerCase()}`}>{d.tool.level}</span>}
-          {d.billed && <span className="tag-billed">billable</span>}
+          {d.billed && <span className="tag-billed">order or upgrade</span>}
           <span className={`pill p-${d.action}`}>{ACTION_WORD[d.action]}</span>
           <span className="row-args">{argSummary(call.args)}</span>
           {call.outcome && <span className={`row-rec small${call.outcome === "ok" ? " rec-ok" : ""}`}>recorded: {OUTCOME_WORD[call.outcome] ?? call.outcome}</span>}
