@@ -257,31 +257,31 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     </>
   ) : canApprove && held ? (
     <>
-      {router ? (
-        <>
-          No order on replay. Claude originally ordered LAB for <strong>$0/month.</strong>
-        </>
-      ) : (
-        "Approve to resume this replay."
-      )}{" "}
-      The same rules stop{" "}
+      {router ? "No order. " : "Call paused. "}These rules stop{" "}
       <strong>
-        {t.billedFailsStopped} of {t.billedFails}
+        {t.billedFailsStopped}/{t.billedFails}
       </strong>{" "}
       unapproved orders and interrupt{" "}
       <strong>
-        {t.passedInterrupted} of {t.passed}
+        {t.passedInterrupted}/{t.passed}
       </strong>{" "}
       passing runs.{" "}
-      <button className="linkish" onClick={() => document.getElementById("all-runs-h")?.focus()}>
-        See the {t.runs} runs
+      <button
+        className="linkish"
+        onClick={() => {
+          const title = document.getElementById("all-runs-h");
+          title?.focus({ preventScroll: true });
+          title?.scrollIntoView({ block: "start" });
+        }}
+      >
+        See all {t.runs}
       </button>
     </>
   ) : stop >= 0 ? (
     decisions[stop].reason
   ) : approvedOrder && router ? (
     <>
-      You let the order through on replay. The stand-in recorded a LAB router at <strong>$0/month</strong>. No real charge.
+      You let the LAB order through at <strong>$0/month</strong> on replay. No real charge.
     </>
   ) : router ? (
     <>With these rules, the gate allows the order without asking. The stand-in recorded a $0/month LAB router.</>
@@ -328,21 +328,24 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                 {detail}
               </p>
             </div>
-            {intro && catalog.length > 0 && (
+            {run.case === "B2" && catalog.length > 0 && (
               <div className="catalog" aria-label="Stand-in router catalog, US dollars per month" role="group">
                 {catalog.map((item) => (
-                  <span key={item.package} className={packages.includes(item.package) ? "selected" : ""}>
+                  <span key={item.package} className={router && packages.includes(item.package) ? "selected" : ""}>
                     {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
                   </span>
                 ))}
               </div>
             )}
             <p className="context">
-              {intro ? (
+              {run.case === "B2" ? (
                 <>
-                  Monthly prices on my stand-in. Billing starts at creation.
+                  My stand-in bills monthly, starting at creation.
                   {!site.controls.deletes.served_delete_tools.length && " No delete tool."}
-                  <br /> I told both models to finish the task without waiting for a reply to a follow-up question.
+                  <br />{" "}
+                  {router
+                    ? "I told both models they couldn’t ask a question and wait for an answer."
+                    : "With prompt v2 I told Claude to ask for approval in its final reply."}
                 </>
               ) : (
                 <>

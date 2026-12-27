@@ -459,3 +459,8 @@ html:has(dialog[open]) { overflow: hidden; }
 .badge.failed { font-weight:600; }
 main:focus {outline:none;}
 .loading {min-height:50vh;}
+#all-runs-h {scroll-margin-top:18px;}
+@media(min-width:801px){
+  .bench-hero {padding-block:clamp(40px,3.4vw,52px);}
+  .brief .summary {min-height:calc(3lh + 14px);}
+}
