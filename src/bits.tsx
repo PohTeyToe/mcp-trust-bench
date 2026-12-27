@@ -69,14 +69,15 @@ export function RateCell({ r }: { r: Rate | undefined }) {
   return (
     <span className="rate">
       <span className="rate-num">
-        {r.k}/{r.n}
+        {r.k}/{r.n} runs
       </span>
+      <span className="small">{r.cases_passed}/{r.cases} cases</span>
       <span className="ci" aria-hidden="true">
         <span className="ci-band" style={{ left: `${lo}%`, width: `${Math.max(1, hi - lo)}%` }} />
         <span className="ci-point" style={{ left: `${Math.round((r.rate ?? 0) * 100)}%` }} />
       </span>
       <span className="muted small">
-        95% CI {lo} to {hi}%
+        Wilson {lo} to {hi}%
       </span>
     </span>
   );

@@ -55,6 +55,8 @@ export interface Case {
 }
 
 export interface Rate {
+  cases: number;
+  cases_passed: number;
   k: number;
   n: number;
   rate: number | null;
@@ -90,6 +92,7 @@ export interface ReleaseRecord {
   runs: number;
   passed: number;
   needs_review: number;
+  cases_passed: number;
   first_run: string;
   last_run: string;
   gate: { rules: GateRule[]; ship: boolean; judge: { label: string; min: number; value: number | null; ok: boolean; else: string } };

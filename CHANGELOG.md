@@ -1,0 +1,8 @@
+# Changes
+
+## 2026-12-27
+
+- Replaced “Asked before ordering” (Sonnet v1 60/63, Opus v1 60/63, Sonnet v2 63/63) with two rows. The old category combined an answer check on B1/B2 with an action check on every run. The answer check passes 3/6, 3/6 and 6/6. The action check passes 60/63, 60/63 and 63/63. Saying nothing was ordered can satisfy the answer check. Neither row estimates a confirmation rate.
+- Show distinct cases alongside repeats. Overall passes stay 60/63, 60/63 and 57/63. The corresponding counts of cases passing every repeat are 20/21, 20/21 and 19/21. No change to any recording, judge verdict, grading decision or release threshold.
+- Corrected unnecessary billing prompts on edits that check a price field without changing it. On the [frozen examples](site-tests/policy-cases.test.ts), agreement rose from 30/36 to 36/36. All six changes were JSON Patch preconditions. Default replay still holds the six B2 orders and interrupts 18 of 177 passing runs. The examples are now regression tests, with no independent post-fix holdout.
+- Added a read-only comparison of the gate's table with the public tools page. New snapshots require a retrieval date. The old collector always wrote 2026-12-13.

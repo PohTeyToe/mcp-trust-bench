@@ -34,7 +34,7 @@ export default function Controls() {
 
       <h2>The tool table</h2>
       <p>
-        The <a href={TOOLS_PAGE}>Fabric tools page</a> lists {p.count} tools with the lowest level each needs: {p.by_level.Viewer} Viewer,{" "}
+        The <a href={TOOLS_PAGE}>Fabric tools page</a> listed {p.count} tools on {p.retrieved}. The minimum levels were {p.by_level.Viewer} Viewer,{" "}
         {p.by_level.Operator} Operator, {p.by_level.Manager} Manager. The stand-in serves {site.tools.length} of them. Names, levels and
         descriptions are read from the parsed page, not typed in. Input schemas are simplified stand-ins. The docs name ports and Cloud Routers
         as tools that order billable resources, so only those ({site.tools.filter((t) => t.billed).map((t) => t.name).join(", ")}) are marked billed here. Every call is checked against its input schema
@@ -110,7 +110,7 @@ export default function Controls() {
       </h2>
       <p>
         Every served tool, called at every combination of account roles and consent level. A call should pass the permission check exactly
-        when the tool's level is at or below the session's level.
+        when the tool's level is at or below the session's level. The matrix uses empty arguments. An allowed call can still fail schema validation.
       </p>
       <div className="table-wrap matrix-wrap">
         <table className="matrix">
