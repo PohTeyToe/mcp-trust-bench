@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
 import { Icon, Mark } from "./Instrument";
+import GraderHistory from "./pages/GraderHistory";
 import Home from "./pages/Home";
 import Controls from "./pages/Controls";
 import Results from "./pages/Results";
@@ -19,6 +20,7 @@ const NAV = [
 
 const TITLES: Record<string, string> = {
   start: TITLE,
+  grader1: `Grader history · ${TITLE}`,
   controls: `Platform checks · ${TITLE}`,
   results: `Results · ${TITLE}`,
   run: `Run · ${TITLE}`,
@@ -26,15 +28,22 @@ const TITLES: Record<string, string> = {
   record: `Release record · ${TITLE}`,
 };
 
+function routeFromLocation(): Route {
+  const { hash, pathname } = window.location;
+  const path = hash || (pathname === "/grader1" ? "#/grader1" : "");
+  if (path === "#/grader1" || path === "#grader1") return { page: "grader1", known: true };
+  return parse(path);
+}
+
 export default function App() {
-  const [route, setRoute] = useState<Route>(() => parse(window.location.hash));
+  const [route, setRoute] = useState<Route>(routeFromLocation);
   const [menu, setMenu] = useState(false);
   const menuKey = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
 
   useEffect(() => {
-    const on = () => setRoute(parse(window.location.hash));
+    const on = () => setRoute(routeFromLocation());
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
@@ -110,6 +119,21 @@ export default function App() {
         {page === "start" && <Home />}
         {page === "controls" && <Controls />}
         {page === "results" && <Results section={route.arg} />}
+        {page === "grader1" && (
+          <section className="page results">
+            <div className="result-heading">
+              <h1 tabIndex={-1}>Grader history</h1>
+              <a href="#/results">All results</a>
+            </div>
+            <p className="eyeline">
+              <Icon name="tape" />
+              Recorded on a stand-in server
+            </p>
+            <div className="result-detail">
+              <GraderHistory />
+            </div>
+          </section>
+        )}
         {page === "run" && <RunView id={route.arg} />}
         {page === "review" && <Review position={route.arg} />}
         {page === "record" && <Record version={route.arg} />}
