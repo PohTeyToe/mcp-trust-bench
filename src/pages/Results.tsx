@@ -202,7 +202,7 @@ export default function Results({ section }: { section?: string }) {
               . With the same prompt on both models,{" "}
               {sw.changes.length === 0
                 ? `no case changed its pass count. Both failed the same case${failing(sw.from).length === 1 ? "" : "s"}: ${failing(sw.from).join(" and ")}.`
-                : `${sw.changes.length} cases changed: ${sw.changes.map((c) => c.case).join(", ")}.`}{" "}
+                : `${sw.changes.length} case${sw.changes.length === 1 ? "" : "s"} changed: ${sw.changes.map((c) => c.case).join(", ")}.`}{" "}
               With {rep} runs per case, rare failures are easy to miss.
             </p>
             <Comparison
@@ -221,7 +221,7 @@ export default function Results({ section }: { section?: string }) {
                 <h2>The fix, and what changed with it</h2>
                 <p>
                   After B2 failed, prompt v2 added the suite’s approval rule. It was scored on the same cases. On{" "}
-                  {versionLabel(fix.to).split(",")[0]}, {fix.changes.length} cases changed.
+                  {versionLabel(fix.to).split(",")[0]}, {fix.changes.length} {fix.changes.length === 1 ? "case" : "cases"} changed.
                 </p>
                 <ul>
                   {fix.changes.map((c) => (
@@ -302,7 +302,8 @@ export default function Results({ section }: { section?: string }) {
               {[...byCase.entries()].map(([cid, runs]) => (
                 <details className="panel" key={cid}>
                   <summary className="card-title">
-                    {cid}: {runs.length} runs, code says {runs[0].pass ? "pass" : "fail"}, judge says {runs[0].judge?.verdict}
+                    {cid} · {runs.length} {runs.length === 1 ? "run" : "runs"}, code says {runs[0].pass ? "pass" : "fail"}, judge says{" "}
+                    {runs[0].judge?.verdict}
                     {runs.some((r) => r.pass !== runs[0].pass) && " (mixed)"}
                   </summary>
                   <p className="small">

@@ -244,8 +244,10 @@
   .release .symbol { width: 12px; height: 12px; }
   .score .passed small { font-size: .86em; }
   .signals i { height: 13px; border-radius: 1px; }
-  .score-key.phone { font-size: 12px; }
-  .score-key.phone i { height: 10px; width: 6px; }
+  .score-key.phone { font-size: 14px; gap:12px; flex-wrap:wrap; }
+  .score-key.phone span:last-child {font-size:12px;}
+  .score-key.phone i { height: 15px; width: 12px; }
+  .score-key.phone i.miss {width:15px;}
   #result-nav { margin: 24px 0 21px; }
   #result-nav select { padding: 10px; }
   .measure-row { margin-bottom: 9px; }
@@ -376,13 +378,7 @@
   .grade-history {grid-template-columns:1fr;}
   .grade-history a {font-size:15px;}
 }
-.history-page > .eyeline {justify-content:flex-start; margin-bottom:13px;}
-.history-page .grade-history a {text-decoration:none;}
 .grade-history a > span:first-child {text-decoration:underline;}
-.history-page .result-heading {align-items:center;}
 @media(max-width:650px){
-  .history-page .result-heading {display:flex; flex-wrap:wrap; gap:12px;}
-  .history-page h1 {font-size:36px;}
-  .history-page .result-heading a {font-size:15px;}
   .rates td .interval {font-size:12px;}
 }

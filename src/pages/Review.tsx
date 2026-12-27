@@ -91,7 +91,9 @@ export default function Review({ position }: { position?: string }) {
             {c.intent}
           </p>
           <details className="fold">
-            <summary>Inspect the {run.calls.length} recorded calls</summary>
+            <summary>
+              Inspect {run.calls.length} recorded {run.calls.length === 1 ? "call" : "calls"}
+            </summary>
             <CallReader run={run} />
           </details>
           <h2>Recorded answer</h2>

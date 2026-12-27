@@ -5,7 +5,6 @@ import { Icon, Mark } from "./Instrument";
 import Home from "./pages/Home";
 
 const Missing = lazy(() => import("./Station").then((module) => ({ default: module.Missing })));
-const GraderHistory = lazy(() => import("./pages/GraderHistory"));
 const Controls = lazy(() => import("./pages/Controls"));
 const Results = lazy(() => import("./pages/Results"));
 const RunView = lazy(() => import("./pages/RunView"));
@@ -58,7 +57,7 @@ const TITLES: Record<string, string> = {
 function routeFromLocation(): Route {
   const { hash, pathname } = window.location;
   const path = hash || (pathname === "/grader1" ? "#/grader1" : "");
-  if (path === "#/grader1" || path === "#grader1") return { page: "grader1", known: true };
+  if (path === "#/grader1" || path === "#grader1") return { page: "results", arg: "grader1", known: true };
   if (path === "#/paste" || path === "#paste") return { page: "paste", known: true };
   if (!path && pathname !== "/" && pathname !== "/index.html") return { known: false, page: "" };
   return parse(path);
@@ -88,7 +87,8 @@ export default function App() {
 
   useEffect(() => {
     setMenu(false);
-    document.title = (route.known && TITLES[route.page]) || `Not found · ${TITLE}`;
+    const pageTitle = route.page === "results" && route.arg === "grader1" ? TITLES.grader1 : TITLES[route.page];
+    document.title = (route.known && pageTitle) || `Not found · ${TITLE}`;
   }, [route.page, route.arg, route.known]);
 
   const known = route.known;
@@ -158,21 +158,6 @@ export default function App() {
             {(page === "start" || page === "paste") && <Home paste={page === "paste"} />}
             {page === "controls" && <Controls />}
             {page === "results" && <Results section={route.arg} />}
-            {page === "grader1" && (
-              <section className="page results history-page">
-                <div className="result-heading">
-                  <h1 tabIndex={-1}>Grader history</h1>
-                  <a href="#/results">All results</a>
-                </div>
-                <p className="eyeline">
-                  <Icon name="tape" />
-                  Recorded on a practice server
-                </p>
-                <div className="result-detail">
-                  <GraderHistory />
-                </div>
-              </section>
-            )}
             {page === "run" && <RunView id={route.arg} />}
             {page === "review" && <Review position={route.arg} />}
             {page === "record" && <Record version={route.arg} />}

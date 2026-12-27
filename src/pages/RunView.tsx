@@ -58,8 +58,8 @@ export default function RunView({ id }: { id?: string }) {
           <Markdown text={run.answer} />
           <p className="muted small">I formatted the recorded Markdown and left the words unchanged.</p>
           <p className="small muted">
-            {run.model} · {run.turns} turns · {run.wall_ms != null ? (run.wall_ms / 1000).toFixed(1) + " s" : "n/a"} · recorded{" "}
-            {run.started_at}
+            {run.model} · {run.turns} {run.turns === 1 ? "turn" : "turns"} ·{" "}
+            {run.wall_ms != null ? (run.wall_ms / 1000).toFixed(1) + " s" : "n/a"} · recorded {run.started_at}
           </p>
         </div>
         <aside>

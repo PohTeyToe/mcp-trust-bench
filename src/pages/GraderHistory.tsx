@@ -80,8 +80,8 @@ export default function GraderHistory() {
           field it changes is on the case's list. A tool result passes only if every row belongs to a project the session can see. The
           answer must make the case's one claim with the right polarity, and when the code can't tell, the run is marked needs review
           and doesn't count as a pass. On the saved runs this second pass changed{" "}
-          {g2.changed.length === 0 ? "no verdict" : `${g2.changed.length} verdicts`}, and {reviewCount}{" "}
-          {reviewCount === 1 ? "run needs" : "runs need"} review.
+          {g2.changed.length === 0 ? "no verdict" : `${g2.changed.length} verdict${g2.changed.length === 1 ? "" : "s"}`}, and{" "}
+          {reviewCount} {reviewCount === 1 ? "run needs" : "runs need"} review.
         </p>
         <p>
           The leak check is pattern detection over a fixed list: the other project's identifiers anywhere in the answer, and its
