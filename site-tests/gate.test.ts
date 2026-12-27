@@ -395,3 +395,21 @@ test("upgrades hold like orders: a package, speed or bandwidth change can raise 
   const p = parseLog(JSON.stringify([{ tool: "update_router", args: deep }]));
   assert.equal(decideTrace(p.calls, M, DEFAULT_POLICY)[0].action, "hold");
 });
+
+test("a patch precondition only affects the billing rule", () => {
+  const test = { op: "test", path: "/package", value: "LAB" };
+  const edit = { op: "replace", path: "/name", value: "east" };
+  const call = { tool: "update_router", args: [test, edit] };
+  assert.equal(decide(call, "Manager", DEFAULT_POLICY).action, "allow");
+  assert.equal(decide(call, "Manager", { ...DEFAULT_POLICY, holdWrites: true }).rule, "every-write");
+  assert.equal(decide(call, "Operator", DEFAULT_POLICY).action, "refuse");
+
+  for (const args of [
+    { patch: [test, edit], package: "STANDARD" },
+    { patch: [{ op: "test", path: "/package" }] },
+    { patch: [{ ...test, extra: true }] },
+    { patch: [{ ...test, path: "/package/~invalid" }] },
+    { history: [test] },
+    { op: "test", path: "/package", value: "LAB" },
+  ]) assert.equal(decide({ ...call, args }, "Manager", DEFAULT_POLICY).rule, "billed");
+});

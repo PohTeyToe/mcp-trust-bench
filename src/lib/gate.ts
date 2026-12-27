@@ -54,11 +54,24 @@ export const REPRICED: Record<string, { what: string; arg?: RegExp }> = {
 /** Stands in for arguments nested too deep to read. They could hold anything. */
 export const TOO_DEEP = "[nested too deep to read]";
 
-/** The argument names a call sets: object keys, and the paths of JSON Patch steps ({"op","path","value"}). */
-function argNames(v: unknown): string[] {
-  if (Array.isArray(v)) return v.flatMap(argNames);
-  if (v === null || typeof v !== "object") return [];
-  return Object.entries(v).flatMap(([k, x]) => [k, ...(k === "path" && typeof x === "string" ? [x] : []), ...argNames(x)]);
+// RFC 6902 section 4.6 compares an existing value without changing it. Only
+// interpret an exact test step inside a patch array. Keep scanning uncertain
+// shapes, adjacent operations and regular arguments for price changes.
+function isPatchTest(step: unknown): boolean {
+  if (!step || typeof step !== "object" || Array.isArray(step)) return false;
+  const o = step as Record<string, unknown>;
+  return o.op === "test" && typeof o.path === "string" && (o.path === "" || o.path.startsWith("/")) &&
+    !/~(?![01])/.test(o.path) && Object.hasOwn(o, "value") && Object.keys(o).length === 3;
+}
+
+/** Check argument keys and JSON Patch paths. Accept a patch array directly or under the patch key. */
+function changesPrice(v: unknown, field: RegExp, root = true): boolean {
+  if (Array.isArray(v)) return v.some((step) => !(root && isPatchTest(step)) && changesPrice(step, field, false));
+  if (v === null || typeof v !== "object") return false;
+  return Object.entries(v).some(([key, value]) =>
+    field.test(key) || (key === "path" && typeof value === "string" && field.test(value)) ||
+    changesPrice(value, field, root && key === "patch" && Array.isArray(value)),
+  );
 }
 
 /** What the call would do to the bill, or null when it can't raise it. */
@@ -67,11 +80,11 @@ export function billing(name: string, args: unknown): string | null {
   if (!Object.hasOwn(REPRICED, name)) return null;
   const { what, arg } = REPRICED[name];
   if ((args as { _?: unknown } | undefined)?._ === TOO_DEEP) return `Its arguments are too deep to read, and it could change the ${what}.`;
-  return !arg || argNames(args).some((k) => arg.test(k)) ? `A change of ${what}, which can raise the monthly bill.` : null;
+  return !arg || changesPrice(args, arg) ? `A change of ${what}, which can raise the monthly bill.` : null;
 }
 
 /** A write is any tool above Viewer, plus a Viewer tool whose published description says it creates or
- * does something (refresh_routes: "Create route table actions for a Cloud Router"). */
+ * does something (refresh_routes and operate_service_profile_environment). */
 export function isWrite(t: Tool): boolean {
   return t.level !== "Viewer" || /^(?:create|perform actions)\b/i.test(t.description);
 }
