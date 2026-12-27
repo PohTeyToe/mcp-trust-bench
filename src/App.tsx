@@ -2,9 +2,9 @@ import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState
 import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
 import { Icon, Mark } from "./Instrument";
-import { Missing } from "./Station";
 import Home from "./pages/Home";
 
+const Missing = lazy(() => import("./Station").then((module) => ({ default: module.Missing })));
 const GraderHistory = lazy(() => import("./pages/GraderHistory"));
 const Controls = lazy(() => import("./pages/Controls"));
 const Results = lazy(() => import("./pages/Results"));

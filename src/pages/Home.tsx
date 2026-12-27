@@ -2,13 +2,13 @@ import { lazy, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabel, type Run } from "../data";
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
-import { Heading } from "../Station";
 import { Verdict } from "../bits";
 import { RunStrip } from "../home/RunStrip";
 import { Icon, Sheet } from "../Instrument";
 import { Device, recordedOrder } from "../home/Device";
 import { DOCS_OVERVIEW, OUTCOME_WORD, TracePlayer, type TraceCall } from "../home/Trace";
 
+const Heading = lazy(() => import("../Station").then((module) => ({ default: module.Heading })));
 const PasteCheck = lazy(() => import("../home/PasteCheck"));
 
 const SCENARIOS = [

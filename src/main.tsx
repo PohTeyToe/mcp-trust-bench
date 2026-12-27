@@ -4,8 +4,6 @@ import App from "./App";
 import "./styles.css";
 import "./bench.css";
 import "./device.css";
-import "./results.css";
-import "./station.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

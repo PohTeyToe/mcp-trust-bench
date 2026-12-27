@@ -1094,11 +1094,6 @@ button {
   opacity: 0.75;
 }
 
-.tally .linkish {
-  color: var(--hold);
-  margin-top: 4px;
-}
-
 /* bands below the fold */
 .band {
   padding: 34px 0 10px;
@@ -1110,10 +1105,6 @@ button {
   margin-top: 0;
   font-size: 1.5rem;
   letter-spacing: -0.02em;
-}
-
-.band-lede {
-  max-width: 80ch;
 }
 
 /* paste */

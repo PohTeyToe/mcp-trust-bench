@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "./Instrument";
 import { Outcome } from "./bits";
 import { site, type Run } from "./data";
+import "./station.css";
 
 export function Heading({
   title,

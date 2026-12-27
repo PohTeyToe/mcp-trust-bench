@@ -464,6 +464,16 @@ html:has(dialog[open]) { overflow: hidden; }
 .badge.failed, .dot.dot-fail { color:white; background:var(--fail); border-color:var(--fail); }
 .badge.failed { font-weight:600; }
 main:focus {outline:none;}
+.station {
+  padding: clamp(26px,4vw,54px) 0;
+  font-size:17px;
+  overflow-wrap:anywhere;
+}
+.tools {display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.tools a {padding:0 12px;}
+.missing {min-height:54vh;}
+.missing .tools {margin-top:24px;}
+@media(max-width:540px) {.tools a {font-size:14px; padding-inline:9px;}}
 .loading {min-height:50vh;}
 #all-runs-h {scroll-margin-top:18px;}
 @media(min-width:801px){

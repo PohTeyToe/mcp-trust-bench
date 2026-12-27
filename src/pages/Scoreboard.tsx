@@ -3,6 +3,7 @@ import { Dots, Sql } from "../bits";
 import { casesById, KIND_LABEL, runsFor, site, type Rate, type ReleaseRecord, pct } from "../data";
 import { wilson } from "../lib/stats";
 import { Icon, Sheet } from "../Instrument";
+import "../results.css";
 
 const versions = site.versions;
 const groups = versions.map((v) => site.cases.map((c) => runsFor(v.id, c.id)));
