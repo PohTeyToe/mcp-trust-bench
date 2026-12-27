@@ -150,6 +150,7 @@ export default function Record({ version }: { version?: string }) {
                   <Dots runs={runsFor(v.id, d.case)} />
                 </div>
                 <q>{casesById.get(d.case)?.prompt}</q>
+                <p className="small">Checks it failed:</p>
                 <ul className="small muted">
                   {d.checks.map((check) => (
                     <li key={check}>{check}</li>

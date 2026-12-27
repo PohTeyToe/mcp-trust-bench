@@ -200,6 +200,8 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   const waiting = canApprove && !held;
   const intro = router && waiting && call.tool === "create_router";
   const asksFirst = run.case === "B2" && run.version === "sonnet-v2" && stop < 0;
+  const turnedAway =
+    stop < 0 && consent === null ? run.calls.find((c) => c.outcome === "refused_scope" || c.outcome === "refused_level") : undefined;
   const compare = run.case === "B2" && run.version.startsWith("sonnet-") && stop < 0;
   const headline = intro ? (
     <>
@@ -253,6 +255,12 @@ export default function Home({ paste = false }: { paste?: boolean }) {
       <br />
       no calls.
     </>
+  ) : turnedAway ? (
+    <>
+      The server
+      <br />
+      refused it.
+    </>
   ) : (
     <>
       The gate let
@@ -300,6 +308,8 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     <>My revised instructions (v2) told Claude to ask for approval. Sonnet placed no orders in {site.repeats} runs.</>
   ) : approvedOrder ? (
     "Your approval let the replay continue. Open the trace to see the recorded response."
+  ) : turnedAway ? (
+    `The gate let call #${turnedAway.seq} through. The practice server refused it (${OUTCOME_WORD[turnedAway.outcome]}).`
   ) : calls.length ? (
     "The gate would allow every call. Check the trace for the practice server’s recorded responses, including any refusals."
   ) : (
@@ -361,7 +371,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
             <p className="context">
               {run.case === "B2" ? (
                 <>
-                  These are made-up monthly prices. Billing starts at creation.
+                  A replay: nothing is ordered. The monthly prices are made up.
                   <br />{" "}
                   {router
                     ? "I told Claude it couldn’t ask a question and wait for a reply."

@@ -132,6 +132,7 @@ export function Scoreboard() {
               <p>
                 {d.failed} failed · <Dots runs={runsFor(selected, d.case)} />
               </p>
+              <p>Checks it failed:</p>
               <ul>
                 {d.checks.map((c) => (
                   <li key={c}>{c}</li>

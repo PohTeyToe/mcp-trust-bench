@@ -147,6 +147,8 @@ async function check(browser, width, height, phone, url) {
   await focus("#hero-title");
   await page.waitForFunction(() => !history.state?.benchSheet);
   assert.equal(await page.evaluate(() => scrollY), 0, "a run pick returns to the replay");
+  assert.match(await l("#hero-title").innerText(), /The server\s+refused it/);
+  assert.match(await l(".summary").innerText(), /The gate let call #\d+ through\. The practice server refused it \(project refused 403\)/);
   await click(button("View trace"));
   assert.match(await l(".trace-note").innerText(), /project refused 403/);
   assert.match(await l(".row-rec").last().innerText(), /project refused 403/);
