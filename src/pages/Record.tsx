@@ -100,7 +100,8 @@ export default function Record({ version }: { version?: string }) {
               ))}
             </div>
             <p className="small">
-              {r.gate.rules.filter((g) => g.ok).length} of {r.gate.rules.length} rules passed · {r.needs_review} runs need review
+              {r.gate.rules.filter((g) => g.ok).length} of {r.gate.rules.length} rules passed · {r.needs_review}{" "}
+              {r.needs_review === 1 ? "run needs" : "runs need"} review
             </p>
           </div>
           <h2>Release rules</h2>

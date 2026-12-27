@@ -180,7 +180,8 @@
 .compare-records {margin-bottom:25px;}
 .compare-records .rates tr > * {padding-block:9px;}
 .compare-records .rates td > span:first-child {min-width:0;}
-.compare-records .rates td {line-height:1.3;}
+.compare-records .rates td {line-height:1.3; white-space:nowrap;}
+.compare-records .rates .shortfall > [aria-hidden] {margin-right:2px;}
 @media(max-width:540px) {
   .compare-records .rates tr > :first-child {width:34%;}
   .compare-records .rates td {font-size:12px; letter-spacing:-.04em;}
@@ -195,7 +196,7 @@
 .limits tr > :first-child {text-align:left; padding-left:0; white-space:normal;}
 .limits tr > :last-child {padding-right:0;}
 .limits thead th {color:var(--muted);}
-.limits td {font:500 14px/1.4 var(--mono);}
+.limits td {font:500 14px/1.4 var(--mono); white-space:nowrap;}
 .record .entry ul {padding-left:19px;}
 .record .grade-title {margin:0 0 9px;}
 .record .dot {width:36px; height:36px; font-size:23px; border-radius:4px;}
