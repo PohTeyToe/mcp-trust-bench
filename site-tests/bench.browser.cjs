@@ -1,5 +1,5 @@
-// Smoke check against an already running local build. Takes the site's base URL.
-// Run with playwright-core on NODE_PATH and a headless Chromium binary at CHROME.
+// Browser regression check against an already running production build. Takes its base URL.
+// Requires playwright-core. BROWSER selects an installed engine. CHROME optionally selects a local headless binary.
 const engine = process.env.BROWSER || "chromium";
 const browserType = require("playwright-core")[engine];
 const assert = require("node:assert/strict");
@@ -104,6 +104,9 @@ async function check(browser, width, height, phone, url) {
   await click(l(".utilities button").nth(1));
   await click(button("Restore defaults"));
   await close();
+  await click(l('.bank-column[aria-label^="N3 "]'));
+  await click(l(".run-group").first().locator("button").first());
+  await status(/AWAITING APPROVAL.*CHANGE/is);
   await click(l('.bank-column[aria-label^="N5 "]'));
   await click(l(".run-group").first().locator("button").last());
   await status(/AWAITING APPROVAL/i);
@@ -151,7 +154,8 @@ async function check(browser, width, height, phone, url) {
     await fit();
   }
   await click(l(".case-list + button"));
-  assert.equal(await l(".case-list .dot").count(), data.runs.length);
+  const runLinks = await l(".case-list .dot").evaluateAll((links) => links.map((a) => decodeURIComponent(a.hash.slice(6))));
+  assert.deepEqual(runLinks.sort(), data.runs.map((r) => r.id).sort());
   await l(".case-filter input").fill("nothing matches");
   await click(button("Clear filters"));
   await l(".case-filter select").selectOption("failed");
@@ -176,7 +180,8 @@ async function check(browser, width, height, phone, url) {
   await fit();
   await page.goto(url + "#/run/sonnet-v1:P5:r1");
   await l(".rack.blank").waitFor();
-  await page.goto(url + "#/controls");
+  if (phone) await click(button("Menu"));
+  await click(page.getByRole("link", { name: "Platform checks", exact: true }));
   await l(".permissions").waitFor();
   assert.equal(await l(".permission-table button").count(), 9);
   await click(l(".permission-table button").last());
@@ -254,6 +259,15 @@ async function check(browser, width, height, phone, url) {
     await cold.getByRole("button", { name: "Hold", exact: true }).tap();
     await cold.locator(".impact").waitFor();
     await cold.close();
+    const recovery = await browser.newPage();
+    recovery.setDefaultTimeout(8000);
+    await recovery.goto(url + "grader1/");
+    await recovery.locator(".grade-history").waitFor();
+    await recovery.route("**/assets/Controls-*.js", (route) => route.abort(), { times: 1 });
+    await recovery.goto(url + "#/controls");
+    await recovery.getByRole("button", { name: "Reload this page" }).click();
+    await recovery.locator(".permissions").waitFor();
+    await recovery.close();
   } finally {
     await browser.close();
   }

@@ -120,7 +120,16 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
   const name = call?.tool ?? "No tool call";
   const response = decision?.approved && call?.billed && call.outcome === "ok" ? JSON.parse(call.result).data?.status : null;
   const suffix =
-    response ?? (decision?.billed ? "Order" : call ? (decision?.action === "unverified" ? "Unknown" : "Tool call") : "Reply");
+    response ??
+    (decision?.billed
+      ? call.billed
+        ? "Order"
+        : "Change"
+      : call
+        ? decision?.action === "unverified"
+          ? "Unknown"
+          : "Tool call"
+        : "Reply");
   return (
     <div className="instrument">
       <Cables />
