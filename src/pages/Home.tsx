@@ -318,7 +318,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
           <div className="brief">
             <div className="brief-main">
               <p className="eyeline">
-                <Icon name="tape" /> Recorded replay <span>/</span> {recordedOn}
+                <Icon name="tape" /> Recorded · Stand-in <span>/</span> {recordedOn}
               </p>
               <div aria-live="polite" aria-atomic="true">
                 <h1 ref={top} id="hero-title" tabIndex={-1}>

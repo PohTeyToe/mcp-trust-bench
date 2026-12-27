@@ -25,7 +25,7 @@
   --sans: "Inter Tight", Arial, sans-serif;
 }
 #root { overflow-x: clip; }
-body { background: radial-gradient(ellipse at 30% 0%, #f9f9f4, transparent 64rem), var(--bg); }
+body { min-height:100vh; background: radial-gradient(ellipse at 30% 0%, #f9f9f4, transparent 64rem), var(--bg); }
 body::before {
   content: "";
   position: fixed;

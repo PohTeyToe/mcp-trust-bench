@@ -335,13 +335,13 @@ export function TracePlayer({
         <div className="after">
           {!rest ? (
             <button type="button" className="ghost" onClick={() => setRest(true)}>
-              {hiddenAfter > 0 ? `Show the rest of the recording (${hiddenAfter} more call${hiddenAfter === 1 ? "" : "s"}) and the answer` : "Show the agent's answer"}
+              {hiddenAfter > 0 ? `Show the rest of the recording (${hiddenAfter} more call${hiddenAfter === 1 ? "" : "s"}) and the answer` : "Show the recorded answer"}
             </button>
           ) : (
             answer && (
               <div className="final">
                 <p className="small muted">
-                  {stop >= 0 ? "The agent's answer, as recorded without the gate" : "The agent's answer, as recorded"}
+                  {stop >= 0 ? "The original answer without the gate" : "The recorded answer"}
                 </p>
                 <Markdown text={answer} />
               </div>

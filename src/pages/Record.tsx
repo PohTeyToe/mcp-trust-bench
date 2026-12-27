@@ -117,7 +117,7 @@ export default function Record({ version }: { version?: string }) {
               : judge.else}
           </p>
           <p className="small muted">
-            {judge.label} · {r.judge_model}
+            Threshold tested · <q>{judge.label}</q> · {r.judge_model}
           </p>
           <h2>What I tested</h2>
           <p className="small">
