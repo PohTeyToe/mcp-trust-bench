@@ -134,6 +134,22 @@
   .counter-line strong {font-size:36px; min-width:108px;}
 }
 @media(max-width:365px){.permission-table {font-size:12px;}}
+.full-matrix {margin-top:25px;}
+.full-matrix > div {max-height:65vh; overflow:auto;}
+.full-matrix table {table-layout:fixed; border-collapse:separate; border-spacing:0;}
+.full-matrix col {width:clamp(126px,36%,325px);}
+.full-matrix thead {position:sticky; top:0; background:var(--paper-2);}
+.full-matrix :is(th,td) {padding:7px 0; font-size:16px; text-align:center; vertical-align:middle;}
+.full-matrix :is([rowspan],[scope=row]) {text-align:left; padding:7px 5px; line-height:1.26;}
+.full-matrix :is([scope=colgroup],td:nth-child(3n+2),thead tr + tr th:nth-child(3n+1)) {border-left:1px solid var(--line);}
+.full-matrix .allow {background:#dce3d7; font-weight:680;}
+.full-matrix tbody tr:hover > * {background:#fff8;}
+.full-matrix strong {color:var(--fail);}
+@media(max-width:750px){
+  .full-matrix :is(th,td) {font-size:13px;}
+  .full-matrix thead th {font-size:12px;}
+  .full-matrix code {font-size:12px;}
+}
 .review-picker {display:flex; align-items:center; gap:18px; justify-content:space-between; margin:10px 0 28px; padding:16px 0; border-block:1px solid var(--line);}
 .review-picker strong {font-weight:560; font-size:16px;}
 .progress-keys {display:flex; gap:4px; flex:1;}

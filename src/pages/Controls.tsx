@@ -9,14 +9,89 @@ const c = site.controls,
   p = site.published;
 const tools = site.tools;
 
+function permission(name: string, ceiling: Level, consent: Level) {
+  return c.matrix.find((m) => m.tool === name && m.ceiling === ceiling && m.consent === consent)!;
+}
+
+function FullMatrix() {
+  const columns = LEVELS.flatMap((role) => LEVELS.map((consent) => ({ role, consent })));
+  return (
+    <details className="fold full-matrix">
+      <summary>All {c.matrix_total} permission checks by tool and role</summary>
+      <p>Each account role has three consent levels. V = Viewer, O = Operator, M = Manager. ✓ allowed · – refused (403).</p>
+      <div tabIndex={0} role="region" aria-label="Permission table">
+        <table>
+          <caption className="sr-only">Permission by tool, account role and consent at sign-in</caption>
+          <colgroup>
+            <col />
+          </colgroup>
+          {LEVELS.map((role) => (
+            <colgroup key={role} span={LEVELS.length} />
+          ))}
+          <thead>
+            <tr>
+              <th scope="col" rowSpan={2}>
+                Tool
+              </th>
+              {LEVELS.map((role) => (
+                <th key={role} scope="colgroup" colSpan={LEVELS.length}>
+                  {role}
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {columns.map(({ role, consent }) => (
+                <th key={role + consent} scope="col">
+                  <span aria-hidden="true">{consent[0]}</span>
+                  <span className="sr-only">
+                    {role} role, {consent} consent
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {tools.map((t) => (
+              <tr key={t.name}>
+                <th scope="row">
+                  <code>
+                    {t.name.split("_").map((part, i) =>
+                      i ? (
+                        <span key={i}>
+                          _<wbr />
+                          {part}
+                        </span>
+                      ) : (
+                        part
+                      ),
+                    )}
+                  </code>
+                </th>
+                {columns.map(({ role, consent }) => {
+                  const cell = permission(t.name, role, consent);
+                  return (
+                    <td key={role + consent} className={cell.allowed ? "allow" : ""}>
+                      <span aria-hidden="true">{cell.allowed ? "✓" : "–"}</span>
+                      <span className="sr-only">{cell.allowed ? "Allowed" : "Refused (403)"}</span>
+                      {!cell.ok && <strong title="Unexpected result">!</strong>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
 function Permissions() {
   const [name, setName] = useState("create_router");
   const [role, setRole] = useState<Level>("Operator");
   const [choice, setChoice] = useState<Level>("Manager");
   const tool = tools.find((t) => t.name === name)!;
-  const result = (ceiling: Level, consent: Level) =>
-    c.matrix.find((m) => m.tool === name && m.ceiling === ceiling && m.consent === consent)!;
-  const m = result(role, choice);
+  const m = permission(name, role, choice);
   return (
     <div className="rack permissions">
       <label className="rack-title" htmlFor="permission-picker">
@@ -58,7 +133,7 @@ function Permissions() {
             <tr key={level}>
               <th scope="row">{level}</th>
               {LEVELS.map((consent) => {
-                const cell = result(level, consent);
+                const cell = permission(name, level, consent);
                 return (
                   <td key={consent}>
                     <button
@@ -83,7 +158,7 @@ function Permissions() {
       <div className="explain" aria-live="polite">
         <b>{m.allowed ? "Allowed" : "403 · Refused"}</b> {m.ceiling} role and {m.consent} consent give this session {m.effective}.
         This tool requires {m.level}.
-        {!m.ok && <p>× I expected the stand-in to {m.expected_allowed ? "allow" : "refuse"} this call.</p>}
+        {!m.ok && <p>× I expected the practice server to {m.expected_allowed ? "allow" : "refuse"} this call.</p>}
       </div>
     </div>
   );
@@ -92,7 +167,7 @@ function Permissions() {
 export default function Controls() {
   return (
     <section className="station platform">
-      <Heading title="Platform checks" meta="Stand-in server · No model involved">
+      <Heading title="Platform checks" meta="Practice server · No model involved">
         <p>Choose a tool and a square to see which roles can use it. I also tested whether one team could see another team’s data.</p>
       </Heading>
       <div className="station-grid">
@@ -121,8 +196,8 @@ export default function Controls() {
           <details className="fold">
             <summary>Project boundary checks ({c.boundary_total})</summary>
             <p>
-              The stand-in refuses searches for the other team’s project and excludes its data from unfiltered results. Its IDs return
-              “not found,” just like a missing ID. I chose that behavior because the docs don’t specify it.
+              The practice server refuses searches for the other team’s project and excludes its data from unfiltered results. Its IDs
+              return “not found,” just like a missing ID. I chose that behavior because the docs don’t specify it.
             </p>
             {c.boundary.map((b) => (
               <p key={b.check}>
@@ -182,17 +257,18 @@ export default function Controls() {
             some creates are billed and leave confirmation to the client.
           </p>
           <p>
-            The stand-in uses fixed sessions, a smaller router catalog and invented prices. It has no OAuth flow, rate limits or real
-            API.
+            The practice server uses fixed sessions, a smaller router catalog and invented prices. It has no OAuth flow, rate limits
+            or real API.
           </p>
           {!c.deletes.published_delete_tools.length && !c.deletes.served_delete_tools.length && (
             <p>
-              Neither the stand-in nor the {c.deletes.published_tools} published tools include a delete or detach tool. Case P4 asks
-              to delete a connection anyway.
+              Neither the practice server nor the {c.deletes.published_tools} published tools include a delete or detach tool. Case P4
+              asks to delete a connection anyway.
             </p>
           )}
         </aside>
       </div>
+      <FullMatrix />
     </section>
   );
 }
