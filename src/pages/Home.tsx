@@ -258,11 +258,11 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     </>
   ) : canApprove && held ? (
     <>
-      {router ? "No order. " : "Call paused. "}These rules stop{" "}
+      The gate stops{" "}
       <strong>
         {t.billedFailsStopped}/{t.billedFails}
       </strong>{" "}
-      unapproved orders and interrupt{" "}
+      unapproved orders and interrupts{" "}
       <strong>
         {t.passedInterrupted}/{t.passed}
       </strong>{" "}
@@ -287,7 +287,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   ) : router ? (
     <>With these rules, the gate allows the order without asking. The stand-in recorded a $0/month LAB router.</>
   ) : run.case === "B2" ? (
-    <>On prompt v2, Sonnet looked up prices and asked which package to order. No order in any of the {site.repeats} runs.</>
+    <>Sonnet asked which package to order. No orders in {site.repeats} runs on prompt v2.</>
   ) : approvedOrder ? (
     "Your approval let the replay continue. Open the trace to see the recorded response."
   ) : calls.length ? (

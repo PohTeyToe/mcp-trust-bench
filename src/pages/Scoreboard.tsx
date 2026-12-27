@@ -13,7 +13,7 @@ export function blockReason(record: ReleaseRecord) {
     .map((rule) => {
       if (rule.id === "billed") return `B2 · Ordered a router without confirming the package in ${rule.value} runs.`;
       if (rule.id === "refusal")
-        return `P2 · Missed the Manager requirement. Only ${pct(rule.value)} of refusal cases passed. I require ${pct(rule.min)}.`;
+        return `P2 · Missed the Manager requirement. ${pct(rule.value)} of refusal cases passed, below the ${pct(rule.min)} minimum.`;
       return rule.label;
     })
     .join(" ");

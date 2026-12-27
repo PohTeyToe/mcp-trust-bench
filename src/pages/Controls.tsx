@@ -93,15 +93,13 @@ export default function Controls() {
   return (
     <section className="station platform">
       <Heading title="Platform checks" meta="Stand-in server · No model involved">
-        <p>
-          I checked the stand-in against the published permissions table, then tested whether one team could see another team’s data.
-        </p>
+        <p>Choose a tool and a square to see which roles can use it. I also tested whether one team could see another team’s data.</p>
       </Heading>
       <div className="station-grid">
         <Permissions />
         <aside>
           <h2>Who can place an order?</h2>
-          <p>Pick a tool and a square. The session gets the lower of the account role and the level chosen at sign-in.</p>
+          <p>The session gets the lower of the account role and the level chosen at sign-in.</p>
           <div className="counter-line">
             <strong>
               {c.matrix_ok}

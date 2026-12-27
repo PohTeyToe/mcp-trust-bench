@@ -378,3 +378,13 @@
   .grade-history {grid-template-columns:1fr;}
   .grade-history a {font-size:15px;}
 }
+.history-page > .eyeline {justify-content:flex-start; margin-bottom:13px;}
+.history-page .grade-history a {text-decoration:none;}
+.grade-history a > span:first-child {text-decoration:underline;}
+.history-page .result-heading {align-items:center;}
+@media(max-width:650px){
+  .history-page .result-heading {display:flex; flex-wrap:wrap; gap:12px;}
+  .history-page h1 {font-size:36px;}
+  .history-page .result-heading a {font-size:15px;}
+  .rates td .interval {font-size:12px;}
+}

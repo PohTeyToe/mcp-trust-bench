@@ -159,7 +159,7 @@ export default function App() {
             {page === "controls" && <Controls />}
             {page === "results" && <Results section={route.arg} />}
             {page === "grader1" && (
-              <section className="page results">
+              <section className="page results history-page">
                 <div className="result-heading">
                   <h1 tabIndex={-1}>Grader history</h1>
                   <a href="#/results">All results</a>

@@ -304,14 +304,10 @@ html:has(dialog[open]) { overflow: hidden; }
   top:50%;
   left:50%;
   transform:translate(-50%, -50%);
-  width: min(12px, 110%);
+  width:min(13px, 115%);
   aspect-ratio: 1;
-  border-radius: 2px;
-  background:
-    linear-gradient(45deg, transparent 42%, white 42% 58%, transparent 58%),
-    linear-gradient(-45deg, transparent 42%, white 42% 58%, transparent 58%),
-    var(--fail);
-  box-shadow: 0 0 0 1px #fff7;
+  border-radius: 50%;
+  background: var(--fail) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 3 6 6m0-6-6 6' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E") center/100% no-repeat;
 }
 .show-impact .interrupted::before, .impact .interrupted::before {
   position: absolute;
@@ -404,7 +400,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .catalog { justify-content:center; gap: 5px 12px; margin-top:12px; }
   .catalog span {font-size: clamp(11px,3vw,14px);}
   .context br { display:none; }
-  .context br::after {content:" ";}
+
   .lamp-key { gap: 14px; }
   .lamp-key span { font-size: 14px; gap: 7px; }
   .read-case div { display: none; }
@@ -435,7 +431,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .context { min-height: 2lh; text-wrap: balance; }
 }
 @media (max-width: 540px) {
-  .brief .summary { min-height: calc(5lh + 10px); }
+  .brief .summary { min-height: calc(4lh + 10px); }
   .brief .request { font-size: 16px; }
   .bench-hero { row-gap: 22px; padding: 24px 0; }
 }
@@ -461,7 +457,7 @@ main:focus {outline:none;}
 .loading {min-height:50vh;}
 #all-runs-h {scroll-margin-top:18px;}
 @media(min-width:801px){
-  .bench-hero {padding-block:clamp(40px,3.4vw,52px);}
+  .bench-hero {padding-block:clamp(34px,2.8vw,45px);}
   .brief .summary {min-height:calc(3lh + 14px);}
 }
 @media(max-width:540px) and (max-height:675px) {
@@ -470,8 +466,23 @@ main:focus {outline:none;}
   .brief-main {grid-area:copy;}
   .context {grid-area:context;}
   .bench-hero h1 {font-size:min(36px,11.7vw); margin:8px auto;}
-  .brief .summary {min-height:calc(5lh + 6px); font-size:15px; line-height:1.28;}
+  .brief .summary {min-height:calc(4lh + 6px); font-size:15px; line-height:1.28;}
   .brief .request {margin-bottom:6px; font-size:15px;}
   .catalog {margin-top:7px;}
   .instrument {max-width:280px;}
+}
+button,summary { -webkit-tap-highlight-color:transparent; }
+@media(min-width:1001px){
+  .archive {padding-top:22px;}
+  .bank {margin-top:12px;}
+}
+@media(max-width:540px) {
+  .brief .summary {text-wrap:balance;}
+  .brief .summary .linkish {white-space:nowrap;}
+  .catalog span {font-size:clamp(12px,3.35vw,14px);}
+  .utilities {margin-top:5px;}
+}
+@media(max-width:365px) {
+  .catalog {gap:7px;}
+  .catalog span {font-size:11.5px;}
 }

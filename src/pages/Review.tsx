@@ -56,10 +56,7 @@ export default function Review({ position }: { position?: string }) {
   return (
     <section className="station review">
       <Heading title="Review the judge" meta="Independent review · Stand-in server">
-        <p>
-          Read one answer and give it a grade. I’ll reveal the other verdicts once your label is saved. Your labels stay in this
-          browser.
-        </p>
+        <p>Grade an answer to reveal the judge’s verdict. Your labels stay in this browser.</p>
       </Heading>
       <div className="review-picker">
         <select

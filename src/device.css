@@ -111,11 +111,11 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(#0006 .09cqw,transparent .14cqw) 0 0 / .54cqw .54cqw,
+  background: url("/display.png"),
       linear-gradient(118deg,#ffffff0e 16%,transparent 16.2% 78%,#fffffa03 78.2%);
   pointer-events: none;
 }
-.display-main { justify-content: flex-start; gap: 4cqw; height: 23.6cqw; }
+.display-main { isolation:isolate; justify-content: flex-start; gap: 4cqw; height: 23.6cqw; }
 .readout-icon { flex: 0 0 19cqw; width: 19cqw; filter: drop-shadow(0 0 .7cqw var(--glow)); }
 .display-main > div { min-width: 0; }
 .call-name, .call-spec { display: block; }
@@ -202,11 +202,11 @@
 /* A new verdict wipes across the readout once. The native controls remain active throughout. */
 @media (prefers-reduced-motion: no-preference) {
   .is-held .display-main, .is-approved .display-main {
-    animation: latch .4s cubic-bezier(.17,.65,.38,1) both;
+    animation: latch .32s cubic-bezier(.17,.65,.38,1);
   }
   @keyframes latch {
-    0% { clip-path: inset(43% 0); filter: brightness(1.6); }
-    100% { clip-path: inset(-5% 0); filter: none; }
+    0% { clip-path: inset(43% 0); }
+    100% { clip-path: inset(-5% 0); }
   }
 }
 @media (max-width: 540px) {

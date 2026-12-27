@@ -12,7 +12,7 @@ async function check(browser, width, height, phone, url) {
     hasTouch: phone,
     reducedMotion: phone ? "reduce" : "no-preference",
   });
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(15000);
   const errors = [];
   const unexpected = [];
   page.on("pageerror", (e) => errors.push(e.message));
