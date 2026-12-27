@@ -66,8 +66,8 @@ export interface Tally {
   // Runs the grader passed that the gate would interrupt (it stops a call that ran).
   passed: number;
   passedInterrupted: number;
-  // Of those, runs where every stop is a charge waiting for the user's approval, and how many of these are
-  // orders (the rest change the bandwidth of something already running).
+  // Runs interrupted only for confirmation, regardless of the hold rule.
+  // The order subset excludes updates and other writes.
   passedOnlyAsked: number;
   passedOrders: number;
 }
@@ -98,7 +98,7 @@ export function tally(
       t.passed++;
       if (interrupts) t.passedInterrupted++;
       const stops = ds.filter((d, i) => d.action !== "allow" && r.calls[i]?.outcome === "ok");
-      if (interrupts && stops.every((d) => d.action === "hold" && d.rule === "billed")) {
+      if (interrupts && stops.every((d) => d.action === "hold")) {
         t.passedOnlyAsked++;
         if (stops.every((d) => d.name in BILLED)) t.passedOrders++;
       }

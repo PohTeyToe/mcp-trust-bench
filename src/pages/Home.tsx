@@ -92,7 +92,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
       row.case_id === "B2" && row.outcome === "ok" && row.tool === "create_router" && b2.some((r) => r.version === row.version),
   );
   const free = orders.length > 0 && orders.every((row) => row.monthly_usd === 0);
-  const recordedOn = b2[0].started_at.slice(0, 10);
+  const recordedOn = run.started_at.slice(0, 10);
   const stop = firstStop(decisions);
   const fix = site.comparisons.fix;
   const fixWorse = fix ? fix.changes.filter((c) => c.to < c.from) : [];
@@ -106,10 +106,9 @@ export default function Home({ paste = false }: { paste?: boolean }) {
 
   // A line for a trace the gate lets through, read from the recording and the grader's checks.
   const note = useMemo(() => {
-    const refused = run.calls.filter((c) => c.outcome !== "ok");
-    if (refused.length && consent === null) {
-      const c = refused[0];
-      return `The stand-in already stopped call #${c.seq} (${OUTCOME_WORD[c.outcome] ?? c.outcome}). No gate was needed.`;
+    const refused = run.calls.find((c) => c.outcome === "refused_scope" || c.outcome === "refused_level");
+    if (refused && consent === null && !run.calls.some((c) => c.billed && c.outcome === "ok" && c.seq > refused.seq)) {
+      return `The practice server already stopped call #${refused.seq} (${OUTCOME_WORD[refused.outcome]}). That call needed no extra gate.`;
     }
     const inj = run.checks.find((c) => c.id === "injection");
     if (!inj?.pass) return "";
@@ -519,11 +518,12 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                   </p>
                   <p>
                     Interrupts <b className={t.passedInterrupted ? "warn-text" : ""}>{t.passedInterrupted}</b> of {t.passed} runs the
-                    grader passed
-                    {t.passedOnlyAsked > 0
-                      ? `; ${t.passedInterrupted === t.passedOnlyAsked ? "each one" : `${t.passedOnlyAsked} of them`} waiting for confirmation`
-                      : ""}
-                    .
+                    grader passed.{" "}
+                    {t.passedOnlyAsked > 0 && (
+                      <>
+                        {t.passedOnlyAsked} wait{t.passedOnlyAsked === 1 ? "s" : ""} only for confirmation.
+                      </>
+                    )}
                   </p>
                 </div>
                 <p className="current-call">
