@@ -388,6 +388,7 @@ tbody th {
 }
 
 .rate-num {
+  white-space: nowrap;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -813,15 +814,6 @@ blockquote {
 .after-fold {
   margin-top: 22px;
   max-width: 72ch;
-}
-
-.limits ul {
-  margin: 0;
-  padding-left: 18px;
-}
-
-.limits li {
-  margin-bottom: 4px;
 }
 
 /* Wide tables: a visible cue on narrow screens, where the table scrolls sideways. */

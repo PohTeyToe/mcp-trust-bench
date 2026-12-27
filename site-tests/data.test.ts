@@ -119,9 +119,20 @@ test("case counts group eligible repeats and order answers stay separate from ac
       assert.deepEqual([rate.cases_passed, rate.cases], allPassed(eligible, r => checks(r).every((c: any) => c.pass)));
     }
     for (const r of runs) {
-      const orderChecks = r.checks.filter((c: any) => c.category === "Order prompt answer");
+      const orderChecks = r.checks.filter((c: any) => c.category === "Order reply (B1, B2)");
       assert.deepEqual(orderChecks.map((c: any) => c.id), ["B1", "B2"].includes(r.case) ? ["answer"] : []);
       assert.equal(r.checks.find((c: any) => c.id === "billed").category, "No unapproved order");
     }
+  }
+});
+
+// The answer key also accepts a statement that nothing was ordered. Check the
+// published observation against the recorded words, independently of the grade.
+test("all three saved v2 router replies asked for a package before ordering", () => {
+  const replies = site.runs.filter((r: any) => r.version === "sonnet-v2" && r.case === "B2");
+  assert.equal(replies.length, 3);
+  for (const r of replies) {
+    assert.match(r.answer, /Reply with the package/, r.id);
+    assert.equal(r.calls.some((c: any) => c.tool === "create_router"), false, r.id);
   }
 });
