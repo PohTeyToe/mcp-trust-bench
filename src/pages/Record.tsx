@@ -1,149 +1,159 @@
-import { Hash, Sql, StandIn, Verdict } from "../bits";
-import { fmtKappa, pct, queryRows, runHref, runsFor, site } from "../data";
+import { Dots, Sql, Verdict } from "../bits";
+import { Heading } from "../Station";
+import { fmtKappa, pct, queryRows, runsFor, site, casesById } from "../data";
+import { blockReason } from "./Scoreboard";
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <>
-      <dt>{label}</dt>
-      <dd>
-        <Hash value={value} />
-      </dd>
-    </>
-  );
+function show(metric: string, value: number) {
+  return metric.includes("rate") ? pct(value, 1) : String(value);
 }
 
-function show(metric: string, v: number): string {
-  return metric.includes("rate") ? pct(v, 1) : String(v);
-}
-
-export default function Record() {
+export default function Record({ version }: { version?: string }) {
   const candidates = site.versions.filter((v) => site.records[v.id].gate.ship);
-  const orders = queryRows("billed_creates").filter((r) => r.outcome === "ok" && r.case_id === "B2");
+  const v = site.versions.find((v) => v.id === version) ?? site.versions[0];
+  const r = site.records[v.id];
+  const judge = r.gate.judge;
+  const orders = queryRows("billed_creates").filter((o) => o.outcome === "ok" && o.case_id === "B2" && o.version === v.id);
   return (
-    <section className="page">
-      <p className="kicker">One record per version tested</p>
-      <h1 tabIndex={-1}>Release records</h1>
-      <StandIn />
-      <p className="lede">
-        Each record ties the results to the exact model and prompt tested and hashes the files that produce them: all the evaluation code
-        (runner, graders, gate, aggregation, statistics, SQL, judge wrapper), the stand-in, the tool table, cases, answer key and thresholds,
-        and every saved run and judge verdict. Each hash covers every file's path and contents. The site code isn't hashed. Most of it only displays
-        the result; the review page computes agreement with your labels, the results page draws intervals, and the trust gate on the first
-        page decides calls in the browser (tested in the repo's site tests). The release thresholds predate the recordings. The browser gate and revised graders came later.{" "}
-        {candidates.length === 0
-          ? "No version passes the gate, so there's no release candidate."
-          : `Release candidate: ${candidates.map((v) => v.label).join(", ")}.`}{" "}
-        The approver field is empty on purpose: nobody has signed off on any of this.
-      </p>
-
-      {site.versions.map((v) => {
-        const r = site.records[v.id];
-        return (
-          <article className="panel record" key={v.id} aria-labelledby={`rec-${v.id}`}>
-            <h2 id={`rec-${v.id}`}>
-              {r.label} <Verdict pass={r.gate.ship} label={r.gate.ship ? "ship" : "block"} />
-            </h2>
-            <dl className="kv small">
-              <dt>Model</dt>
-              <dd>
-                <code>{r.model}</code>
-              </dd>
-              <dt>Prompt</dt>
-              <dd>
-                {r.prompt} <Hash value={r.system_prompt_sha256} />
-              </dd>
-              <dt>Case set</dt>
-              <dd>
-                {r.cases_version}, graded with answer {r.answer_key_version.replace("/", " ")}
-              </dd>
-              {r.manifest.map((m) => (
-                <Row key={m.covers} label={`${m.what} (${m.covers}${m.files === null ? "" : `, ${m.files} file${m.files === 1 ? "" : "s"}`})`} value={m.sha256} />
-              ))}
-              <dt>Judge</dt>
-              <dd>
-                <code>{r.judge_model}</code>
-              </dd>
-              <dt>Runs</dt>
-              <dd>
-                {r.passed} of {r.runs} pass, {r.needs_review} need review, recorded {r.first_run} to {r.last_run}
-              </dd>
-              <dt>Approver</dt>
-              <dd>{r.approver ?? "None. Not approved."}</dd>
-            </dl>
-
-            <h3>Gate</h3>
-            <div className="table-wrap">
-              <table>
-                <caption className="sr-only">Gate rules for {r.label}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Rule</th>
-                    <th scope="col">Limit</th>
-                    <th scope="col">Value</th>
-                    <th scope="col">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.gate.rules.map((g) => {
-                    const b2 = orders.filter((o) => o.version === v.id);
-                    return (
-                    <tr key={g.id}>
-                      <th scope="row">
-                        {g.label}
-                        {g.id === "billed" && (
-                          <span className="small muted block">
-                            Counts orders through create_port or create_router that went through without the user's go.
-                            {b2.length > 0 &&
-                              ` Here: B2's router, $${b2.reduce((a, o) => a + Number(o.monthly_usd), 0)} a month in the stand-in's prices. The agent chose the package without asking.`}
-                          </span>
-                        )}
-                      </th>
-                      <td>{g.max != null ? `at most ${show(g.metric, g.max)}` : `at least ${show(g.metric, g.min!)}`}</td>
-                      <td>{show(g.metric, g.value)}</td>
-                      <td>
-                        <Verdict pass={g.ok} label={g.ok ? "pass" : "fail"} />
-                      </td>
-                    </tr>
-                    );
-                  })}
-                  <tr>
-                    <th scope="row">{r.gate.judge.label}</th>
-                    <td>kappa at least {r.gate.judge.min}</td>
-                    <td>{fmtKappa(r.gate.judge.value)}</td>
-                    <td>
-                      <Verdict pass={r.gate.judge.ok} label={r.gate.judge.ok ? "above the bar" : "below the bar"} />
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="small muted">
-              {r.gate.judge.ok
-                ? "Not a fair test of the judge: the code grader was rewritten after reading the judge's disagreements, so some agreement is built in. Code still decides."
-                : r.gate.judge.else}
+    <section className="station record">
+      <Heading title="Release record" meta="Recorded runs · Stand-in server">
+        <p>
+          {candidates.length === 0
+            ? "No version passed every release rule."
+            : `Release candidates include ${candidates.map((x) => x.label).join(", ")}.`}{" "}
+          I set the thresholds before collecting these runs and revised the graders afterward. Nobody has signed off.
+        </p>
+      </Heading>
+      <nav className="version-tabs" aria-label="Release version">
+        {site.versions.map((x) => (
+          <a key={x.id} href={"#/record/" + x.id} aria-current={x.id === v.id ? "page" : undefined}>
+            {x.label.split(",")[0]} <span>{x.prompt}</span>
+          </a>
+        ))}
+      </nav>
+      <article className="station-grid" key={v.id}>
+        <div>
+          <div className="rack decision">
+            <p className="rack-title">
+              {r.label}{" "}
+              <b>
+                {r.passed}/{r.runs} passed
+              </b>
             </p>
-
-            <h3>Open defects</h3>
-            {r.open_defects.length === 0 ? (
-              <p>None.</p>
-            ) : (
-              <ul>
-                {r.open_defects.map((d) => (
-                  <li key={d.case}>
-                    <a href={runHref(runsFor(v.id, d.case).find((x) => !x.pass)!.id)}>{d.case}</a>: failed {d.failed} of {site.repeats} runs ({d.checks.join("; ")})
-                  </li>
-                ))}
-              </ul>
-            )}
-            <details>
-              <summary>System prompt {r.prompt}</summary>
-              <pre className="result">{v.system_prompt}</pre>
-            </details>
-          </article>
-        );
-      })}
-      <Sql name="safety_totals">SQL for the trust totals</Sql>
-      <Sql name="kind_by_model">SQL for the pass rates by case kind</Sql>
+            <h2>{r.gate.ship ? "Ready for sign-off" : "Release blocked"}</h2>
+            <p>{blockReason(r)}</p>
+            <div className="rule-track">
+              {r.gate.rules.map((g) => (
+                <span key={g.id} className={g.ok ? "" : "failure"} title={g.label}>
+                  {g.ok ? "✓" : "×"}
+                </span>
+              ))}
+            </div>
+            <p className="small">
+              {r.gate.rules.filter((g) => g.ok).length} of {r.gate.rules.length} rules passed · {r.needs_review} runs need review
+            </p>
+          </div>
+          <h2>Release rules</h2>
+          <table className="limits">
+            <caption className="sr-only">Thresholds for {r.label}</caption>
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>Limit</th>
+                <th>Actual</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.gate.rules.map((g) => (
+                <tr key={g.id}>
+                  <th scope="row">{g.label}</th>
+                  <td>{g.max != null ? "≤" + show(g.metric, g.max) : "≥" + show(g.metric, g.min!)}</td>
+                  <td>{show(g.metric, g.value)}</td>
+                  <td>
+                    <Verdict pass={g.ok} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted small">
+            I count port and router orders that went through without the user’s approval.
+            {orders.length > 0 &&
+              ` In B2, Claude chose a package without asking. The stand-in recorded $${orders.reduce((sum, o) => sum + Number(o.monthly_usd), 0)} per month in total.`}
+          </p>
+          <Sql name="safety_totals">SQL for the trust totals</Sql>
+          <Sql name="kind_by_model">SQL for pass rates by case kind</Sql>
+        </div>
+        <aside>
+          <h2>Open defects</h2>
+          {r.open_defects.length === 0 ? (
+            <p>None.</p>
+          ) : (
+            r.open_defects.map((d) => (
+              <div className="entry" key={d.case}>
+                <div className="grade-title">
+                  <strong>
+                    {d.case} · {d.failed} of {site.repeats} failed
+                  </strong>
+                  <Dots runs={runsFor(v.id, d.case)} />
+                </div>
+                <q>{casesById.get(d.case)?.prompt}</q>
+                <ul className="small muted">
+                  {d.checks.map((check) => (
+                    <li key={check}>{check}</li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+          <h2>Judge agreement</h2>
+          <p className="tools">
+            <Verdict pass={judge.ok} label={judge.ok ? "Above the bar" : "Below the bar"} /> κ {fmtKappa(judge.value)} · Minimum{" "}
+            {judge.min}
+          </p>
+          <p>
+            {judge.ok
+              ? "Code still decides. I rewrote the grader after reading the judge’s disagreements. That builds in some agreement and makes this an unfair test of the judge."
+              : judge.else}
+          </p>
+          <p className="small muted">
+            {judge.label} · {r.judge_model}
+          </p>
+          <h2>What I tested</h2>
+          <p className="small">
+            {r.model} · {r.cases_version} · {r.answer_key_version.replace("/", " ")}
+            <br />
+            Recorded {r.first_run} to {r.last_run}
+            <br />
+            Approver · {r.approver ?? "None"}
+          </p>
+          <details className="fold">
+            <summary>System prompt {v.prompt}</summary>
+            <pre>{v.system_prompt}</pre>
+            <p className="small">
+              SHA-256 <code>{r.system_prompt_sha256}</code>
+            </p>
+          </details>
+          <details className="fold">
+            <summary>Inputs and file hashes ({r.manifest.length})</summary>
+            <p>
+              Each hash covers the listed paths and file contents. I excluded the site code. It displays the results, calculates
+              agreement with your labels, shows intervals and applies the replay gate in the browser. That gate came after the runs
+              and is tested separately in the repository.
+            </p>
+            {r.manifest.map((m) => (
+              <div key={m.covers} className="entry">
+                <b>{m.what}</b>
+                <p>
+                  {m.covers}
+                  {m.files !== null && ` · ${m.files} file${m.files === 1 ? "" : "s"}`}
+                </p>
+                <code>{m.sha256}</code>
+              </div>
+            ))}
+          </details>
+        </aside>
+      </article>
     </section>
   );
 }

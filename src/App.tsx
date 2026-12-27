@@ -112,7 +112,7 @@ export default function App() {
         {page === "results" && <Results section={route.arg} />}
         {page === "run" && <RunView id={route.arg} />}
         {page === "review" && <Review position={route.arg} />}
-        {page === "record" && <Record />}
+        {page === "record" && <Record version={route.arg} />}
         {!known && (
           <section className="page">
             <h1 tabIndex={-1}>Not found</h1>
