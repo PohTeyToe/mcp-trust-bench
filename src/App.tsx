@@ -166,7 +166,7 @@ export default function App() {
                 </div>
                 <p className="eyeline">
                   <Icon name="tape" />
-                  Recorded on a stand-in server
+                  Recorded on a practice server
                 </p>
                 <div className="result-detail">
                   <GraderHistory />
@@ -183,7 +183,7 @@ export default function App() {
       </main>
       <footer className="foot">
         <p>
-          Built by Abdallah Safi as an independent project. The stand-in server is built from Equinix's public Fabric MCP docs, not
+          Built by Abdallah Safi as an independent project. The practice server is built from Equinix's public Fabric MCP docs, not
           their service. Neither Equinix nor Anthropic sponsors or endorses this work. The network data is made up. The Claude runs
           are recorded.
         </p>

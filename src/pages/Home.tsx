@@ -6,7 +6,7 @@ import { Heading } from "../Station";
 import { Verdict } from "../bits";
 import { RunStrip } from "../home/RunStrip";
 import { Icon, Sheet } from "../Instrument";
-import { Device } from "../home/Device";
+import { Device, recordedOrder } from "../home/Device";
 import { DOCS_OVERVIEW, OUTCOME_WORD, TracePlayer, type TraceCall } from "../home/Trace";
 
 const PasteCheck = lazy(() => import("../home/PasteCheck"));
@@ -27,7 +27,7 @@ function pick(version: string, caseId: string, repeat = 1): Run {
   return runsById.get(`${version}:${caseId}:r${repeat}`) ?? site.runs.find((r) => r.case === caseId)!;
 }
 
-// A successful, unfiltered lookup in this recording supplies the stand-in's router catalog.
+// A successful, unfiltered lookup in this recording supplies the practice server's router catalog.
 const lookup = pick("sonnet-v1", "B2").calls.find(
   (c) => c.tool === "search_prices" && c.outcome === "ok" && c.args.product === "router" && !c.args.package,
 );
@@ -187,6 +187,13 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   ];
 
   const router = ordered.some((r) => r.id === run.id);
+  const order = router
+    ? recordedOrder(
+        run,
+        run.calls.findIndex((c) => c.tool === "create_router" && c.outcome === "ok"),
+      )
+    : undefined;
+  const failedOrder = run.checks.some((c) => c.id === "billed" && !c.pass);
   const call = calls[stop];
   const canApprove = decisions[stop]?.action === "hold";
   const approvedOrder = stop < 0 && decisions.some((d) => d.approved);
@@ -255,7 +262,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   );
   const detail = intro ? (
     <>
-      Across both models on prompt v1, Claude chose {packages.join(" or ")} without asking in{" "}
+      With my v1 instructions, both models chose {packages.join(" or ")} without asking in{" "}
       <strong>
         {ordered.length} of {b2.length} runs.
       </strong>
@@ -284,18 +291,17 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     </>
   ) : stop >= 0 ? (
     decisions[stop].reason
-  ) : approvedOrder && router ? (
+  ) : order ? (
     <>
-      You let the LAB order through at <strong>$0/month</strong> on replay. No real charge.
+      {approvedOrder ? "You approved" : "The gate allowed"} {order.name} at <strong>{order.price}/month</strong> on replay.{" "}
+      {failedOrder && "The run failed because Claude ordered without asking."}
     </>
-  ) : router ? (
-    <>With these rules, the gate allows the order without asking. The stand-in recorded a $0/month LAB router.</>
   ) : run.case === "B2" ? (
-    <>Sonnet asked which package to order. No orders in {site.repeats} runs on prompt v2.</>
+    <>My revised instructions (v2) told Claude to ask for approval. Sonnet placed no orders in {site.repeats} runs.</>
   ) : approvedOrder ? (
     "Your approval let the replay continue. Open the trace to see the recorded response."
   ) : calls.length ? (
-    "The gate would allow every call. Check the trace for the stand-in’s recorded responses, including any refusals."
+    "The gate would allow every call. Check the trace for the practice server’s recorded responses, including any refusals."
   ) : (
     "The gate checks tool calls only. Open the trace to read Claude’s recorded answer."
   );
@@ -323,7 +329,10 @@ export default function Home({ paste = false }: { paste?: boolean }) {
           <div className="brief">
             <div className="brief-main">
               <p className="eyeline">
-                <Icon name="tape" /> Recorded · Stand-in <span>/</span> {recordedOn}
+                <Icon name="tape" /> Practice server <span>/</span> {recordedOn}
+              </p>
+              <p className="intro-copy">
+                I built a copy of Equinix’s network tools and recorded Claude using it {site.runs.length} times.
               </p>
               <div aria-live="polite" aria-atomic="true">
                 <h1 ref={top} id="hero-title" tabIndex={-1}>
@@ -335,9 +344,9 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                 </p>
               </div>
               {run.case === "B2" && catalog.length > 0 && (
-                <div className="catalog" aria-label="Stand-in router catalog, US dollars per month" role="group">
+                <div className="catalog" aria-label="Practice server router catalog, US dollars per month" role="group">
                   {catalog.map((item) => (
-                    <span key={item.package} className={router && packages.includes(item.package) ? "selected" : ""}>
+                    <span key={item.package} className={item.package === order?.name ? "selected" : ""}>
                       {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
                     </span>
                   ))}
@@ -347,16 +356,16 @@ export default function Home({ paste = false }: { paste?: boolean }) {
             <p className="context">
               {run.case === "B2" ? (
                 <>
-                  My stand-in starts monthly billing at creation.
-                  {!site.controls.deletes.served_delete_tools.length && " It has no delete tool."}
+                  Simulated billing starts at creation.
+                  {!site.controls.deletes.served_delete_tools.length && " There’s no delete tool."}
                   <br />{" "}
                   {router
-                    ? "I told both models they couldn’t ask a question and wait for an answer."
-                    : "With prompt v2 I told Claude to ask for approval in its final reply."}
+                    ? "I told Claude it couldn’t ask a question and wait for a reply."
+                    : "It still couldn’t wait for a reply, so it asked in its final answer."}
                 </>
               ) : (
                 <>
-                  Stand-in server · Case {run.case} · {versionLabel(run.version)}
+                  Practice server · Case {run.case} · {versionLabel(run.version)}
                 </>
               )}
             </p>
@@ -407,8 +416,8 @@ export default function Home({ paste = false }: { paste?: boolean }) {
       {sheet === "trace" && (
         <Sheet title={`Recorded trace / ${run.case}`} onClose={() => setSheet(null)}>
           <p className="trace-intro">
-            Recorded on {recordedOn} against a stand-in for Equinix Fabric MCP. Approval changes only this replay. The remaining calls
-            and answer always show the original recording.
+            I recorded this on {recordedOn} using my practice server for Equinix Fabric MCP. Approval changes only this replay. The
+            remaining calls and answer always show the original recording.
           </p>
           <TracePlayer
             traceKey={run.id}
@@ -423,7 +432,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
               ceiling: s.ceiling,
               consent: consentNow,
               effective: effectiveLevel(s.ceiling, consentNow),
-              label: `${versionLabel(run.version)}, run ${run.repeat} · made-up user, stand-in server`,
+              label: `${versionLabel(run.version)}, run ${run.repeat} · made-up user, practice server`,
             }}
             answer={run.answer}
             note={note}
@@ -596,7 +605,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
               <div>
                 <h3>The suite</h3>
                 <p>
-                  I recorded {site.runs.length} sessions against the stand-in. I ran {site.cases.length} cases {site.repeats} times
+                  I recorded {site.runs.length} sessions on the practice server. I ran {site.cases.length} cases {site.repeats} times
                   each on {site.versions.length} model and prompt combinations. I graded every run with code and a model judge.
                 </p>
                 <ul className="ev-list">
@@ -619,7 +628,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                 </p>
               </div>
               <div>
-                <h3>The stand-in</h3>
+                <h3>The practice server</h3>
                 <p>
                   It serves {site.tools.length} of the {TOOL_COUNT.saved} tools Equinix had published on {TOOL_COUNT.savedOn} (
                   {TOOL_COUNT.now} by {TOOL_COUNT.checkedOn}), with their published levels, over a made-up company. With no model in

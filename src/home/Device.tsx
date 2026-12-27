@@ -4,13 +4,13 @@ import { versionLabel, type Run } from "../data";
 import { firstStop, type Decision } from "../lib/gate";
 
 // The display uses the order response from this exact call, never a price from a different run.
-function orderDetail(run: Run, index: number) {
+export function recordedOrder(run: Run, index: number) {
   const call = run.calls[index];
   if (call?.outcome !== "ok" || !call.billed) return;
   const receipt = JSON.parse(call.result);
   const price = receipt.order?.monthly_usd;
   if (typeof price === "number") {
-    return `${call.args.package ?? call.args.speed} · $${price.toLocaleString("en-US")}/mo`;
+    return { name: String(call.args.package ?? call.args.speed), price: "$" + price.toLocaleString("en-US") };
   }
 }
 
@@ -124,9 +124,12 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
     approved: "Approved",
     clear: call ? "Gate clear" : "No calls",
   }[state];
-  const detail =
-    orderDetail(run, index) ??
-    (decision ? `${decision.tool?.level ?? "Unknown"} · ${decision.write ? "Write" : "Read"}` : "Text reply only");
+  const order = recordedOrder(run, index);
+  const detail = order
+    ? `${order.name} · ${order.price}/mo`
+    : decision
+      ? `${decision.tool?.level ?? "Unknown"} · ${decision.write ? "Write" : "Read"}`
+      : "Text reply only";
   const name = call?.tool ?? "No tool call";
   const response = decision?.approved && call?.billed && call.outcome === "ok" ? JSON.parse(call.result).data?.status : null;
   const suffix =

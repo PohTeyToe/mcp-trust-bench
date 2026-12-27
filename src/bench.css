@@ -129,6 +129,13 @@ button:not(:disabled), summary { cursor: pointer; }
   letter-spacing: -.045em;
   margin: 25px 0 23px -.045em;
 }
+.intro-copy {
+  margin: 9px 0 0;
+  font-size: 16px;
+  color: var(--muted);
+  line-height: 1.32;
+  text-wrap: pretty;
+}
 .brief .summary {
   font-size: clamp(17px, 1.48vw, 21px);
   line-height: 1.42;
@@ -245,6 +252,7 @@ html:has(dialog[open]) { overflow: hidden; }
     row-gap: 32px;
   }
   .brief .summary, .context { margin-inline: auto; }
+  .intro-copy {font-size: 15px; text-wrap:balance; max-width: 48ch; margin: 7px auto 0;}
   .context { max-width: 42ch; text-wrap: balance; }
   .eyeline { justify-content: center; font-size: .75rem; gap: 9px; }
   .bench-hero h1 { font-size: clamp(42px, 11.8vw, 66px); margin: 17px 0 16px; line-height: 1; }
@@ -433,7 +441,9 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 540px) {
   .brief .summary { min-height: calc(4lh + 10px); }
   .brief .request { font-size: 16px; }
-  .bench-hero { row-gap: 22px; padding: 24px 0; }
+  .bench-hero { row-gap: 18px; padding: 17px 0; }
+  .intro-copy {font-size: 14px;}
+  .bench-hero h1 {margin-block: 13px;}
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -465,7 +475,9 @@ main:focus {outline:none;}
   .brief {display:contents;}
   .brief-main {grid-area:copy;}
   .context {grid-area:context;}
-  .bench-hero h1 {font-size:min(36px,11.7vw); margin:8px auto;}
+  .bench-hero {padding-block: 9px; row-gap:12px;}
+  .intro-copy {font-size:13px; margin-top:4px; line-height:1.22;}
+  .bench-hero h1 {font-size:min(36px,11.7vw); margin:6px auto;}
   .brief .summary {min-height:calc(4lh + 6px); font-size:15px; line-height:1.28;}
   .brief .request {margin-bottom:6px; font-size:15px;}
   .catalog {margin-top:7px;}
