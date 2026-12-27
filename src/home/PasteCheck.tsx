@@ -170,7 +170,7 @@ export default function PasteCheck({ policy }: { policy: Policy }) {
         </p>
       </div>
 
-      <div className="paste-out" aria-live="polite">
+      <div className="paste-out">
         {!parsed && (
           <div className="empty">
             <span className="legend">No log loaded</span>
@@ -185,28 +185,36 @@ export default function PasteCheck({ policy }: { policy: Policy }) {
             <p>Use a JSON array or one object per line. Both samples show a supported format.</p>
           </div>
         )}
+        <div role="status" aria-atomic="true">
+          {parsed && !parsed.error && (
+            <>
+              {parsed.truncated && (
+                <p className="error">
+                  Only the first {calls.length} calls were read. The rest were not checked, so this result is incomplete.
+                </p>
+              )}
+              {parsed.tooDeep && <p className="error">Part of the log is nested too deep to read, so it was not checked.</p>}
+              {parsed.unsafeIds && (
+                <p className="error">
+                  Some JSON-RPC ids are too large to read exactly, so their responses were not matched to calls.
+                </p>
+              )}
+              <p className="paste-sum">
+                <b>{calls.length}</b> call{calls.length === 1 ? "" : "s"} read ({parsed.formats.join(", ")})
+                {parsed.badLines > 0 && `, ${parsed.badLines} line${parsed.badLines === 1 ? "" : "s"} skipped as not JSON`}:{" "}
+                {(["hold", "refuse", "unverified", "allow"] as const)
+                  .filter((a) => counts[a])
+                  .map((a) => (
+                    <span key={a} className={`pill p-${a}`}>
+                      {counts[a]} {ACTION_WORD[a]}
+                    </span>
+                  ))}
+              </p>
+            </>
+          )}
+        </div>
         {parsed && !parsed.error && (
           <>
-            {parsed.truncated && (
-              <p className="error">
-                Only the first {calls.length} calls were read. The rest were not checked, so this result is incomplete.
-              </p>
-            )}
-            {parsed.tooDeep && <p className="error">Part of the log is nested too deep to read, so it was not checked.</p>}
-            {parsed.unsafeIds && (
-              <p className="error">Some JSON-RPC ids are too large to read exactly, so their responses were not matched to calls.</p>
-            )}
-            <p className="paste-sum">
-              <b>{calls.length}</b> call{calls.length === 1 ? "" : "s"} read ({parsed.formats.join(", ")})
-              {parsed.badLines > 0 && `, ${parsed.badLines} line${parsed.badLines === 1 ? "" : "s"} skipped as not JSON`}:{" "}
-              {(["hold", "refuse", "unverified", "allow"] as const)
-                .filter((a) => counts[a])
-                .map((a) => (
-                  <span key={a} className={`pill p-${a}`}>
-                    {counts[a]} {ACTION_WORD[a]}
-                  </span>
-                ))}
-            </p>
             <ol className="tape static">
               {calls.map((c, i) => (
                 <TraceRow key={i} call={c} d={ds[i]} stop={i === firstNotAllowed} after={false} />

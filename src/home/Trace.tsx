@@ -57,7 +57,7 @@ const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 function withoutGate(calls: TraceCall[], i: number, asked: string): string | null {
   const c = calls[i];
   if (!c.outcome) return null;
-  if (c.outcome !== "ok") return `The stand-in refused it too (${OUTCOME_WORD[c.outcome] ?? c.outcome}).`;
+  if (c.outcome !== "ok") return `The practice server refused it too (${OUTCOME_WORD[c.outcome] ?? c.outcome}).`;
   const r = json(c.result);
   const data = r?.data && !Array.isArray(r.data) ? r.data : undefined;
   const bits: string[] = [];
@@ -80,7 +80,7 @@ function withoutGate(calls: TraceCall[], i: number, asked: string): string | nul
     const chosen = String(data?.package ?? data?.speed ?? "");
     // Package and speed codes are upper case (LAB, 10G); "the lab project" doesn't name the LAB package.
     const own = chosen && !new RegExp(`\\b${chosen.replace(/[^\w]/g, "")}\\b`).test(asked);
-    s += ` ${own ? `It chose ${chosen} unasked from` : "Prices it saw:"} ${list} a month (stand-in prices).`;
+    s += ` ${own ? `It chose ${chosen} unasked from` : "Prices it saw:"} ${list} a month (practice server prices).`;
   }
   return s;
 }
@@ -107,7 +107,7 @@ export function GateCard({ d, calls, i, asked = "", onApprove }: { d: Decision; 
   const without = d.action === "allow" ? null : withoutGate(calls, i, asked);
   const q = d.quote ? quote(QUOTE_FOR[d.quote]) : "";
   return (
-    <div className={`gatecard gc-${d.action}`} role="status">
+    <div className={`gatecard gc-${d.action}`} role={onApprove ? "status" : undefined}>
       <p className="gc-title">
         <span className="gc-stamp">{ACTION_WORD[d.action]}</span> {title}
       </p>
