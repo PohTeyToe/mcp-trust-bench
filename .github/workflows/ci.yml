@@ -35,3 +35,10 @@ jobs:
       - name: Site tests (data consistency, stats parity, routing, label storage, markdown, copy checks)
         run: npm test
       - run: npm run build
+      - name: Browser regression checks on desktop and phone
+        timeout-minutes: 3
+        run: |
+          npx playwright-core install --with-deps --only-shell chromium
+          python3 -m http.server 4173 -b 127.0.0.1 -d dist > /dev/null 2>&1 &
+          trap 'kill $!' EXIT
+          node site-tests/bench.browser.cjs http://127.0.0.1:4173/ --smoke

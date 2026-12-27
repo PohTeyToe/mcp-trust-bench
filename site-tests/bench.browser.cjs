@@ -1,5 +1,6 @@
 // Browser regression check against an already running production build. Takes its base URL.
 // Requires playwright-core. BROWSER selects an installed engine. CHROME optionally selects a local headless binary.
+const smoke = process.argv.includes("--smoke");
 const engine = process.env.BROWSER || "chromium";
 const browserType = require("playwright-core")[engine];
 const assert = require("node:assert/strict");
@@ -26,7 +27,26 @@ async function check(browser, width, height, phone, url) {
   const click = (element) => (phone ? element.tap() : element.click());
   const button = (name) => page.getByRole("button", { name, exact: true });
   const status = async (str) => assert.match(await l(".display-bottom").innerText(), str);
-  const close = () => page.keyboard.press("Escape");
+  const close = async () => {
+    await page.keyboard.press("Escape");
+    await l("dialog[open]").waitFor({ state: "hidden" });
+  };
+  const focus = async (selector) => l(selector + ":focus").waitFor();
+  const doublePress = async (selector) => {
+    const key = l(selector);
+    if (!phone) return key.dblclick();
+    await key.tap();
+    await key.tap();
+  };
+  const footerInView = async () => {
+    assert.ok(
+      await l(".sheet-footer").evaluate((e) => {
+        const box = e.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight && box.bottom <= e.closest("dialog").getBoundingClientRect().bottom;
+      }),
+      "rules actions stay visible",
+    );
+  };
   const open = async (tab) => {
     if (width <= 870) await l("#result-nav select").selectOption(tab);
     else await click(l(`#result-nav a[href$="/${tab}"]`));
@@ -65,36 +85,54 @@ async function check(browser, width, height, phone, url) {
     deviceTop + (await l(".keys").boundingBox()).height < height,
     "actions above fold at " + width + "px, keys start at " + deviceTop,
   );
-  if (phone) await click(button("Hold"));
-  else {
-    await button("Hold").focus();
-    await page.keyboard.press("Enter");
-  }
+  assert.match(await l(".intro-copy").textContent(), /recorded Claude using it 189 times/);
+  await doublePress(".keys .black");
+  assert.equal(await l("dialog[open]").count(), 0, "double Hold does not open the trace");
   await status(/HELD AT GATE/i);
   assert.match(await l(".impact").innerText(), /6\/6.*18\/177/s);
   assert.equal(await l(".bank .interrupted").count(), 18);
-  await click(button("Approve"));
+  await doublePress(".keys .white");
   await status(/APPROVED.*PROVISIONING/is);
+  assert.match(await l(".summary").textContent(), /LAB at \$0\/month.*failed because Claude ordered without asking/s);
+  assert.match(await l(".display-top").innerText(), /V1/i);
   assert.equal(await l(".impact").count(), 0);
-  await click(l(".keys .white"));
+  await button("Try v2").press("Enter");
   await status(/GATE CLEAR/i);
   assert.match(await l(".display-top").innerText(), /V2/i);
   assert.equal(await l(".call-name").textContent(), "search_prices");
   await click(button("Reset replay"));
   await status(/AWAITING APPROVAL/i);
-  await click(button("View trace"));
+  await button("View trace").press("Enter");
   await l(".row.is-stop .row-main summary").click();
   assert.match(await l(".row-detail").last().innerText(), /starts now/);
   await click(button("Approve as the user"));
   await close();
+  await focus(".utilities button:first-child");
   await status(/APPROVED/i);
   await page.reload();
   await status(/AWAITING APPROVAL/i);
-  await click(button("Gate rules"));
+  await button("Gate rules").press("Enter");
+  await l("dialog[open]").waitFor();
+  await footerInView();
+  await page.evaluate(() => history.back());
+  await l("dialog[open]").waitFor({ state: "hidden" });
+  await focus(".utilities button:nth-child(2)");
+  await page.keyboard.press("Enter");
+  await click(l(".switch input").last());
+  assert.match(await l(".tally").innerText(), /Interrupts 37 of 177.*37 wait only for confirmation/s);
+  await l(".sheet-body").evaluate((e) => (e.scrollTop = e.scrollHeight));
+  await footerInView();
+  await click(l(".switch input").last());
   await click(l(".switch input").first());
   await click(button("View replay"));
   await status(/GATE CLEAR/i);
   assert.equal(await l(".bank .f-held").count(), 0);
+  await click(button("View trace"));
+  await button("Show the recorded answer").waitFor();
+  assert.match(await l(".row-rec").nth(2).innerText(), /bad request 400/);
+  assert.match(await l(".row").nth(4).innerText(), /create_router.*recorded: ran/is);
+  assert.equal(await l(".trace-note").count(), 0, "a bad lookup did not stop the later order");
+  await close();
   await click(l(".utilities button").nth(1));
   await click(button("Restore defaults"));
   await click(button("Viewer"));
@@ -105,7 +143,10 @@ async function check(browser, width, height, phone, url) {
   await click(button("Restore defaults"));
   await close();
   await click(l('.bank-column[aria-label^="D1 "]'));
-  await click(l(".run-group").first().locator("button").nth(1));
+  await l(".run-group").first().locator("button").nth(1).press("Enter");
+  await focus("#hero-title");
+  await page.waitForFunction(() => !history.state?.benchSheet);
+  assert.equal(await page.evaluate(() => scrollY), 0, "a run pick returns to the replay");
   await click(button("View trace"));
   assert.match(await l(".trace-note").innerText(), /project refused 403/);
   assert.match(await l(".row-rec").last().innerText(), /project refused 403/);
@@ -121,11 +162,15 @@ async function check(browser, width, height, phone, url) {
   await click(l(".run-group").first().locator("button").first());
   await status(/NO CALLS/i);
   await click(button("Paste log"));
+  await focus(".log h1");
   await l(".paste textarea").fill("{not a log");
   await l(".paste-out .error").waitFor();
+  assert.equal(await l(".paste textarea").getAttribute("aria-invalid"), "true");
   await click(l(".paste-samples .chip").first());
   assert.match(await l(".paste-sum").innerText(), /5\s+calls read/i);
   assert.equal(await l(".paste-out .error").count(), 0);
+  assert.equal(await l('.paste-out [role="status"]').count(), 1);
+  assert.equal(await l(".tape.static").evaluate((e) => !!e.closest('[aria-live],[role="status"]')), false);
   await fit();
   if (phone) {
     await click(button("Menu"));
@@ -134,6 +179,8 @@ async function check(browser, width, height, phone, url) {
   }
   await click(page.getByRole("link", { name: "Results", exact: true }));
   await l(".rates").waitFor();
+  await focus(".results h1");
+  assert.match(await l(".score .why").last().innerText(), /P2.*Manager.*80%.*90%/);
   await fit();
   assert.equal(await l(".score .signals i").count(), data.runs.length);
   assert.equal(await l(".score .signals i.miss-run").count(), data.runs.filter((r) => !r.pass).length);
@@ -157,6 +204,10 @@ async function check(browser, width, height, phone, url) {
   }
   for (const tab of ["orders", "models", "injections", "judge", "grader1", "cases"]) {
     await open(tab);
+    if (tab === "judge") {
+      assert.match(await l(".disagree").innerText(), /P3.*1 run,/);
+      assert.doesNotMatch(await l(".disagree").innerText(), /\b1 runs/);
+    }
     await fit();
   }
   await click(l(".case-list + button"));
@@ -169,6 +220,8 @@ async function check(browser, width, height, phone, url) {
   await l(".case-filter input").fill("b2");
   await click(l(".case-list .dot").first());
   await l(".recording").waitFor();
+  await focus(".recording h1");
+  if (phone) assert.match(await l(".recording .station-title .badge:visible").innerText(), /code: fail/i);
   const id = "sonnet-v1:B2:r1";
   assert.ok(decodeURIComponent(page.url()).endsWith("#/run/" + id));
   await page.reload();
@@ -188,15 +241,19 @@ async function check(browser, width, height, phone, url) {
   assert.match(await l(".call-window details").innerText(), /PROVISIONING/i);
   await fit();
   await page.goto(url + "#/run/sonnet-v1:P5:r1");
-  await l(".rack.blank").waitFor();
+  await l(".recording .readout").waitFor();
+  assert.doesNotMatch(await l(".recording").innerText(), /\b1 turns/);
   if (phone) await click(button("Menu"));
   await click(page.getByRole("link", { name: "Platform checks", exact: true }));
   await l(".permissions").waitFor();
+  await focus(".platform h1");
   assert.equal(await l(".permission-table button").count(), 9);
   await click(l(".permission-table button").last());
   assert.match(await l(".explain").innerText(), /Allowed/);
   await l("#permission-picker").selectOption("list_projects");
   assert.equal(await l(".permission-table button.allow").count(), 9);
+  await click(l(".full-matrix summary"));
+  assert.equal(await l(".full-matrix tbody td").count(), data.controls.matrix_total);
   await fit();
   await page.goto(url + "#/review");
   await l(".grading").waitFor();
@@ -217,6 +274,9 @@ async function check(browser, width, height, phone, url) {
   await fit();
   await page.goto(url + "#/record");
   await l(".decision").waitFor();
+  await click(l(".compare-records summary"));
+  assert.equal(await l(".compare-records .shortfall").count(), 6);
+  await fit();
   await click(l(".version-tabs a").last());
   await l(".record .decision").getByText(/P2/).waitFor();
   await page.reload();
@@ -224,6 +284,8 @@ async function check(browser, width, height, phone, url) {
   await fit();
   await page.goto(url + "#/grader1");
   await l(".grade-history").waitFor();
+  assert.equal(await l("#result-nav select").inputValue(), "grader1");
+  assert.equal(await l("#result-nav a[aria-current]").textContent(), "Grader history");
   assert.equal(await l(".grade-history a").count(), data.grader1.changed.length);
   await fit();
   await page.goto(url + "#/review");
@@ -258,7 +320,7 @@ async function check(browser, width, height, phone, url) {
       [390, 844, true],
       [320, 568, true],
       [768, 1024, true],
-    ])
+    ].slice(0, smoke ? 2 : undefined))
       await check(browser, width, height, phone, url);
     const cold = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
     await cold.route("**/*", async (route) => {
@@ -266,7 +328,7 @@ async function check(browser, width, height, phone, url) {
       await route.continue();
     });
     await cold.goto(url + "#/run/sonnet-v1%3AB2%3Ar1");
-    await cold.locator(".recording").waitFor();
+    await cold.locator(".recording h1:focus").waitFor();
     await cold.locator(".brand").tap();
     await cold.locator(".device").waitFor();
     await cold.getByRole("button", { name: "Hold", exact: true }).tap();
@@ -276,6 +338,7 @@ async function check(browser, width, height, phone, url) {
     recovery.setDefaultTimeout(8000);
     await recovery.goto(url + "grader1/");
     await recovery.locator(".grade-history").waitFor();
+    assert.equal(await recovery.locator("#result-nav select").inputValue(), "grader1");
     await recovery.route("**/assets/Controls-*.js", (route) => route.abort(), { times: 1 });
     await recovery.goto(url + "#/controls");
     await recovery.getByRole("button", { name: "Reload this page" }).click();
