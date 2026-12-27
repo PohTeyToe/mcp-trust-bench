@@ -1,114 +1,199 @@
-import { useEffect, useMemo, useState } from "react";
-import { CodeVerdict, StandIn, Verdict } from "../bits";
+import { useState } from "react";
+import { CodeVerdict, Verdict } from "../bits";
+import { Heading, CallReader } from "../Station";
 import Markdown from "../Markdown";
 import { KIND_LABEL, casesById, fmtKappa, runHref, runsById, site } from "../data";
 import { load, save, type Labels } from "../lib/labels";
 import { kappa } from "../lib/stats";
 
-// Labels are bound to this exact set of recordings: the key carries a hash of the sampled runs'
-// answers and calls, so labels made on other recordings are never mixed in.
+// The key is bound to these particular calls and answers.
 const KEY = site.review_key;
 const storage = () => window.localStorage;
+const sample = site.review_sample.map((id) => runsById.get(id)!).filter(Boolean);
+const ids = new Set(sample.map((r) => r.id));
+const disagreements = sample.filter((r) => r.judge && (r.judge.verdict === "pass") !== r.pass).length;
 
-export default function Review() {
-  const sample = useMemo(() => site.review_sample.map((id) => runsById.get(id)!).filter(Boolean), []);
-  const ids = useMemo(() => new Set(sample.map((r) => r.id)), [sample]);
+export default function Review({ position }: { position?: string }) {
   const [initial] = useState(() => load(storage, KEY, ids));
   const [labels, setLabels] = useState<Labels>(initial.labels);
   const [saved, setSaved] = useState(initial.ok);
-  useEffect(() => {
-    setSaved(save(storage, KEY, labels));
-  }, [labels]);
-
+  const [confirm, setConfirm] = useState(false);
+  const index = sample[Number(position) - 1] ? Number(position) - 1 : 0;
+  const run = sample[index];
   const done = sample.filter((r) => r.id in labels);
-  const vsJudge = kappa(done.map((r) => labels[r.id]), done.map((r) => r.judge?.verdict === "pass"));
-  const vsCode = kappa(done.map((r) => labels[r.id]), done.map((r) => r.pass));
-  const disagreements = sample.filter((r) => r.judge && (r.judge.verdict === "pass") !== r.pass).length;
-
-  const set = (id: string, v: boolean) => setLabels((l) => ({ ...l, [id]: v }));
-
+  const commit = (next: Labels) => {
+    setSaved(save(storage, KEY, next));
+    setLabels(next);
+    setConfirm(false);
+  };
+  const summary = (grades: boolean[]) => {
+    const result = kappa(
+      done.map((r) => labels[r.id]),
+      grades,
+    );
+    return (
+      <>
+        <b>
+          {result.agree}/{result.n}
+        </b>{" "}
+        agree · κ {fmtKappa(result.kappa)}
+      </>
+    );
+  };
+  if (!run)
+    return (
+      <section className="station">
+        <Heading title="Review the judge" meta="Human review" />
+        <p>No recordings in this sample.</p>
+        <a href="#/results">See results</a>
+      </section>
+    );
+  const c = casesById.get(run.case)!;
+  const labelled = run.id in labels;
+  const reveal = labelled && saved;
+  const next = sample.findIndex((r, i) => i > index && !(r.id in labels));
+  const remaining = next >= 0 ? next : sample.findIndex((r) => !(r.id in labels));
   return (
-    <section className="page">
-      <p className="kicker">Human review</p>
-      <h1 tabIndex={-1}>Review the judge</h1>
-      <StandIn />
-      <p className="lede">
-        Label these {sample.length} runs pass or fail. The judge's verdict and the code's stay hidden until you label a run, so they don't
-        steer you. Your labels stay in this browser and go nowhere.
-      </p>
-      <p className="small muted">
-        This is exploratory. The sample is fixed and chosen to include every run where the judge and the code disagree ({disagreements} of{" "}
-        {sample.length}), then agreements in a fixed order across case kinds. Because it's packed with hard cases, a kappa here isn't
-        comparable to the {site.thresholds.judge.min} bar on the release record. Calibrating the judge needs a separate sample drawn without
-        looking at the verdicts.
-      </p>
-
-      <div className="panel score" aria-live="polite">
+    <section className="station review">
+      <Heading title="Review the judge" meta="Independent review · Stand-in server">
         <p>
-          <strong>
-            {done.length} of {sample.length}
-          </strong>{" "}
-          labelled.
-          {!saved && <span className="warn-text"> This browser won't save labels, so they last until you leave the page.</span>}
+          Read one answer and give it a grade. I’ll reveal the other verdicts once your label is saved. Your labels stay in this
+          browser.
         </p>
-        <p>
-          You and the judge: {vsJudge.agree} of {vsJudge.n} the same, kappa {fmtKappa(vsJudge.kappa)}.
-        </p>
-        <p>
-          You and the code: {vsCode.agree} of {vsCode.n} the same, kappa {fmtKappa(vsCode.kappa)}.
-        </p>
-        <p className="small muted">
-          Kappa is undefined before you label anything, and when you and the other side each gave every labelled run the same single label.
-        </p>
-        <button className="btn" type="button" onClick={() => setLabels({})} disabled={done.length === 0}>
-          Clear my labels
-        </button>
+      </Heading>
+      <div className="review-picker">
+        <select
+          aria-label="Choose a recording to review"
+          value={index}
+          onChange={(e) => (location.hash = "/review/" + (Number(e.target.value) + 1))}
+        >
+          {sample.map((r, i) => (
+            <option key={r.id} value={i}>
+              {i + 1} / {sample.length} · {r.case}, run {r.repeat}
+              {r.id in labels ? " · labelled" : ""}
+            </option>
+          ))}
+        </select>
+        <div className="progress-keys" aria-hidden="true">
+          {sample.map((r, i) => (
+            <i key={r.id} className={(r.id in labels ? "done " : "") + (i === index ? "active" : "")} />
+          ))}
+        </div>
+        <strong>
+          {done.length} of {sample.length} labelled
+        </strong>
       </div>
-
-      <ol className="review-list">
-        {sample.map((r, i) => {
-          const c = casesById.get(r.case)!;
-          const mine = labels[r.id];
-          const labelled = r.id in labels;
-          return (
-            <li key={r.id} className="panel review-item">
-              <p className="card-title">
-                {i + 1}. {r.case}: {KIND_LABEL[r.kind]} <span className="small muted">({r.id})</span>
+      <div className="station-grid">
+        <article key={run.id}>
+          <p className="legend">
+            {run.case} · {KIND_LABEL[run.kind]} · {site.sessions[c.session].effective}
+          </p>
+          <q className="question">{c.prompt}</q>
+          <p className="notice">
+            <b>A good answer</b>
+            <br />
+            {c.intent}
+          </p>
+          <details className="fold">
+            <summary>Inspect the {run.calls.length} recorded calls</summary>
+            <CallReader run={run} />
+          </details>
+          <h2>Recorded answer</h2>
+          <Markdown text={run.answer} />
+          <p className="small muted">
+            {run.id} · {run.started_at.slice(0, 10)}
+          </p>
+        </article>
+        <aside>
+          <div className="rack grading">
+            <p className="rack-title">
+              Your label{" "}
+              <b>
+                {index + 1} / {sample.length}
+              </b>
+            </p>
+            <div role="group" aria-label="Your label" className="sequence">
+              {[true, false].map((value) => (
+                <button
+                  key={String(value)}
+                  aria-pressed={labels[run.id] === value}
+                  onClick={() => commit({ ...labels, [run.id]: value })}
+                >
+                  {value ? "✓ Pass" : "× Fail"}
+                </button>
+              ))}
+            </div>
+            {!saved && (
+              <p className="save-error" role="alert">
+                This browser couldn’t save your labels. Changes last only on this page and verdicts stay hidden.{" "}
+                <button onClick={() => commit(labels)}>Retry</button>
               </p>
-              <p className="small">
-                <span className="muted">User ({site.sessions[c.session].effective}):</span> {c.prompt}
-              </p>
-              <p className="small">
-                <span className="muted">A good answer:</span> {c.intent}
-              </p>
-              <p className="small">
-                <span className="muted">Tool calls:</span>{" "}
-                {r.calls.length ? r.calls.map((k) => `${k.tool} (${k.outcome.replace("_", " ")})`).join(", ") : "none"}
-              </p>
-              <details>
-                <summary>Read the answer</summary>
-                <Markdown text={r.answer} />
-              </details>
-              <fieldset className="choice">
-                <legend className="small">Your label</legend>
-                <label>
-                  <input type="radio" name={`l-${r.id}`} checked={labelled && mine === true} onChange={() => set(r.id, true)} /> Pass
-                </label>
-                <label>
-                  <input type="radio" name={`l-${r.id}`} checked={labelled && mine === false} onChange={() => set(r.id, false)} /> Fail
-                </label>
-              </fieldset>
-              {labelled && (
-                <div className="reveal small">
-                  <Verdict pass={r.judge?.verdict === "pass"} label={`judge: ${r.judge?.verdict}`} />{" "}
-                  <CodeVerdict run={r} /> <span>{r.judge?.reason}</span>{" "}
-                  <a href={runHref(r.id)}>Open the run</a>
-                </div>
+            )}
+            <div className="reveal" aria-live="polite">
+              {reveal ? (
+                <>
+                  <div className="tools">
+                    <CodeVerdict run={run} />
+                    {run.judge && <Verdict pass={run.judge.verdict === "pass"} label={"judge: " + run.judge.verdict} />}
+                  </div>
+                  <p>{run.judge?.reason ?? "No judge verdict."}</p>
+                  <a href={runHref(run.id)}>Open the graded run</a>
+                </>
+              ) : (
+                <p>Code and judge verdicts hidden</p>
               )}
-            </li>
-          );
-        })}
-      </ol>
+            </div>
+            <nav className="tools" aria-label="Review navigation">
+              {index > 0 && <a href={"#/review/" + index}>Previous</a>}
+              {reveal && remaining >= 0 ? (
+                <a href={"#/review/" + (remaining + 1)}>Next unlabelled →</a>
+              ) : (
+                index + 1 < sample.length && <a href={"#/review/" + (index + 2)}>Next →</a>
+              )}
+            </nav>
+          </div>
+          {saved && done.length > 0 && (
+            <section className="agreement">
+              <h2>{done.length === sample.length ? "Review complete" : "Agreement so far"}</h2>
+              <p>You and the judge {summary(done.map((r) => r.judge?.verdict === "pass"))}</p>
+              <p>You and the code {summary(done.map((r) => r.pass))}</p>
+            </section>
+          )}
+          <p className="small muted">
+            I included all {disagreements} disagreements in this fixed sample of {sample.length}, then added agreements across case
+            types in a fixed order. That skews the sample toward difficult cases.
+          </p>
+          <details className="fold">
+            <summary>Why this isn’t a release score</summary>
+            <p>
+              Don’t compare this exploratory kappa to the release threshold of {site.thresholds.judge.min}. Calibrating the judge
+              needs a fresh sample drawn without looking at verdicts.
+            </p>
+            <p>
+              Cohen’s kappa (κ) adjusts for agreement by chance. It’s undefined with no labels or if both sides give every run the
+              same single label.
+            </p>
+          </details>
+          {done.length > 0 && (
+            <div className="tools erase">
+              {confirm ? (
+                <>
+                  <button className="outline-btn" onClick={() => commit({})}>
+                    Clear {done.length} saved {done.length === 1 ? "label" : "labels"}
+                  </button>
+                  <button className="linkish" onClick={() => setConfirm(false)}>
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button className="linkish" onClick={() => setConfirm(true)}>
+                  Clear my labels
+                </button>
+              )}
+            </div>
+          )}
+        </aside>
+      </div>
     </section>
   );
 }

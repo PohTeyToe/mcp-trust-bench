@@ -111,7 +111,7 @@ export default function App() {
         {page === "controls" && <Controls />}
         {page === "results" && <Results section={route.arg} />}
         {page === "run" && <RunView id={route.arg} />}
-        {page === "review" && <Review />}
+        {page === "review" && <Review position={route.arg} />}
         {page === "record" && <Record />}
         {!known && (
           <section className="page">
