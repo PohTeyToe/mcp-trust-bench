@@ -1,3 +1,4 @@
+import { useRef, type MouseEvent } from "react";
 import { Icon, Mark } from "../Instrument";
 import { versionLabel, type Run } from "../data";
 import { firstStop, type Decision } from "../lib/gate";
@@ -100,6 +101,15 @@ interface Props {
 }
 
 export function Device({ run, decisions, held, onHold, onApprove, onReset, onTrace, onRules, onUndo, comparison }: Props) {
+  // The key changes jobs in place. Ignore the second half of a pointer double tap,
+  // including touch browsers that report both clicks with detail 1.
+  const lastPress = useRef<{ key: HTMLButtonElement; time: number } | null>(null);
+  const press = (action: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
+    const last = lastPress.current;
+    if (event.detail && last?.key === event.currentTarget && (event.detail > 1 || event.timeStamp - last.time < 400)) return;
+    lastPress.current = event.detail ? { key: event.currentTarget, time: event.timeStamp } : null;
+    action();
+  };
   const stop = firstStop(decisions);
   const canApprove = decisions[stop]?.action === "hold";
   const approved = decisions.map((d) => !!d.approved).lastIndexOf(true);
@@ -166,8 +176,13 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
             </div>
           </div>
         </div>
-        <div className="keys">
-          <button className="key black" onClick={canApprove ? (held ? onTrace : onHold) : onTrace}>
+        <div
+          className="keys"
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && event.repeat) event.preventDefault();
+          }}
+        >
+          <button className="key black" onClick={press(canApprove && !held ? onHold : onTrace)}>
             <span>
               {canApprove && !held ? (
                 <>
@@ -184,7 +199,7 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
           </button>
           <button
             className="key white"
-            onClick={canApprove ? () => onApprove(stop) : comparison ? comparison.open : approved >= 0 ? onUndo : onRules}
+            onClick={press(canApprove ? () => onApprove(stop) : comparison ? comparison.open : approved >= 0 ? onUndo : onRules)}
           >
             <span>
               {canApprove ? (
@@ -214,7 +229,10 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
             className="reset"
             aria-label="Reset replay"
             title="Return to the first recording and default rules"
-            onClick={onReset}
+            onClick={() => {
+              lastPress.current = null;
+              onReset();
+            }}
           >
             <span>
               <Icon name="reset" />

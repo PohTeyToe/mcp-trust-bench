@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
 import { Icon, Mark } from "./Instrument";
@@ -25,7 +25,6 @@ class PageBoundary extends Component<{ children: ReactNode; path: string }, { fa
     return (
       <section className="station missing" role="alert">
         <h1 tabIndex={-1}>This page couldn’t load.</h1>
-        <p>Check your connection and try again.</p>
         <div className="tools">
           <button className="outline-btn" onClick={() => location.reload()}>
             Reload this page
@@ -65,12 +64,21 @@ function routeFromLocation(): Route {
   return parse(path);
 }
 
+// Mount inside Suspense so the new heading exists even on a cold route.
+function RouteFocus({ route }: { route: Route }) {
+  useLayoutEffect(() => {
+    if (route.page === "results" && route.arg) return;
+    window.scrollTo(0, 0);
+    document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+  }, [route]);
+  return null;
+}
+
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromLocation);
   const [menu, setMenu] = useState(false);
   const menuKey = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
-  const first = useRef(true);
 
   useEffect(() => {
     const on = () => setRoute(routeFromLocation());
@@ -81,14 +89,6 @@ export default function App() {
   useEffect(() => {
     setMenu(false);
     document.title = (route.known && TITLES[route.page]) || `Not found · ${TITLE}`;
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (route.page === "results" && route.arg) return; // Results scrolls to the section itself
-    window.scrollTo(0, 0);
-    // A route may still be loading. Keep keyboard focus in the new main landmark.
-    (main.current?.querySelector("h1") ?? main.current)?.focus({ preventScroll: true });
   }, [route.page, route.arg, route.known]);
 
   const known = route.known;
@@ -177,6 +177,7 @@ export default function App() {
             {page === "review" && <Review position={route.arg} />}
             {page === "record" && <Record version={route.arg} />}
             {!known && <Missing />}
+            <RouteFocus route={route} />
           </Suspense>
         </PageBoundary>
       </main>

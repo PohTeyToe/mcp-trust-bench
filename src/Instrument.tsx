@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 const symbols = {
   reset: <path d="M3 4v6h6M3.6 10a8.5 8.5 0 1 1 .6 6" />,
@@ -48,19 +48,46 @@ export function Mark() {
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  const id = useId();
+  const dismiss = useEffectEvent(onClose);
+  useLayoutEffect(() => {
     const el = ref.current!;
+    const opener = document.activeElement;
+    const url = location.href;
+    // Keep Back local to the sheet. A link out replaces this extra history
+    // entry, so returning from a run doesn't leave an invisible extra step.
+    if (history.state?.benchSheet !== id) history.pushState({ benchSheet: id }, "");
+    const back = () => {
+      if (history.state?.benchSheet !== id) dismiss();
+    };
+    window.addEventListener("popstate", back);
     el.showModal();
-    return () => el.close();
-  }, []);
+    return () => {
+      window.removeEventListener("popstate", back);
+      el.close();
+      if (opener instanceof HTMLElement && opener.isConnected && location.href === url) opener.focus({ preventScroll: true });
+      // A Strict Mode effect cleanup can leave the same dialog mounted.
+      queueMicrotask(() => {
+        if (!el.isConnected && location.href === url && history.state?.benchSheet === id) history.back();
+      });
+    };
+  }, [id]);
   return (
     <dialog
       ref={ref}
       className="sheet"
       aria-labelledby="sheet-title"
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
+        const link = e.target instanceof Element && e.target.closest<HTMLAnchorElement>('a[href^="#/"]');
+        if (link && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          location.replace(link.href);
+        }
       }}
     >
       <div>

@@ -1,4 +1,4 @@
-import { lazy, useMemo, useRef, useState } from "react";
+import { lazy, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabel, type Run } from "../data";
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
@@ -151,14 +151,20 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     );
   }, [run, consent, policy]);
 
+  const [pickCount, setPickCount] = useState(0);
+  useLayoutEffect(() => {
+    if (!pickCount) return;
+    // The dialog must have released its focus trap before this heading can take focus.
+    top.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [pickCount]);
   const loadRun = (id: string, scroll = false) => {
     setRunId(id);
     setApproved({ run: id, calls: new Set() });
     setHeld(false);
     if (scroll) {
       setSheet(null);
-      window.scrollTo({ top: 0 });
-      top.current?.focus({ preventScroll: true });
+      setPickCount((n) => n + 1);
     }
   };
   const toggle = (k: keyof Policy) => {
