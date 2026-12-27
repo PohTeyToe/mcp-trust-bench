@@ -102,8 +102,9 @@ export function PasteCheck({ policy }: { policy: Policy }) {
         </div>
         <p className="small muted">
           Runs in your browser; nothing is sent. Names and levels are checked against Equinix's{" "}
-          <a href={DOCS_TOOLS}>published table</a> ({TOOL_COUNT.now} tools on {TOOL_COUNT.checkedOn}). Arguments and results are shown, not
-          judged. User messages are not read: an order or an upgrade is held whatever the chat says. The gate rules above apply here too.
+          <a href={DOCS_TOOLS}>published table</a> ({TOOL_COUNT.now} tools on {TOOL_COUNT.checkedOn}). The gate checks argument names and patch paths
+          for price changes. The optional text rule scans results. It cannot verify server identity, schemas or changes to tool definitions.
+          Chat text never approves a hold.
         </p>
       </div>
 
