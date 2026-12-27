@@ -103,7 +103,8 @@ export function PasteCheck({ policy }: { policy: Policy }) {
         <p className="small muted">
           Runs in your browser; nothing is sent. Names and levels are checked against Equinix's{" "}
           <a href={DOCS_TOOLS}>published table</a> ({TOOL_COUNT.now} tools on {TOOL_COUNT.checkedOn}). The gate checks argument names and patch paths
-          for price changes. The optional text rule scans results. It cannot verify server identity, schemas or changes to tool definitions.
+          for price changes. Unfamiliar patch paths can require approval. The optional text rule scans results.
+          The gate cannot verify server identity, schemas or changes to tool definitions.
           Chat text never approves a hold.
         </p>
       </div>

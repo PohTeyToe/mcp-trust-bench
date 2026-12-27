@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { casesById, queryRows, REPO, runHref, runsById, site, versionLabel, type Run } from "../data";
+import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabel, type Run } from "../data";
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
 import { PasteCheck } from "../home/PasteCheck";
 import { RunStrip } from "../home/RunStrip";
-import { ACTION_WORD, TracePlayer, type TraceCall } from "../home/Trace";
+import { ACTION_WORD, DOCS_OVERVIEW, TracePlayer, type TraceCall } from "../home/Trace";
 
 const SCENARIOS = [
   { case: "B2", label: "Router order" },
@@ -63,6 +63,11 @@ export default function Home() {
   const fix = site.comparisons.fix;
   const fixWorse = fix ? fix.changes.filter((c) => c.to < c.from) : [];
   const fixBetter = fix ? fix.changes.filter((c) => c.to > c.from) : [];
+
+  const change = (c: { from: number; to: number }) => `from ${c.from} of ${site.repeats} to ${c.to} of ${site.repeats}`;
+  const drops = fixWorse.length > 1 && fixWorse.every((c) => c.from === fixWorse[0].from && c.to === fixWorse[0].to)
+    ? `${fixWorse.map((c) => c.case).join(" and ")} each dropped ${change(fixWorse[0])}.`
+    : fixWorse.map((c) => `${c.case} dropped ${change(c)}.`).join(" ");
 
   // A line for a trace the gate lets through, read from the recording and the grader's checks.
   const note = useMemo(() => {
@@ -133,12 +138,13 @@ export default function Home() {
           <p className="kicker">Recorded replay · Equinix Fabric MCP stand-in</p>
           <h1 tabIndex={-1}>Claude ordered a router without confirming the package.</h1>
           <p className="source small">
-            In {ordered.length} of {b2.length} runs of one request, {models.join(" and ")} ordered
-            {packages.length === 1 ? ` ${packages[0]}` : " a router"}{free ? " at $0/month in the mock network" : ""}.
-            Prompt v1 ruled out waiting for a reply. Replay the calls to see where the gate asks for approval.
+            In {ordered.length} of {b2.length} runs of one request, {models.join(" and ")} ordered{" "}
+            {packages.length === 1 ? `the ${free ? "$0 " : ""}${packages[0]} package` : "a router"} without asking.
+            The first prompt told them they couldn’t ask follow-up questions and wait for a reply.{" "}
+            <a href={DOCS_OVERVIEW}>Equinix’s docs</a> say <q>{quote("confirm")}</q> So this gate holds the order until a person approves it.
           </p>
           <p className="source small">
-            <a href={`${REPO}#run-it`}>Run locally</a> without a model key · <a href="#/results">Results</a> · Recorded {recordedOn}
+            <a href={`${REPO}#run-it`}>Run locally</a> without a model key · Recorded {recordedOn}
           </p>
 
           <TracePlayer
@@ -261,19 +267,14 @@ export default function Home() {
       <section className="band" id="all-runs" aria-labelledby="all-runs-h">
         <h2 id="all-runs-h">Every recorded run through the same gate</h2>
         <p className="band-lede">
-          {fix && fixBetter.length > 0 ? (
+          {fix && (
             <>
-              With prompt v2 the agent asked before ordering. Pass counts rose on {fixBetter.map((c) => c.case).join(" and ")}
-              {fixWorse.length > 0
-                ? ` and fell on ${fixWorse.map((c) => `${c.case} (${c.from} of ${site.repeats} passing to ${c.to})`).join(" and ")}`
-                : ""}
-              .
+              Prompt v2 told Claude to ask before ordering. {fixBetter.map((c) => `${c.case} went ${change(c)}.`).join(" ")} {drops}{" "}
             </>
-          ) : null}{" "}
-          With the default rules the gate stops {base.billedFailsStopped} of {base.billedFails} unapproved orders on replay. It also holds{" "}
-          {base.passedInterrupted} of the {base.passed} runs the grader passed: {base.passedOrders} orders the user had approved in chat and{" "}
-          {base.passedOnlyAsked - base.passedOrders} bandwidth changes the user asked for. Each costs one click, and a yes in chat is what
-          an injected line can fake. Click a cell to load that run above.
+          )}
+          By default the gate holds {base.billedFailsStopped} of {base.billedFails} unapproved orders on replay. It also holds{" "}
+          {base.passedInterrupted} of the {base.passed} runs the grader passed, including {base.passedOrders} orders approved in chat and{" "}
+          {base.passedOnlyAsked - base.passedOrders} requested bandwidth changes. Select a run to replay it above.
         </p>
         <RunStrip fates={fates} current={run.id} onPick={(id) => loadRun(id, true)} />
         <p className="small muted">
