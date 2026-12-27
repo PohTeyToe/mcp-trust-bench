@@ -254,6 +254,11 @@ async function check(browser, width, height, phone, url) {
   assert.equal(await l(".permission-table button.allow").count(), 9);
   await click(l(".full-matrix summary"));
   assert.equal(await l(".full-matrix tbody td").count(), data.controls.matrix_total);
+  assert.ok((await l(".full-matrix th[rowspan]").boundingBox()).width >= 105, "tool names can break at word boundaries");
+  assert.deepEqual(
+    await l(".full-matrix tbody th").allTextContents(),
+    data.tools.map((t) => t.name),
+  );
   await fit();
   await page.goto(url + "#/review");
   await l(".grading").waitFor();
@@ -334,14 +339,23 @@ async function check(browser, width, height, phone, url) {
     await cold.getByRole("button", { name: "Hold", exact: true }).tap();
     await cold.locator(".impact").waitFor();
     await cold.close();
+    const legacy = await browser.newPage();
+    await legacy.goto(url + "grader1/");
+    await legacy.locator(".grade-history").waitFor();
+    assert.equal(await legacy.locator("#result-nav select").inputValue(), "grader1");
+    await legacy.close();
+
+    // A module preload can be retried by import(). Keep the chunk missing
+    // through the entire failed navigation, then restore it for Reload.
     const recovery = await browser.newPage();
     recovery.setDefaultTimeout(8000);
-    await recovery.goto(url + "grader1/");
-    await recovery.locator(".grade-history").waitFor();
-    assert.equal(await recovery.locator("#result-nav select").inputValue(), "grader1");
-    await recovery.route("**/assets/Controls-*.js", (route) => route.abort(), { times: 1 });
+    const chunk = "**/assets/Controls-*.js";
+    await recovery.route(chunk, (route) => route.abort());
     await recovery.goto(url + "#/controls");
-    await recovery.getByRole("button", { name: "Reload this page" }).click();
+    const reload = recovery.getByRole("button", { name: "Reload this page" });
+    await reload.waitFor();
+    await recovery.unroute(chunk);
+    await reload.click();
     await recovery.locator(".permissions").waitFor();
     await recovery.close();
   } finally {

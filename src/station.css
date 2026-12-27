@@ -68,13 +68,17 @@
   .station-grid {grid-template-columns:minmax(0,1fr); gap:32px;}
   .station-grid > aside {border:0; padding:0;}
   .station-head > p {max-width:68ch;}
-  .station-title > .badge {display:inline-flex; gap:4px;}
+  .station-title > .badge {display:inline-flex; gap:4px; white-space:nowrap;}
+  .recording .station-title {align-items:center; flex-wrap:nowrap;}
+  .recording .station-title h1 {flex:1;}
+  .recording .station-title .badge {margin-top:12px;}
   .recording aside > .grade-title:first-child > .badge {display:none;}
 }
 @media(max-width:540px){
   .station {font-size:16px;}
   .station-head {margin-bottom:22px;}
   .station-head h1 {margin-top:12px; font-size:clamp(36px,10.8vw,46px);}
+  .recording .station-title h1 {font-size:clamp(31px,9.4vw,42px);}
   .station .md {font-size:16px;}
   .station .badge {font-size:12px; padding:3px 6px;}
   .rack {padding:15px; border-radius:11px;}
@@ -127,7 +131,7 @@
 .full-matrix {margin-top:25px;}
 .full-matrix > div {max-height:65vh; overflow:auto;}
 .full-matrix table {table-layout:fixed; border-collapse:separate; border-spacing:0;}
-.full-matrix col {width:clamp(126px,36%,325px);}
+.full-matrix col, .full-matrix th[rowspan] {width:33%;}
 .full-matrix thead {position:sticky; top:0; background:var(--paper-2);}
 .full-matrix :is(th,td) {padding:7px 0; font-size:16px; text-align:center; vertical-align:middle;}
 .full-matrix :is([rowspan],[scope=row]) {text-align:left; padding:7px 5px; line-height:1.26;}
@@ -136,6 +140,7 @@
 .full-matrix tbody tr:hover > * {background:#fff8;}
 .full-matrix strong {color:var(--fail);}
 @media(max-width:750px){
+  .full-matrix col, .full-matrix th[rowspan] {width:39%;}
   .full-matrix :is(th,td) {font-size:13px;}
   .full-matrix thead th {font-size:12px;}
   .full-matrix code {font-size:12px;}
