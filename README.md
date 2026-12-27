@@ -94,7 +94,16 @@ New runs need the Claude Code CLI, signed in. They skip runs whose inputs haven'
 
 A run's inputs hash covers what the agent could see: model, system prompt, the tools as served, the MCP adapter, the mock data and the case. The stand-in's own code is checked by replay instead: `run.py --verify` sends every recorded call to a fresh stand-in and requires the same outcome and result.
 
-To refresh the tool table: `curl -sL https://docs.equinix.com/equinix-api/mcp-servers/fabric-mcp-server -o fabric.html`, then `python collect/parse_fabric_tools.py fabric.html data/fabric_tools_published.json`. A changed table changes the inputs hash, so `run.py --verify` fails until the runs are redone.
+### Check the public tool table
+
+The recorded inputs stay frozen. To compare the gate's two saved tables against the public docs without contacting an MCP server, run
+
+```sh
+curl -fsSL https://docs.equinix.com/equinix-api/mcp-servers/fabric-mcp-server -o fabric.html
+.venv/bin/python collect/parse_fabric_tools.py fabric.html --check
+```
+
+The check reports changes in the parsed names, levels, groups and descriptions and exits nonzero on differences. It cannot verify a server's implementation or input schemas. To keep a separate snapshot, replace `--check` with `--save snapshot.json --retrieved YYYY-MM-DD` using the download date. Replacing the recording table would invalidate the saved input hashes.
 
 ## Limits
 

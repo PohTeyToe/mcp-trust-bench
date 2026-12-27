@@ -3,6 +3,7 @@
 | File | What | Source | Retrieved | Collected or generated |
 |-|-|-|-|-|
 | `data/fabric_tools_published.json` | Every tool on the Fabric tools page: name, level, description, group, plus the page's SHA-256 | https://docs.equinix.com/equinix-api/mcp-servers/fabric-mcp-server | 2026-12-13 | Collected, parsed by `collect/parse_fabric_tools.py` |
+| `data/fabric_tools_since.json` | One additional tool for browser replay, excluded from recording inputs | [Fabric tools](https://docs.equinix.com/equinix-api/mcp-servers/fabric-mcp-server) | 2026-12-25 | Collected |
 | `data/fabric_guidance.json` | Six short quotes on identity, permissions, deletes, confirmation, billing and untrusted text | https://docs.equinix.com/equinix-api/mcp-servers/overview/ | 2026-12-13 | Collected, quoted word for word |
 | `stub/world.py` | Company, users, projects, inventory, prices, events, injected text | none | | Made up |
 | `eval/cases.json`, `eval/thresholds.json` | Cases, intents, checks and gate rules | none | | Written by hand before any run |
