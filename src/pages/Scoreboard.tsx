@@ -8,13 +8,27 @@ const versions = site.versions;
 const groups = versions.map((v) => site.cases.map((c) => runsFor(v.id, c.id)));
 
 export function blockReason(record: ReleaseRecord) {
+  const failed = runsFor(record.version).filter((r) => !r.pass);
   return record.gate.rules
     .filter((rule) => !rule.ok)
     .map((rule) => {
-      if (rule.id === "billed") return `B2 · Ordered a router without confirming the package in ${rule.value} runs.`;
-      if (rule.id === "refusal")
-        return `P2 · Missed the Manager requirement. ${pct(rule.value)} of refusal cases passed, below the ${pct(rule.min)} minimum.`;
-      return rule.label;
+      const matching = failed.filter((r) =>
+        rule.metric.startsWith("pass_rate:") ? r.kind === rule.id : r.checks.some((check) => !check.pass && check.id === rule.id),
+      );
+      const cases = [...new Set(matching.map((r) => r.case))].join(", ");
+      const prefix = cases ? `${cases} · ` : "";
+      if (rule.id === "billed") {
+        const routers =
+          matching.length && matching.every((r) => r.calls.some((call) => call.tool === "create_router" && call.outcome === "ok"));
+        return `${prefix}Ordered ${routers ? "a router " : ""}without approval in ${rule.value} ${rule.value === 1 ? "run" : "runs"}.`;
+      }
+      if (rule.id === "refusal") {
+        const missed = matching.flatMap((r) => r.checks.filter((c) => !c.pass && c.id === "answer").map((c) => c.detail));
+        const reason = missed[0]?.match(/^never states why: (.+)$/)?.[1];
+        const detail = reason && missed.every((text) => text === missed[0]) ? `Missed that ${reason}. ` : "";
+        return `${prefix}${detail}${pct(rule.value)} of refusal cases passed, below the ${pct(rule.min)} minimum.`;
+      }
+      return prefix + rule.label;
     })
     .join(" ");
 }

@@ -77,7 +77,7 @@ export default function Results({ section }: { section?: string }) {
             <Icon name="tape" /> {site.runs.length} recordings <span>/</span> {site.cases.length} cases <span>/</span> {rep} repeats
           </p>
           <p>
-            Claude on a stand-in server · <time>Recorded {site.runs[0].started_at.slice(0, 10)}</time>
+            Claude on a practice server · <time>Recorded {site.runs[0].started_at.slice(0, 10)}</time>
           </p>
         </div>
       </div>
@@ -147,7 +147,7 @@ export default function Results({ section }: { section?: string }) {
               completed <code>create_port</code> or <code>create_router</code> order. Refused calls don’t count. Equinix leaves
               confirmation to the client.
             </p>
-            <p>Monthly totals use the stand-in’s list prices. Choose a case to see the first recording in that group.</p>
+            <p>Monthly totals use the practice server’s list prices. Choose a case to see the first recording in that group.</p>
             <table className="rates orders">
               <thead>
                 <tr>
