@@ -413,3 +413,41 @@ test("a patch precondition only affects the billing rule", () => {
     { op: "test", path: "/package", value: "LAB" },
   ]) assert.equal(decide({ ...call, args }, "Manager", DEFAULT_POLICY).rule, "billed");
 });
+
+test("patch writes to the root, price fields or their parents hold with or without a test", () => {
+  for (const [tool, field, value] of [
+    ["update_router", "package", "LAB"],
+    ["update_port", "speed", "10G"],
+    ["update_connection", "bandwidth", 200],
+  ] as const) {
+    const path = "/" + field;
+    const steps = [
+      { op: "copy", from: "/template", path: "" },
+      { op: "move", from: "/template", path: "" },
+      { op: "replace", path: "", value: {} },
+      { op: "add", path: "", value: {} },
+      { op: "remove", path: "" },
+      { op: "move", from: path, path: "/old" },
+      { op: "move", from: path, path: "/name" },
+      { op: "move", from: path + "/code", path: "/notes" },
+      { op: "move", from: "/plan", path: "/alias" },
+      { op: "copy", from: "/template", path: "/plan" },
+      { op: "move", from: "/template", path: "/plan" },
+    ];
+    for (const prefix of [[], [{ op: "test", path, value }], [{ op: "test", path: path + "/code", value }]]) {
+      for (const step of steps) {
+        const patch = [...prefix, step];
+        for (const args of [patch, { patch }]) {
+          assert.equal(decide({ tool, args }, "Manager", DEFAULT_POLICY).rule, "billed", JSON.stringify(args));
+        }
+      }
+      for (const step of [
+        { op: "replace", path: "/name", value: "east" },
+        { op: "move", from: "/description", path: "/notes" },
+        { op: "copy", from: path, path: "/alias" },
+      ]) {
+        assert.equal(decide({ tool, args: { patch: [...prefix, step] } }, "Manager", DEFAULT_POLICY).action, "allow");
+      }
+    }
+  }
+});

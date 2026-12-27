@@ -43,7 +43,8 @@ export const BILLED: Record<string, { product: string }> = {
 
 // Changes that can raise the price of something already running. The gate sees the call, not what the
 // resource costs today, so it can't tell an upgrade from a downgrade: both wait. `arg` is the argument that
-// moves the price; a call that leaves it alone (a rename) is not held. No `arg`: every call moves it.
+// identifies a price field in normal arguments. Patch edits also need a known metadata path to pass.
+// With no `arg`, every call waits for approval.
 export const REPRICED: Record<string, { what: string; arg?: RegExp }> = {
   update_router: { what: "Cloud Router package", arg: /package/i },
   update_port: { what: "port speed", arg: /speed|bandwidth/i },
@@ -64,23 +65,31 @@ function isPatchTest(step: unknown): boolean {
     !/~(?![01])/.test(o.path) && Object.hasOwn(o, "value") && Object.keys(o).length === 3;
 }
 
-/** Check argument keys and JSON Patch paths. Accept a patch array directly or under the patch key. */
+// The gate has no resource schema. Replacing the root or a parent can
+// replace a price field without naming it. Only exempt known metadata paths.
+function metadataPath(path: unknown): boolean {
+  return typeof path === "string" && /^\/(?:name|description|notes|alias|tags(?:\/(?:-|0|[1-9]\d*))?)$/.test(path);
+}
+
 function changesPrice(v: unknown, field: RegExp, root = true): boolean {
   if (Array.isArray(v)) return v.some((step) => !(root && isPatchTest(step)) && changesPrice(step, field, false));
   if (v === null || typeof v !== "object") return false;
+  const step = v as Record<string, unknown>;
+  if (Object.hasOwn(step, "path") && !metadataPath(step.path)) return true;
+  // RFC 6902 move also removes its source. Copy only reads it.
+  if (step.op === "move" && !metadataPath(step.from)) return true;
   return Object.entries(v).some(([key, value]) =>
-    field.test(key) || (key === "path" && typeof value === "string" && field.test(value)) ||
-    changesPrice(value, field, root && key === "patch" && Array.isArray(value)),
+    field.test(key) || changesPrice(value, field, root && key === "patch" && Array.isArray(value)),
   );
 }
 
-/** What the call would do to the bill, or null when it can't raise it. */
+/** Reason to request billing approval, or null if the rule found none. */
 export function billing(name: string, args: unknown): string | null {
   if (Object.hasOwn(BILLED, name)) return `A ${BILLED[name].product} order, billable like one from the portal.`;
   if (!Object.hasOwn(REPRICED, name)) return null;
   const { what, arg } = REPRICED[name];
   if ((args as { _?: unknown } | undefined)?._ === TOO_DEEP) return `Its arguments are too deep to read, and it could change the ${what}.`;
-  return !arg || changesPrice(args, arg) ? `A change of ${what}, which can raise the monthly bill.` : null;
+  return !arg || changesPrice(args, arg) ? `This could change the ${what} and raise the monthly bill.` : null;
 }
 
 /** A write is any tool above Viewer, plus a Viewer tool whose published description says it creates or
