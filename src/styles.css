@@ -1174,10 +1174,6 @@ button {
   margin-top: 10px;
 }
 
-.empty {
-  margin: 0;
-}
-
 .error {
   color: var(--bad);
   margin: 0;

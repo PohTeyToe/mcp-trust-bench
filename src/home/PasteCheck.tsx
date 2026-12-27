@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { decideTrace, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
+import { Icon, Readout } from "../Instrument";
 import { parseLog } from "../lib/parseLog";
 import { ACTION_WORD, DOCS_TOOLS, GateCard, TraceRow, type TraceCall } from "./Trace";
 
@@ -92,6 +93,7 @@ const SAMPLE_CLAUDE = [
   .join("\n");
 
 export default function PasteCheck({ policy }: { policy: Policy }) {
+  const field = useRef<HTMLTextAreaElement>(null);
   const [log, setLog] = useState("");
   const [ceiling, setCeiling] = useState<Level>("Manager");
   const [consent, setConsent] = useState<Level>("Manager");
@@ -127,6 +129,9 @@ export default function PasteCheck({ policy }: { policy: Policy }) {
         <label className="field">
           <span className="small">Tool-call log (JSON or JSON lines)</span>
           <textarea
+            ref={field}
+            aria-invalid={!!parsed?.error}
+            aria-describedby={parsed?.error ? "log-error" : undefined}
             value={log}
             rows={7}
             autoComplete="off"
@@ -172,18 +177,31 @@ export default function PasteCheck({ policy }: { policy: Policy }) {
 
       <div className="paste-out">
         {!parsed && (
-          <div className="empty">
-            <span className="legend">No log loaded</span>
-            <h2>Which calls need approval?</h2>
-            <p>Try a made-up sample or paste JSON. Each recorded call will appear here with the gate’s decision.</p>
-          </div>
+          <Readout
+            title="Which calls need approval?"
+            action={
+              <button onClick={() => load("rpc", SAMPLE_RPC)}>
+                Try a sample <Icon name="arrow" />
+              </button>
+            }
+          >
+            <p>Paste JSON or try a made-up log. I’ll show the gate’s decision for each call.</p>
+          </Readout>
         )}
         {parsed?.error && (
-          <div className="log-error" role="alert">
-            <span className="legend">Couldn’t read the log</span>
+          <Readout
+            error
+            title="Couldn’t read the log"
+            id="log-error"
+            action={
+              <button onClick={() => field.current?.focus()}>
+                Edit log <Icon name="arrow" />
+              </button>
+            }
+          >
             <p className="error">{parsed.error}</p>
             <p>Use a JSON array or one object per line. Both samples show a supported format.</p>
-          </div>
+          </Readout>
         )}
         <div role="status" aria-atomic="true">
           {parsed && !parsed.error && (

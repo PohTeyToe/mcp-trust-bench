@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
-import { Icon, Mark } from "./Instrument";
+import { Icon, Mark, Readout } from "./Instrument";
 import Home from "./pages/Home";
 
 const Missing = lazy(() => import("./Station").then((module) => ({ default: module.Missing })));
@@ -22,14 +22,21 @@ class PageBoundary extends Component<{ children: ReactNode; path: string }, { fa
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <section className="station missing" role="alert">
-        <h1 tabIndex={-1}>This page couldn’t load.</h1>
-        <div className="tools">
-          <button className="outline-btn" onClick={() => location.reload()}>
-            Reload this page
-          </button>
-          <a href="#/">Back to replay</a>
-        </div>
+      <section className="station missing">
+        <Readout
+          page
+          error
+          title="This page couldn’t load."
+          action={
+            <>
+              <button onClick={() => location.reload()}>
+                <Icon name="reset" />
+                Reload this page
+              </button>
+              <a href="#/">Back to replay</a>
+            </>
+          }
+        />
       </section>
     );
   }

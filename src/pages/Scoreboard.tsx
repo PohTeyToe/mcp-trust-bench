@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Dots, Sql } from "../bits";
 import { casesById, KIND_LABEL, runsFor, site, type Rate, type ReleaseRecord, pct } from "../data";
 import { wilson } from "../lib/stats";
-import { Icon, Sheet } from "../Instrument";
+import { Icon, Readout, Sheet } from "../Instrument";
 import "../results.css";
 
 const versions = site.versions;
@@ -275,20 +275,25 @@ export function CaseList() {
           ))}
         </select>
       </div>
-      <p className="muted">Each key opens one run. A cross marks a failure.</p>
-      {!filtered.length && (
-        <p role="status">
-          No matching cases.{" "}
-          <button
-            className="linkish"
-            onClick={() => {
-              setQuery("");
-              setKind("all");
-            }}
-          >
-            Clear filters
-          </button>
-        </p>
+      {filtered.length ? (
+        <p className="muted">Each key opens one run. A cross marks a failure.</p>
+      ) : (
+        <Readout
+          title="No matching cases"
+          action={
+            <button
+              onClick={() => {
+                setQuery("");
+                setKind("all");
+                document.querySelector<HTMLInputElement>(".case-filter input")?.focus();
+              }}
+            >
+              Clear filters <Icon name="reset" />
+            </button>
+          }
+        >
+          <p>Try a different case number or phrase.</p>
+        </Readout>
       )}
       <div className="case-list">
         {(expanded ? filtered : filtered.slice(0, 7)).map((c) => (

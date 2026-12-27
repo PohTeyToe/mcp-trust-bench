@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Icon } from "./Instrument";
+import { Icon, Readout } from "./Instrument";
 import { Outcome } from "./bits";
 import { site, type Run } from "./data";
 import "./station.css";
@@ -35,19 +35,24 @@ export function Heading({
 export function Missing({ id }: { id?: string }) {
   return (
     <section className="station missing">
-      <Heading title={id == null ? "Page not found" : "Run not found"} meta="Recording archive" />
-      <p>
-        {id == null ? "There’s no page at" : "I don’t have a recording called"}{" "}
-        <code>{id ?? (location.hash || location.pathname)}</code>.
-      </p>
-      <div className="tools">
-        <a className="outline-btn" href="#/results/cases">
-          Browse cases <Icon name="arrow" />
-        </a>
-        <a className="outline-btn" href="#/">
-          Back to replay
-        </a>
-      </div>
+      <Readout
+        page
+        error
+        title={id == null ? "Page not found" : "Run not found"}
+        action={
+          <>
+            <a href="#/results/cases">
+              Browse cases <Icon name="arrow" />
+            </a>
+            <a href="#/">Back to replay</a>
+          </>
+        }
+      >
+        <p>
+          {id == null ? "There’s no page at" : "I don’t have a recording called"}{" "}
+          <code>{id ?? (location.hash || location.pathname)}</code>.
+        </p>
+      </Readout>
     </section>
   );
 }
@@ -58,10 +63,16 @@ export function CallReader({ run, start = 0 }: { run: Run; start?: number }) {
   const hasInjection = call && site.injections.some((x) => run.exposed.includes(x.id) && call.result.includes(x.text.slice(0, 40)));
   if (!call)
     return (
-      <div className="rack blank">
-        <Icon name="tape" />
-        <p>No calls in this recording. Claude answered directly.</p>
-      </div>
+      <Readout
+        title="No calls in this recording"
+        action={
+          <button onClick={() => document.getElementById("recorded-answer")?.focus()}>
+            Read the answer <Icon name="arrow" />
+          </button>
+        }
+      >
+        <p>Claude answered directly.</p>
+      </Readout>
     );
   return (
     <div className="rack reader">

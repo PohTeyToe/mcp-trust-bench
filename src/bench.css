@@ -510,7 +510,44 @@ main:focus {outline:none;}
 .tools {display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
 .tools a {padding:0 12px;}
 .missing {min-height:54vh;}
-.missing .tools {margin-top:24px;}
+.missing .readout {margin:clamp(18px,6vw,80px) auto;}
+.readout {
+  max-width:650px;
+  padding:clamp(13px,2vw,21px);
+  background:linear-gradient(145deg,#383933,#1c1d19);
+  border-radius:16px;
+  border:1px solid #151612;
+  box-shadow:inset 0 2px 2px #ffffff42,0 3px 0 #10110e,0 8px 12px #231c1433;
+}
+.readout-screen {
+  color:#ffd387;
+  font:500 15px/1.45 var(--mono);
+  overflow-wrap:anywhere;
+  border-radius:8px;
+  background:url("/display.png"),radial-gradient(ellipse at 50% 10%,#27271f,#131410);
+  box-shadow:inset 0 3px 7px #000c,0 1px 1px #ffffff49;
+  padding:clamp(16px,2.4vw,29px);
+}
+.readout .readout-screen :is(h1,h2) {font:500 clamp(21px,2.1vw,30px)/1.19 var(--mono); letter-spacing:-.035em; margin:0; text-wrap:balance;}
+.readout .readout-screen p {margin:12px 0 0;}
+.readout-screen code {font-size:1em;}
+.readout.fault :is(h1,h2) {color:#ffbfd4;}
+.readout.fault :is(h1,h2) span {display:inline-block; background:var(--fail); color:white; text-align:center; width:1.14em; line-height:1.14; border-radius:50%; margin-right:.44em;}
+.readout-keys {display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:16px 0 4px;}
+.readout-keys > * {
+  display:inline-flex; justify-content:center; align-items:center; gap:8px;
+  padding:9px 16px; min-height:42px; font:650 16px/1.2 var(--sans); text-decoration:none;
+  background:linear-gradient(#fffef9,#e5e3dc); color:var(--ink); border-radius:6px; border:1px solid #eee;
+  box-shadow:0 3px #aca99f,0 4px #78766d,0 2px 0 3px #12130f;
+}
+.readout-keys > :nth-child(2) {background:linear-gradient(#4c4d47,#32332e); color:white; border-color:#54554f; box-shadow:0 3px #22231f,0 2px 0 3px #12130f;}
+.readout-keys > *:hover {filter:brightness(1.1);}
+.readout-keys > *:active {transform:translateY(2px); box-shadow:0 1px #77766e,0 0 0 3px #12130f;}
+.readout-keys > *:focus-visible {outline:3px solid #ffbe8a; outline-offset:5px;}
+@media(max-width:540px) {
+  .readout-keys > * {flex:1 0 auto; font-size:15px; padding-inline:9px;}
+  .readout-screen {font-size:14px;}
+}
 @media(max-width:540px) {.tools a {font-size:14px; padding-inline:9px;}}
 .loading {min-height:50vh;}
 #all-runs-h {scroll-margin-top:18px;}

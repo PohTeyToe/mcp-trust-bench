@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Readout } from "../Instrument";
 import { CodeVerdict, Verdict } from "../bits";
 import { Heading, CallReader } from "../Station";
 import Markdown from "../Markdown";
@@ -44,8 +45,7 @@ export default function Review({ position }: { position?: string }) {
     return (
       <section className="station">
         <Heading title="Review the judge" meta="Human review" />
-        <p>No recordings in this sample.</p>
-        <a href="#/results">See results</a>
+        <Readout title="No recordings in this sample" action={<a href="#/results">See results</a>} />
       </section>
     );
   const c = casesById.get(run.case)!;
@@ -96,7 +96,9 @@ export default function Review({ position }: { position?: string }) {
             </summary>
             <CallReader run={run} />
           </details>
-          <h2>Recorded answer</h2>
+          <h2 id="recorded-answer" tabIndex={-1}>
+            Recorded answer
+          </h2>
           <Markdown text={run.answer} />
           <p className="small muted">
             {run.id} · {run.started_at.slice(0, 10)}

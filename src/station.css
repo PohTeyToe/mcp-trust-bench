@@ -42,7 +42,7 @@
 .rack-title b {margin-left:auto; font-weight:500; color:#ffd387;}
 .rack :focus-visible {outline-color:#ffba87;}
 .rack a {color:#ffd387;}
-.reader,.blank {margin-top:22px;}
+.reader,.recording .readout {margin-top:22px;}
 .sequence {display:flex; gap:7px; flex-wrap:wrap; margin:16px 0 20px;}
 .sequence button, .grading .sequence label {
   flex:1; padding:7px 8px; border-radius:5px; border:1px solid #171714;
@@ -224,17 +224,17 @@
   box-shadow:inset 0 2px 5px #0009,0 2px 0 #0c0d0b; width:100%; display:block;
 }
 .log textarea::placeholder {color:#cacbc5; font-style:normal;}
-.log textarea:focus-visible {outline:3px solid var(--orange); outline-offset:1px;}
+.log textarea:focus-visible {outline:3px solid var(--accent); outline-offset:2px;}
+.log textarea[aria-invalid=true] {border-color:var(--fail);}
+.log textarea[aria-invalid=true]:focus-visible {outline-color:var(--fail);}
 .log .paste-levels {margin-top:16px; grid-template-columns:1fr 1fr;}
 .log select {width:100%;}
 .log .chip {padding:8px 10px; font-size:14px;}
 .log .chip.on {background:var(--ink); color:var(--bg); border-color:var(--ink);}
 .log .paste-out {padding:clamp(14px,2vw,26px); border-radius:10px;}
-.log .paste-out:has(.empty) {background:transparent; border:1px dashed #9b9c94;}
-.log .empty,.log .log-error {padding:clamp(10px,3vw,44px) 0; max-width:45ch; margin:auto;}
-.log-error .legend,.log .error {color:var(--fail);}
-.log .error {font-size:19px; line-height:1.35; font-weight:540;}
-.log .empty h2 {margin-block:10px;}
+.log .paste-out:has(.readout) {background:transparent; border:0; padding:0; min-height:0;}
+.log .error {color:var(--fail); font-size:18px; line-height:1.35; font-weight:540;}
+.log .fault .error {color:#ffbfd4;}
 .log .tape.static {max-height:65vh; overflow:auto; padding-right:8px;}
 @media(max-width:1040px){
   .log .paste-in {display:contents;}

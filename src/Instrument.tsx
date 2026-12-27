@@ -46,6 +46,38 @@ export function Mark() {
   );
 }
 
+// Shared by page failures and empty panels. Keep the recovery key outside
+// the announcement so a status change never reads out all the controls.
+export function Readout({
+  title,
+  children,
+  action,
+  page,
+  error,
+  id,
+}: {
+  title: string;
+  children?: ReactNode;
+  action: ReactNode;
+  page?: boolean;
+  error?: boolean;
+  id?: string;
+}) {
+  const Title = page ? "h1" : "h2";
+  return (
+    <div className={`readout${error ? " fault" : ""}`}>
+      <div className="readout-screen" id={id} role={error ? "alert" : "status"}>
+        <Title tabIndex={page ? -1 : undefined}>
+          {error && <span aria-hidden="true">× </span>}
+          {title}
+        </Title>
+        {children}
+      </div>
+      <div className="readout-keys">{action}</div>
+    </div>
+  );
+}
+
 export function Sheet({
   title,
   onClose,

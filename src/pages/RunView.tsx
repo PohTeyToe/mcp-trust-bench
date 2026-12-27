@@ -54,7 +54,9 @@ export default function RunView({ id }: { id?: string }) {
               run.calls.findIndex((c) => c.billed),
             )}
           />
-          <h2>Recorded answer</h2>
+          <h2 id="recorded-answer" tabIndex={-1}>
+            Recorded answer
+          </h2>
           <Markdown text={run.answer} />
           <p className="muted small">I formatted the recorded Markdown and left the words unchanged.</p>
           <p className="small muted">
