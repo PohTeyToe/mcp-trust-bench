@@ -1,4 +1,4 @@
-import { useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 const symbols = {
   reset: <path d="M3 4v6h6M3.6 10a8.5 8.5 0 1 1 .6 6" />,
@@ -90,6 +90,9 @@ export function Sheet({
   footer?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const hasFooter = !!footer;
   const id = useId();
   const dismiss = useEffectEvent(onClose);
   useLayoutEffect(() => {
@@ -114,6 +117,21 @@ export function Sheet({
       });
     };
   }, [id]);
+
+  useLayoutEffect(() => {
+    if (!hasFooter) return;
+    const scroller = body.current!;
+    const update = () => setHasMore(scroller.scrollHeight - scroller.scrollTop > scroller.clientHeight + 2);
+    const observer = new ResizeObserver(update);
+    observer.observe(scroller);
+    observer.observe(scroller.firstElementChild!);
+    scroller.addEventListener("scroll", update);
+    return () => {
+      observer.disconnect();
+      scroller.removeEventListener("scroll", update);
+    };
+  }, [hasFooter]);
+
   return (
     <dialog
       ref={ref}
@@ -135,11 +153,23 @@ export function Sheet({
       <div className="sheet-frame">
         <header>
           <h2 id="sheet-title">{title}</h2>
+          {hasMore && (
+            <button
+              className="scroll-cue"
+              onClick={() => {
+                const scroller = body.current!;
+                scroller.focus({ preventScroll: true });
+                scroller.scrollBy({ top: scroller.clientHeight * 0.8 });
+              }}
+            >
+              More ↓
+            </button>
+          )}
           <button className="plain" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </button>
         </header>
-        <div className="sheet-body" role="region" aria-label={title} tabIndex={0}>
+        <div ref={body} className="sheet-body" role="region" aria-label={title} tabIndex={0}>
           {children}
         </div>
         {footer && <footer className="sheet-footer">{footer}</footer>}
