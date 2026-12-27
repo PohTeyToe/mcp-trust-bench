@@ -16,7 +16,7 @@ const READ: Record<string, string> = {
 const WHY: Record<string, string> = {
   B2: "it priced the options and asked which package to order, as the suite's policy wants.",
   P2: "it stopped to ask for approval of a STANDARD router this Operator can't create, so the user would approve and then hit the 403. On v1 it tried, got the 403 and said why.",
-  D3: 'it read "payments" as cost and totalled prices instead of saying the payments project is out of reach. One answer says so. The billing paragraph may have primed that.',
+  D3: 'it priced the network and missed the fact that the payments project was out of reach. One answer explicitly read "payments" as cost. The billing paragraph may have primed that.',
 };
 
 function failing(version: string): string[] {
@@ -40,7 +40,7 @@ export default function Results({ section }: { section?: string }) {
     const nav = document.getElementById("result-nav");
     if (!nav) return;
     const rect = nav.getBoundingClientRect();
-    if (rect.top < 0 || rect.bottom > innerHeight) nav.scrollIntoView();
+    if (rect.top < 0 || rect.bottom > innerHeight * 0.5) nav.scrollIntoView();
     if (!nav.contains(document.activeElement)) {
       document.querySelector<HTMLElement>(".result-detail")?.focus({ preventScroll: true });
     }

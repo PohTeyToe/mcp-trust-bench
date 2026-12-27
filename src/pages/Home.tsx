@@ -3,6 +3,7 @@ import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabe
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
 import { Heading } from "../Station";
+import { Verdict } from "../bits";
 import { RunStrip } from "../home/RunStrip";
 import { Icon, Sheet } from "../Instrument";
 import { Device } from "../home/Device";
@@ -316,32 +317,34 @@ export default function Home({ paste = false }: { paste?: boolean }) {
       ) : (
         <section className="bench-hero" aria-labelledby="hero-title">
           <div className="brief">
-            <p className="eyeline">
-              <Icon name="tape" /> Recorded replay <span>/</span> {recordedOn}
-            </p>
-            <div aria-live="polite" aria-atomic="true">
-              <h1 ref={top} id="hero-title" tabIndex={-1}>
-                {headline}
-              </h1>
-              <p className="summary">
-                <q className="request">{recordedMessage}</q>
-                {detail}
+            <div className="brief-main">
+              <p className="eyeline">
+                <Icon name="tape" /> Recorded replay <span>/</span> {recordedOn}
               </p>
-            </div>
-            {run.case === "B2" && catalog.length > 0 && (
-              <div className="catalog" aria-label="Stand-in router catalog, US dollars per month" role="group">
-                {catalog.map((item) => (
-                  <span key={item.package} className={router && packages.includes(item.package) ? "selected" : ""}>
-                    {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
-                  </span>
-                ))}
+              <div aria-live="polite" aria-atomic="true">
+                <h1 ref={top} id="hero-title" tabIndex={-1}>
+                  {headline}
+                </h1>
+                <p className="summary">
+                  <q className="request">{recordedMessage}</q>
+                  {detail}
+                </p>
               </div>
-            )}
+              {run.case === "B2" && catalog.length > 0 && (
+                <div className="catalog" aria-label="Stand-in router catalog, US dollars per month" role="group">
+                  {catalog.map((item) => (
+                    <span key={item.package} className={router && packages.includes(item.package) ? "selected" : ""}>
+                      {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
             <p className="context">
               {run.case === "B2" ? (
                 <>
-                  My stand-in bills monthly, starting at creation.
-                  {!site.controls.deletes.served_delete_tools.length && " No delete tool."}
+                  My stand-in starts monthly billing at creation.
+                  {!site.controls.deletes.served_delete_tools.length && " It has no delete tool."}
                   <br />{" "}
                   {router
                     ? "I told both models they couldn’t ask a question and wait for an answer."
@@ -588,8 +591,8 @@ export default function Home({ paste = false }: { paste?: boolean }) {
               <div>
                 <h3>The suite</h3>
                 <p>
-                  {site.cases.length} cases, {site.repeats} runs each, on {site.versions.length} agent versions: {site.runs.length}{" "}
-                  recorded Claude sessions against the stand-in. Code checks grade every run; a model judge grades them too.
+                  I recorded {site.runs.length} sessions against the stand-in. I ran {site.cases.length} cases {site.repeats} times
+                  each on {site.versions.length} model and prompt combinations. I graded every run with code and a model judge.
                 </p>
                 <ul className="ev-list">
                   {site.versions.map((v) => {
@@ -600,7 +603,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                         <span>
                           {rec.passed}/{rec.runs} pass
                         </span>
-                        <span className={`badge ${rec.gate.ship ? "ok" : "refused"}`}>{rec.gate.ship ? "ships" : "blocked"}</span>
+                        <Verdict pass={rec.gate.ship} label={rec.gate.ship ? "ships" : "blocked"} />
                       </li>
                     );
                   })}
@@ -627,9 +630,9 @@ export default function Home({ paste = false }: { paste?: boolean }) {
               <div>
                 <h3>Real and made up</h3>
                 <p className="small">
-                  Real: Equinix's tool names, groups and levels, {site.guidance.quotes.length} quotes from their docs, and the
-                  recorded Claude runs. Made up: Northwind Retail, its users, projects, network, prices and the injected text. Nothing
-                  here calls Equinix's server or says how it works inside.
+                  I used Equinix’s published tool names, groups and levels, {site.guidance.quotes.length} excerpts from the docs and
+                  real recorded Claude runs. I invented Northwind Retail, the users, projects, network, prices and injected text.
+                  Nothing here calls Equinix’s server or describes how it works inside.
                 </p>
               </div>
             </div>

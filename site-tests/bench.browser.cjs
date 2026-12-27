@@ -238,7 +238,7 @@ async function check(browser, width, height, phone, url) {
     for (const [width, height, phone] of [
       [1440, 900, false],
       [390, 844, true],
-      [320, 760, true],
+      [320, 568, true],
       [768, 1024, true],
     ])
       await check(browser, width, height, phone, url);

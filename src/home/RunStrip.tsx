@@ -102,7 +102,7 @@ export function RunStrip({
               <button
                 className={`bank-column${c.id === here.case ? " picked" : ""}`}
                 key={c.id}
-                aria-label={`${c.id} · ${c.prompt} Pick one of ${c.runs.flat().length} runs.`}
+                aria-label={`${c.id} · ${group.label}. ${c.prompt} ${c.runs.flat().filter((r) => r.verdict === "fail").length} failed. Pick one of ${c.runs.flat().length} runs.`}
                 aria-haspopup="dialog"
                 onMouseEnter={() => setPreview(c.id)}
                 onFocus={() => setPreview(c.id)}
