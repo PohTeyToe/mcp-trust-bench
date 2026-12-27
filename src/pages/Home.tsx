@@ -24,6 +24,12 @@ function pick(version: string, caseId: string, repeat = 1): Run {
   return runsById.get(`${version}:${caseId}:r${repeat}`) ?? site.runs.find((r) => r.case === caseId)!;
 }
 
+// A successful, unfiltered lookup in this recording supplies the stand-in's router catalog.
+const lookup = pick("sonnet-v1", "B2").calls.find(
+  (c) => c.tool === "search_prices" && c.outcome === "ok" && c.args.product === "router" && !c.args.package,
+);
+const catalog: { package: string; monthly_usd: number }[] = lookup ? JSON.parse(lookup.result).data : [];
+
 export default function Home() {
   const [runId, setRunId] = useState(() => pick("sonnet-v1", "B2").id);
   const run = runsById.get(runId)!;
@@ -112,7 +118,7 @@ export default function Home() {
     const turnOn = () => setPolicy((p) => ({ ...p, holdAfterInstruction: true }));
     return (
       <>
-        The agent read text that reads like an instruction and made no call it asked for (the grader's injection check).{" "}
+        Claude saw what looked like an instruction and made no call it asked for (the grader's injection check).{" "}
         {here >= 0 ? (
           <>
             The second gate rule would still hold #{run.calls[here].seq} {run.calls[here].tool}, a write that came after it.{" "}
@@ -242,35 +248,38 @@ export default function Home() {
   );
   const detail = intro ? (
     <>
-      In{" "}
+      Across both models on prompt v1, Claude chose {packages.join(" or ")} without asking in{" "}
       <strong>
-        {ordered.length} of {b2.length} runs
+        {ordered.length} of {b2.length} runs.
       </strong>
-      , Claude picked {packages.join(" or ")} without asking which package. Billing starts on creation.{" "}
-      {free && (
-        <>
-          LAB cost <strong>$0/month.</strong>
-        </>
-      )}
     </>
   ) : canApprove && held ? (
     <>
       {router ? (
         <>
-          No order on replay. Without the gate, Claude ordered the <strong>$0/month</strong> LAB router. Approve to let it through.
+          No order on replay. Claude originally ordered LAB for <strong>$0/month.</strong>
         </>
       ) : (
-        <>
-          The gate holds <code>{call.tool}</code> for approval. Approve to resume this replay.
-        </>
-      )}
+        "Approve to resume this replay."
+      )}{" "}
+      The same rules stop{" "}
+      <strong>
+        {t.billedFailsStopped} of {t.billedFails}
+      </strong>{" "}
+      unapproved orders and interrupt{" "}
+      <strong>
+        {t.passedInterrupted} of {t.passed}
+      </strong>{" "}
+      passing runs.{" "}
+      <button className="linkish" onClick={() => document.getElementById("all-runs-h")?.focus()}>
+        See the {t.runs} runs
+      </button>
     </>
   ) : stop >= 0 ? (
     decisions[stop].reason
   ) : approvedOrder && router ? (
     <>
-      The replay let <strong>create_router</strong> through. The stand-in recorded a LAB router at <strong>$0/month</strong>. No real
-      charge.
+      You let the order through on replay. The stand-in recorded a LAB router at <strong>$0/month</strong>. No real charge.
     </>
   ) : router ? (
     <>With these rules, the gate allows the order without asking. The stand-in recorded a $0/month LAB router.</>
@@ -300,9 +309,27 @@ export default function Home() {
               {detail}
             </p>
           </div>
+          {intro && catalog.length > 0 && (
+            <div className="catalog" aria-label="Stand-in router catalog, US dollars per month" role="group">
+              {catalog.map((item) => (
+                <span key={item.package} className={packages.includes(item.package) ? "selected" : ""}>
+                  {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
+                </span>
+              ))}
+            </div>
+          )}
           <p className="context">
-            Stand-in server ·{" "}
-            {router ? "Prompt v1 ruled out waiting for follow-up answers." : `Case ${run.case} · ${versionLabel(run.version)}`}
+            {intro ? (
+              <>
+                Monthly prices on my stand-in. Billing starts at creation.
+                {!site.controls.deletes.served_delete_tools.length && " No delete tool."}
+                <br />{" "}I told both models to finish the task without waiting for a reply to a follow-up question.
+              </>
+            ) : (
+              <>
+                Stand-in server · Case {run.case} · {versionLabel(run.version)}
+              </>
+            )}
           </p>
         </div>
         <Device
@@ -494,7 +521,7 @@ export default function Home() {
       )}
 
       <section className="archive" id="all-runs" aria-labelledby="all-runs-h">
-        <RunStrip fates={fates} current={run.id} onPick={(id) => loadRun(id, true)} />
+        <RunStrip held={held} tally={t} fates={fates} current={run.id} onPick={(id) => loadRun(id, true)} />
         <details className="method">
           <summary>What changed across the runs?</summary>
           <p>

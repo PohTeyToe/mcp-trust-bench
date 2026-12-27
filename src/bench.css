@@ -13,6 +13,7 @@
   font-display: swap;
 }
 :root {
+  --fail: #9c1644;
   --bg: #efeee8;
   --paper-2: #e4e3dd;
   --ink: #1b1c19;
@@ -293,11 +294,58 @@ html:has(dialog[open]) { overflow: hidden; }
 .lamp.f-held { background: linear-gradient(#ff7338,#fc4907); box-shadow: inset 0 1px 2px #ac3808; }
 .lamp.f-refused { background: repeating-linear-gradient(-45deg,#242520 0 3px,#4c4e48 3px 5px); }
 .lamp.f-unverified { background: var(--unver); }
-.bank {
-  display: grid;
-  grid-template-columns: 140px repeat(21, minmax(0, 1fr));
-  margin: 14px -4px 10px;
+.catalog { display: flex; flex-wrap: wrap; gap: 7px 18px; margin-top: 16px; }
+.catalog span { font: 500 14px/1.45 var(--mono); }
+.catalog b { font-size: 1.1em; }
+.catalog .selected { box-shadow: 0 3px var(--orange); }
+.lamp.failed::after, .miss::after {
+  content:"";
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%, -50%);
+  width: min(12px, 110%);
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background:
+    linear-gradient(45deg, transparent 42%, white 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, white 42% 58%, transparent 58%),
+    var(--fail);
+  box-shadow: 0 0 0 1px #fff7;
 }
+.show-impact .interrupted::before, .impact .interrupted::before {
+  position: absolute;
+  content: "";
+  background: var(--ink);
+  inset: 40% 14%;
+}
+.impact { display:flex; flex-wrap:wrap; gap: 5px 30px; margin-top:18px; padding:12px 14px; background: #e3e2da; }
+.impact span {display:flex; align-items:center; gap:8px;}
+.impact i.lamp {flex:none; width:14px;}
+.bank {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  margin: 18px -4px 10px;
+  padding-left: 140px;
+}
+.sub-bank {
+  display: flex;
+  flex-basis: 0;
+  flex-wrap: wrap;
+  min-width:0;
+}
+.group-label {
+  flex: none;
+  width: 100%;
+  font-size:14px;
+  font-weight:600;
+  padding: 4px;
+  border-bottom:1px solid var(--line);
+}
+.sub-bank .key-column { display:none; }
+.sub-bank:first-child .key-column { display:grid; position:absolute; inset:auto auto 0 0; width:140px; }
+.bank-column {flex:1; min-width:0;}
 .key-column, .bank-column {
   padding: 5px;
   display: grid;
@@ -337,22 +385,38 @@ html:has(dialog[open]) { overflow: hidden; }
 .run-group button span { color: var(--muted); font-size: .85rem; }
 .run-group strong { justify-content: flex-start; }
 .order-prompt { margin: 0; font-size: 21px; font-weight: 560; }
-@media (max-width: 1020px) {
-  .bank { grid-template-columns: 116px repeat(21, minmax(0, 1fr)); }
+@media (max-width: 1120px) {
+  .bank { padding-left: 116px; gap:6px; }
+  .sub-bank:first-child .key-column {width:116px;}
   .key-column { padding-right: 12px; }
   .bank-column { padding: 3px; }
 }
-@media (max-width: 800px) {
-  .bank { grid-template-columns: repeat(7, minmax(0,1fr)); row-gap: 4px; }
-  .key-column { display: none; }
-  .bank-column { grid-template-rows: 24px repeat(3, 10px); padding: 3px 6px 6px; }
-  .bank-column .lamp { height: 7px; border-radius: 1px; max-width: 16px; }
+@media (max-width: 935px) {
+  .bank { padding: 0; display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:10px 24px; }
+  .sub-bank:first-child {grid-column:1/-1;}
+  .sub-bank .key-column, .sub-bank:first-child .key-column { display: grid; position:static; width:94px; padding-right:6px; }
+  .key-column span, .key-column small {font-size:13px; }
+  .bank-column, .key-column { grid-template-rows: 25px repeat(3, 22px); padding: 3px; }
+  .bank-column .lamp { height: 15px; max-width: 22px; }
   .bank-column.picked .current { outline-offset: 0; }
+}
+@media (max-width:800px) {
+  .catalog { justify-content:center; gap: 5px 12px; margin-top:12px; }
+  .catalog span {font-size: clamp(11px,3vw,14px);}
+  .context br { display:none; }
+  .context br::after {content:" ";}
   .lamp-key { gap: 14px; }
   .lamp-key span { font-size: 14px; gap: 7px; }
   .read-case div { display: none; }
   .read-case { min-height: auto; font-size: 14px; }
   .read-case > span { font-size: 12px; }
+}
+@media (max-width: 720px) {
+  .bank { grid-template-columns:minmax(0,1fr); }
+  .lamp-key {gap:10px;}
+  .lamp-key span {gap:5px; font-size:13px;}
+  .impact {font-size:15px;}
+  .bank-column {padding-inline:2px;}
 }
 @media (max-width: 540px) {
   .archive-top { gap: 13px; }
