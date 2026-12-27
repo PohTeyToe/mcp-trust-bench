@@ -147,7 +147,7 @@ button:not(:disabled), summary { cursor: pointer; }
   overflow-wrap: anywhere;
 }
 .request { margin: 0 0 14px; color: var(--ink); font-weight: 550; font-size: .96em; display: block; }
-.brief strong { color: var(--ink); font-weight: 670; }
+.brief strong { white-space:nowrap; color: var(--ink); font-weight: 670; }
 .context { color: var(--muted); font-size: .98rem; margin: 12px 0 0; line-height: 1.38; }
 .utilities {
   grid-area: actions;
@@ -479,8 +479,9 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 540px) {
   .brief .summary { min-height: calc(4lh + 10px); }
   .brief .request { font-size: 16px; }
-  .bench-hero { row-gap: 18px; padding: 17px 0; }
-  .intro-copy {font-size: 14px;}
+  .top {min-height:60px;}
+  .bench-hero { row-gap: 16px; padding: 14px 0; }
+  .intro-copy {font-size: 14px; margin-top:5px;}
   .bench-hero h1 {margin-block: 13px;}
 }
 @media (prefers-reduced-motion: reduce) {
@@ -556,12 +557,13 @@ main:focus {outline:none;}
   .brief .summary {min-height:calc(3lh + 14px);}
 }
 @media(max-width:540px) and (max-height:675px) {
-  .bench-hero {grid-template-areas:"copy" "gate" "context" "actions"; row-gap:14px;}
+  .bench-hero {grid-template-areas:"copy" "gate" "date" "context" "actions";}
   .brief {display:contents;}
   .brief-main {grid-area:copy;}
-  .context {grid-area:context;}
+  .brief .eyeline {grid-area:date; margin-top:6px;}
+  .context {grid-area:context; margin:0;}
   .bench-hero {padding-block: 9px; row-gap:12px;}
-  .intro-copy {font-size:13px; margin-top:4px; line-height:1.22;}
+  .intro-copy {font-size:13px; margin-top:0; line-height:1.22;}
   .bench-hero h1 {font-size:min(36px,11.7vw); margin:6px auto;}
   .brief .summary {min-height:calc(4lh + 6px); font-size:15px; line-height:1.28;}
   .brief .request {margin-bottom:6px; font-size:15px;}
@@ -578,7 +580,7 @@ button,summary { -webkit-tap-highlight-color:transparent; }
   .brief .summary {text-wrap:balance;}
   .brief .summary .linkish {white-space:nowrap;}
   .catalog span {font-size:clamp(12px,3.35vw,14px);}
-  .utilities {margin-top:5px;}
+  .utilities {margin-top:2px;}
 }
 @media(max-width:365px) {
   .catalog {gap:7px;}

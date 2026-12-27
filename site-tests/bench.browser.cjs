@@ -93,7 +93,7 @@ async function check(browser, width, height, phone, url) {
   assert.equal(await l(".bank .interrupted").count(), 18);
   await doublePress(".keys .white");
   await status(/APPROVED.*PROVISIONING/is);
-  assert.match(await l(".summary").textContent(), /LAB at \$0\/month.*failed because Claude ordered without asking/s);
+  assert.match(await l(".summary").textContent(), /LAB at \$0\/month.*Claude never asked, so the original run failed/s);
   assert.match(await l(".display-top").innerText(), /V1/i);
   assert.equal(await l(".impact").count(), 0);
   await button("Try v2").press("Enter");
@@ -130,7 +130,7 @@ async function check(browser, width, height, phone, url) {
   await click(button("View trace"));
   await button("Show the recorded answer").waitFor();
   assert.match(await l(".row-rec").nth(2).innerText(), /bad request 400/);
-  assert.match(await l(".row").nth(4).innerText(), /create_router.*recorded: ran/is);
+  assert.match(await l(".row").nth(4).textContent(), /create_router.*recorded: ran/is);
   assert.equal(await l(".trace-note").count(), 0, "a bad lookup did not stop the later order");
   await close();
   await click(l(".utilities button").nth(1));

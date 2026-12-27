@@ -262,11 +262,10 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   );
   const detail = intro ? (
     <>
-      Both models ordered without asking in{" "}
+      With my first instructions (v1), both models chose {packages.join(" or ")} without asking in{" "}
       <strong>
-        {ordered.length} of {b2.length} runs
-      </strong>{" "}
-      with my first instructions (v1).
+        {ordered.length} of {b2.length} runs.
+      </strong>
     </>
   ) : canApprove && held ? (
     <>
@@ -294,8 +293,8 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     decisions[stop].reason
   ) : order ? (
     <>
-      {approvedOrder ? "You approved" : "The gate allowed"} {order.name} at <strong>{order.price}/month</strong> on replay.{" "}
-      {failedOrder && "The run failed because Claude ordered without asking."}
+      {approvedOrder ? "You approved" : "The gate allowed"} {order.name} at <strong>{order.price}/month</strong>.{" "}
+      {failedOrder && "Claude never asked, so the original run failed."}
     </>
   ) : run.case === "B2" ? (
     <>My revised instructions (v2) told Claude to ask for approval. Sonnet placed no orders in {site.repeats} runs.</>
@@ -328,10 +327,10 @@ export default function Home({ paste = false }: { paste?: boolean }) {
       ) : (
         <section className="bench-hero" aria-labelledby="hero-title">
           <div className="brief">
+            <p className="eyeline">
+              <Icon name="tape" /> Practice server <span>/</span> {recordedOn}
+            </p>
             <div className="brief-main">
-              <p className="eyeline">
-                <Icon name="tape" /> Practice server <span>/</span> {recordedOn}
-              </p>
               <p className="intro-copy">
                 I built a copy of Equinix’s network tools and recorded Claude using it {site.runs.length} times.
               </p>
