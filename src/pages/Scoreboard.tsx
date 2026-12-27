@@ -168,7 +168,7 @@ function VersionHead({ title }: { title: string }) {
   );
 }
 
-export function Comparison({ title, rows }: { title: string; rows: [string, (version: string) => ReactNode][] }) {
+export function Comparison({ title, rows }: { title: string; rows: (readonly [string, (version: string) => ReactNode])[] }) {
   return (
     <table className="rates comparison">
       <VersionHead title={title} />
