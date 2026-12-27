@@ -3,7 +3,17 @@ import { Icon } from "./Instrument";
 import { Outcome } from "./bits";
 import { site, type Run } from "./data";
 
-export function Heading({ title, meta, children }: { title: string; meta: string; children?: ReactNode }) {
+export function Heading({
+  title,
+  meta,
+  verdict,
+  children,
+}: {
+  title: string;
+  meta: string;
+  verdict?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <div className="station-head">
       <div>
@@ -11,7 +21,10 @@ export function Heading({ title, meta, children }: { title: string; meta: string
           <Icon name="tape" />
           {meta}
         </p>
-        <h1 tabIndex={-1}>{title}</h1>
+        <div className="station-title">
+          <h1 tabIndex={-1}>{title}</h1>
+          {verdict}
+        </div>
       </div>
       {children}
     </div>

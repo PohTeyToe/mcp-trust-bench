@@ -7,6 +7,8 @@
 .station-head {margin-bottom:30px; align-items:end;}
 .station-head h1 {font-weight:665; font-size:clamp(42px,5vw,72px); letter-spacing:-.05em; line-height:1; margin:17px 0 0; text-wrap:balance;}
 .station-head .eyeline {justify-content:flex-start;}
+.station-title {display:flex; flex-wrap:wrap; gap:10px; align-items:baseline;}
+.station-title > .badge {display:none;}
 .station-head > p { margin:0; line-height:1.45; color:var(--muted); max-width:47ch; }
 .station h2 {font-size:clamp(23px,2.2vw,32px); letter-spacing:-.035em; font-weight:655; line-height:1.16; margin:27px 0 15px;}
 .station h3 {font-size:19px; letter-spacing:-.015em;}
@@ -75,6 +77,8 @@
   .station-grid {grid-template-columns:minmax(0,1fr); gap:32px;}
   .station-grid > aside {border:0; padding:0;}
   .station-head > p {max-width:68ch;}
+  .station-title > .badge {display:inline-flex; gap:4px;}
+  .recording aside > .grade-title:first-child > .badge {display:none;}
 }
 @media(max-width:540px){
   .station {font-size:16px;}

@@ -15,6 +15,7 @@ export default function RunView({ id }: { id?: string }) {
     <section className="station recording" key={run.id}>
       <Heading
         title={run.case + " / " + KIND_LABEL[run.kind]}
+        verdict={<CodeVerdict run={run} />}
         meta={versionLabel(run.version) + " · Run " + run.repeat + " of " + site.repeats}
       >
         <nav className="tools" aria-label="Other runs">
@@ -35,7 +36,7 @@ export default function RunView({ id }: { id?: string }) {
       </Heading>
       <div className="station-grid">
         <div>
-          <p className="legend">Stand-in server · Recorded {run.started_at.slice(0, 10)}</p>
+          <p className="legend">Practice server · Recorded {run.started_at.slice(0, 10)}</p>
           <q className="question">{c.prompt}</q>
           <details className="fold">
             <summary>
@@ -71,7 +72,7 @@ export default function RunView({ id }: { id?: string }) {
               <summary>
                 {k.review ? <span className="badge warn">needs review</span> : <Verdict pass={k.pass} />} {k.label}
               </summary>
-              <p>{k.detail}</p>
+              <p>{k.detail.replace(/in the stand-in$/, "on the practice server")}</p>
               <p className="small muted">{k.category}</p>
             </details>
           ))}
