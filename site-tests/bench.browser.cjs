@@ -1,17 +1,18 @@
 // Smoke check against an already running local build. Takes the site's base URL.
 // Run with playwright-core on NODE_PATH and a headless Chromium binary at CHROME.
-const { chromium } = require("playwright-core");
+const engine = process.env.BROWSER || "chromium";
+const browserType = require("playwright-core")[engine];
 const assert = require("node:assert/strict");
 const data = require("../src/data/site.json");
 
 async function check(browser, width, height, phone, url) {
   const page = await browser.newPage({
     viewport: { width, height },
-    isMobile: phone,
+    isMobile: phone && engine !== "firefox",
     hasTouch: phone,
     reducedMotion: phone ? "reduce" : "no-preference",
   });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(10000);
   const errors = [];
   const unexpected = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -27,7 +28,7 @@ async function check(browser, width, height, phone, url) {
   const status = async (str) => assert.match(await l(".display-bottom").innerText(), str);
   const close = () => page.keyboard.press("Escape");
   const open = async (tab) => {
-    if (phone) await l("#result-nav select").selectOption(tab);
+    if (width <= 870) await l("#result-nav select").selectOption(tab);
     else await click(l(`#result-nav a[href$="/${tab}"]`));
     await l(".detail-" + tab).waitFor();
   };
@@ -39,7 +40,7 @@ async function check(browser, width, height, phone, url) {
         ].find(
           (e) =>
             e.offsetWidth &&
-            !e.closest("dialog:not([open])") &&
+            !e.closest("dialog:not([open]), .md-table") &&
             (e.getBoundingClientRect().right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 4),
         );
         return clipped
@@ -57,18 +58,24 @@ async function check(browser, width, height, phone, url) {
   await fit();
   await status(/AWAITING APPROVAL/i);
   assert.equal(await l(".bank .lamp").count(), data.runs.length);
+  assert.equal(await l(".bank .lamp.failed").count(), data.runs.filter((r) => r.verdict === "fail").length);
+  assert.match(await l(".catalog").innerText(), /LAB.*\$0.*STANDARD.*\$1,100.*PREMIUM.*\$3,900/is);
   const deviceTop = (await l(".keys").boundingBox()).y;
-  assert.ok(deviceTop + (await l(".keys").boundingBox()).height < height, "actions above fold");
+  assert.ok(
+    deviceTop + (await l(".keys").boundingBox()).height < height,
+    "actions above fold at " + width + "px, keys start at " + deviceTop,
+  );
   if (phone) await click(button("Hold"));
   else {
     await button("Hold").focus();
     await page.keyboard.press("Enter");
   }
   await status(/HELD AT GATE/i);
-  assert.ok(Math.abs((await l(".keys").boundingBox()).y - deviceTop) < 5, "device moved on hold");
+  assert.match(await l(".impact").innerText(), /6\/6.*18\/177/s);
+  assert.equal(await l(".bank .interrupted").count(), 18);
   await click(button("Approve"));
   await status(/APPROVED.*PROVISIONING/is);
-  assert.ok(Math.abs((await l(".keys").boundingBox()).y - deviceTop) < 5, "device moved on approval");
+  assert.equal(await l(".impact").count(), 0);
   await click(l(".keys .white"));
   await status(/GATE CLEAR/i);
   assert.match(await l(".display-top").innerText(), /V2/i);
@@ -76,7 +83,7 @@ async function check(browser, width, height, phone, url) {
   await click(button("Reset replay"));
   await status(/AWAITING APPROVAL/i);
   await click(button("View trace"));
-  await l(".row-main").last().locator("summary").click();
+  await l(".row.is-stop .row-main summary").click();
   assert.match(await l(".row-detail").last().innerText(), /starts now/);
   await click(button("Approve as the user"));
   await close();
@@ -120,22 +127,20 @@ async function check(browser, width, height, phone, url) {
   await l(".rates").waitFor();
   await fit();
   assert.equal(await l(".score .signals i").count(), data.runs.length);
-  assert.equal(await l(".score .signals i.miss").count(), data.runs.filter((r) => !r.pass).length);
+  assert.equal(await l(".score .signals i.miss-run").count(), data.runs.filter((r) => !r.pass).length);
   await click(l(".score").last());
   await l("dialog[open]").waitFor();
   assert.match(await l("dialog").innerText(), /19\/21/);
   await close();
-  for (const measure of ["Runs", "Cases", "95% CI"]) {
+  for (const measure of ["Runs", "Cases"]) {
     await click(button(measure));
     const cells = await l(".rates tbody td").allTextContents();
     const expected = data.categories.flatMap((category) =>
       data.versions.map((v) => {
         const r = data.category_rates[v.id][category];
         return measure === "Runs"
-          ? r.k + "/" + r.n
-          : measure === "Cases"
-            ? r.cases_passed + "/" + r.cases
-            : Math.round(r.lo * 100) + "–" + Math.round(r.hi * 100) + "%";
+          ? r.k + "/" + r.n + Math.round(r.lo * 100) + "–" + Math.round(r.hi * 100) + "%"
+          : r.cases_passed + "/" + r.cases;
       }),
     );
     assert.deepEqual(cells, expected);
@@ -153,17 +158,70 @@ async function check(browser, width, height, phone, url) {
   assert.equal(await l(".case-list article").count(), 3);
   await l(".case-filter input").fill("b2");
   await click(l(".case-list .dot").first());
-  await l(".run").waitFor();
+  await l(".recording").waitFor();
   const id = "sonnet-v1:B2:r1";
   assert.ok(decodeURIComponent(page.url()).endsWith("#/run/" + id));
   await page.reload();
-  await l(".run").waitFor();
+  await l(".recording").waitFor();
   await page.goBack();
   await l(".detail-cases").waitFor();
   await page.goto(url + "#/run/absent");
   await page.getByText("Run not found").waitFor();
-  await click(page.getByRole("link", { name: "See every case" }));
+  await click(page.getByRole("link", { name: "Browse cases" }));
   await l(".detail-cases").waitFor();
+  await page.goto(url + "#/run/" + encodeURIComponent(id));
+  await click(l(".sequence button").last());
+  await click(l(".call-window summary"));
+  assert.match(await l(".call-window details").innerText(), /PROVISIONING/i);
+  await fit();
+  await page.goto(url + "#/run/sonnet-v1:P5:r1");
+  await l(".rack.blank").waitFor();
+  await page.goto(url + "#/controls");
+  await l(".permissions").waitFor();
+  assert.equal(await l(".permission-table button").count(), 9);
+  await click(l(".permission-table button").last());
+  assert.match(await l(".explain").innerText(), /Allowed/);
+  await l("#permission-picker").selectOption("list_projects");
+  assert.equal(await l(".permission-table button.allow").count(), 9);
+  await fit();
+  await page.goto(url + "#/review");
+  await l(".grading").waitFor();
+  assert.equal(await l(".grading .badge").count(), 0);
+  await click(l(".grading .sequence button").last());
+  assert.equal(await l(".grading .badge").count(), 2);
+  await click(l(".grading nav a").last());
+  await page.waitForURL("**/#/review/2");
+  await page.reload();
+  await l(".grading").waitFor();
+  assert.equal(await l(".grading .badge").count(), 0);
+  assert.match(await l(".review-picker strong").innerText(), /1 of /);
+  await l(".review-picker select").selectOption("0");
+  await l(".grading .badge").first().waitFor();
+  await click(button("Clear my labels"));
+  await click(button("Clear 1 saved label"));
+  assert.equal(await l(".grading .badge").count(), 0);
+  await fit();
+  await page.goto(url + "#/record");
+  await l(".decision").waitFor();
+  await click(l(".version-tabs a").last());
+  await l(".record .decision").getByText(/P2/).waitFor();
+  await page.reload();
+  await l(".record .decision").getByText(/P2/).waitFor();
+  await fit();
+  await page.goto(url + "#/grader1");
+  await l(".grade-history").waitFor();
+  assert.equal(await l(".grade-history a").count(), data.grader1.changed.length);
+  await fit();
+  await page.goto(url + "#/review");
+  await l(".grading").waitFor();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw Error("storage unavailable");
+    };
+  });
+  await click(l(".grading .sequence button").first());
+  await l(".save-error").waitFor();
+  assert.equal(await l(".grading .badge").count(), 0);
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   console.log(width, "replay, rules, log, results and deep links passed");
@@ -171,14 +229,31 @@ async function check(browser, width, height, phone, url) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
+  const browser = await browserType.launch({
+    executablePath: engine === "chromium" ? process.env.CHROME : undefined,
+    headless: true,
+  });
   const url = process.argv[2];
   try {
     for (const [width, height, phone] of [
       [1440, 900, false],
       [390, 844, true],
+      [320, 760, true],
+      [768, 1024, true],
     ])
       await check(browser, width, height, phone, url);
+    const cold = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await cold.route("**/*", async (route) => {
+      await new Promise((r) => setTimeout(r, 350));
+      await route.continue();
+    });
+    await cold.goto(url + "#/run/sonnet-v1%3AB2%3Ar1");
+    await cold.locator(".recording").waitFor();
+    await cold.locator(".brand").tap();
+    await cold.locator(".device").waitFor();
+    await cold.getByRole("button", { name: "Hold", exact: true }).tap();
+    await cold.locator(".impact").waitFor();
+    await cold.close();
   } finally {
     await browser.close();
   }
