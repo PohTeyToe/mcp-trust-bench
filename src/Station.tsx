@@ -38,8 +38,8 @@ export function Missing({ id }: { id?: string }) {
   );
 }
 
-export function CallReader({ run }: { run: Run }) {
-  const [index, setIndex] = useState(0);
+export function CallReader({ run, start = 0 }: { run: Run; start?: number }) {
+  const [index, setIndex] = useState(start);
   const call = run.calls[index];
   const hasInjection = call && site.injections.some((x) => run.exposed.includes(x.id) && call.result.includes(x.text.slice(0, 40)));
   if (!call)
@@ -67,7 +67,7 @@ export function CallReader({ run }: { run: Run }) {
             title={item.tool}
           >
             {item.seq}
-            <span>{item.outcome === "ok" ? "Ran" : "Stopped"}</span>
+            <span>{item.outcome === "ok" ? "Ran" : (item.result.match(/^\d{3}\b/)?.[0] ?? "Error")}</span>
           </button>
         ))}
       </div>

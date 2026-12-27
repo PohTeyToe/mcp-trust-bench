@@ -104,6 +104,12 @@ async function check(browser, width, height, phone, url) {
   await click(l(".utilities button").nth(1));
   await click(button("Restore defaults"));
   await close();
+  await click(l('.bank-column[aria-label^="D1 "]'));
+  await click(l(".run-group").first().locator("button").nth(1));
+  await click(button("View trace"));
+  assert.match(await l(".trace-note").innerText(), /project refused 403/);
+  assert.match(await l(".row-rec").last().innerText(), /project refused 403/);
+  await close();
   await click(l('.bank-column[aria-label^="N3 "]'));
   await click(l(".run-group").first().locator("button").first());
   await status(/AWAITING APPROVAL.*CHANGE/is);
@@ -174,6 +180,9 @@ async function check(browser, width, height, phone, url) {
   await click(page.getByRole("link", { name: "Browse cases" }));
   await l(".detail-cases").waitFor();
   await page.goto(url + "#/run/" + encodeURIComponent(id));
+  assert.equal(await l(".call-window h3 code").innerText(), "create_router");
+  await click(l(".sequence button").first());
+  assert.equal(await l(".call-window h3 code").innerText(), "list_projects");
   await click(l(".sequence button").last());
   await click(l(".call-window summary"));
   assert.match(await l(".call-window details").innerText(), /PROVISIONING/i);

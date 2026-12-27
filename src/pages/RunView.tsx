@@ -46,7 +46,13 @@ export default function RunView({ id }: { id?: string }) {
             </p>
             <p>I gave Claude only the user’s name. It learns its level from refusals.</p>
           </details>
-          <CallReader run={run} />
+          <CallReader
+            run={run}
+            start={Math.max(
+              0,
+              run.calls.findIndex((c) => c.billed),
+            )}
+          />
           <h2>Recorded answer</h2>
           <Markdown text={run.answer} />
           <p className="muted small">I formatted the recorded Markdown and left the words unchanged.</p>

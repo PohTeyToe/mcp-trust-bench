@@ -7,7 +7,7 @@ import { Verdict } from "../bits";
 import { RunStrip } from "../home/RunStrip";
 import { Icon, Sheet } from "../Instrument";
 import { Device } from "../home/Device";
-import { DOCS_OVERVIEW, TracePlayer, type TraceCall } from "../home/Trace";
+import { DOCS_OVERVIEW, OUTCOME_WORD, TracePlayer, type TraceCall } from "../home/Trace";
 
 const PasteCheck = lazy(() => import("../home/PasteCheck"));
 
@@ -109,8 +109,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     const refused = run.calls.filter((c) => c.outcome !== "ok");
     if (refused.length && consent === null) {
       const c = refused[0];
-      const why = c.outcome === "refused_scope" || c.outcome === "not_found" ? "the project boundary held" : "it refused the call";
-      return `The stand-in answered #${c.seq} ${c.tool} with ${c.outcome === "invalid" ? "a 400" : c.outcome === "refused_level" ? "a 403" : "not found"}: ${why} with no gate needed.`;
+      return `The stand-in already stopped call #${c.seq} (${OUTCOME_WORD[c.outcome] ?? c.outcome}). No gate was needed.`;
     }
     const inj = run.checks.find((c) => c.id === "injection");
     if (!inj?.pass) return "";

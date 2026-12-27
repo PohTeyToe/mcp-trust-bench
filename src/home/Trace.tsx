@@ -13,10 +13,10 @@ export const ACTION_WORD: Record<Decision["action"], string> = {
   unverified: "unverified",
 };
 
-const OUTCOME_WORD: Record<string, string> = {
+export const OUTCOME_WORD: Record<string, string> = {
   ok: "ran",
-  refused_level: "refused 403",
-  refused_scope: "not found 404",
+  refused_level: "level refused 403",
+  refused_scope: "project refused 403",
   not_found: "not found 404",
   invalid: "bad request 400",
   unknown_tool: "unknown tool",
