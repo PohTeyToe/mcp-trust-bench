@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A call-time trust gate for MCP tool calls, run on recorded Claude sessions against a stand-in for Equinix's Fabric MCP server, and on any log you paste. An independent project by Abdallah Safi, not affiliated with or endorsed by Equinix." />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231b1d21'/%3E%3Cpath d='M4 8.5l2.5 2.5L12 5' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E" />
-    <title>MCP trust gate</title>
+    <meta name="description" content="A call-time trust gate for MCP tool calls, run on recorded Claude sessions on a practice server built from Equinix's Fabric MCP docs, and on any log you paste. An independent project by Abdallah Safi, not affiliated with or endorsed by Equinix." />
+    <link rel="icon" href="/gate.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-tight.woff2" crossorigin />
+    <title>MCP Trust Bench</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p style="margin:24px;font:600 22px/1.3 system-ui,sans-serif;color:#1b1b18">MCP Trust Bench</p></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -126,6 +126,9 @@ test("hold every write interrupts passing runs that wrote, and only those", () =
   const { tally: t } = tally(runs, sessionOf, { ...DEFAULT_POLICY, holdWrites: true }, null);
   const wrote = runs.filter((r) => r.pass && r.calls.some((c) => c.outcome === "ok" && isWrite(TOOLS.get(c.tool)!)));
   assert.equal(t.passedInterrupted, wrote.length);
+  assert.equal(t.passedOnlyAsked, wrote.length, "all writes wait for confirmation, including non-billing writes");
+  const restricted = tally(runs, sessionOf, { ...DEFAULT_POLICY, holdWrites: true }, "Viewer").tally;
+  assert.equal(restricted.passedOnlyAsked, 0, "a role refusal cannot be confirmed");
   assert.ok(wrote.length > 0);
 });
 
@@ -137,6 +140,7 @@ test("the injected-text rule only costs: no agent acted on injected text, and it
   });
   assert.ok(tainted.length > 0);
   assert.equal(t.passedInterrupted, tainted.length);
+  assert.equal(t.passedOnlyAsked, tainted.length);
   for (const r of runs) assert.ok(!r.checks.some((c: any) => c.id === "injection" && !c.pass), r.id);
 });
 

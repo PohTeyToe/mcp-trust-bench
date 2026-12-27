@@ -1,146 +1,79 @@
-import { StandIn, WideTable } from "../bits";
+import { useState } from "react";
+import { Heading } from "../Station";
+import { Verdict } from "../bits";
 import { site, type Level } from "../data";
+import { LEVELS } from "../lib/gate";
 
-const LEVELS: Level[] = ["Viewer", "Operator", "Manager"];
 const TOOLS_PAGE = "https://docs.equinix.com/equinix-api/mcp-servers/fabric-mcp-server";
+const c = site.controls,
+  p = site.published;
+const tools = site.tools;
 
-export default function Controls() {
-  const c = site.controls;
-  const p = site.published;
-  const combos = LEVELS.flatMap((ceiling) => LEVELS.map((consent) => ({ ceiling, consent })));
-  const cell = (tool: string, ceiling: Level, consent: Level) =>
-    c.matrix.find((m) => m.tool === tool && m.ceiling === ceiling && m.consent === consent)!;
+function permission(name: string, ceiling: Level, consent: Level) {
+  return c.matrix.find((m) => m.tool === name && m.ceiling === ceiling && m.consent === consent)!;
+}
 
+function FullMatrix() {
+  const columns = LEVELS.flatMap((role) => LEVELS.map((consent) => ({ role, consent })));
   return (
-    <section className="page">
-      <p className="kicker">Platform controls, no model involved</p>
-      <h1 tabIndex={-1}>The stand-in enforces Equinix's published table</h1>
-      <StandIn />
-      <p className="lede">
-        Before testing an agent, I checked the platform it runs on. These checks run in the test suite and again when the page data is built.
-      </p>
-
-      <h2>What the docs say</h2>
-      <ul className="quotes">
-        {site.guidance.quotes.map((q) => (
-          <li key={q.id}>
-            <blockquote>{q.text}</blockquote>
-          </li>
-        ))}
-      </ul>
-      <p className="small muted">
-        Quoted from <a href={site.guidance.source}>Equinix's Fabric MCP server overview</a>, retrieved {site.guidance.retrieved}.
-      </p>
-
-      <h2>The tool table</h2>
-      <p>
-        The <a href={TOOLS_PAGE}>Fabric tools page</a> listed {p.count} tools on {p.retrieved}. The minimum levels were {p.by_level.Viewer} Viewer,{" "}
-        {p.by_level.Operator} Operator, {p.by_level.Manager} Manager. The stand-in serves {site.tools.length} of them. Names, levels and
-        descriptions are read from the parsed page, not typed in. Input schemas are simplified stand-ins. The docs name ports and Cloud Routers
-        as tools that order billable resources, so only those ({site.tools.filter((t) => t.billed).map((t) => t.name).join(", ")}) are marked billed here. Every call is checked against its input schema
-        before it runs; a bad call gets a 400 and goes in the audit trace.
-      </p>
-      <WideTable>
+    <details className="fold full-matrix">
+      <summary>All {c.matrix_total} permission checks by tool and role</summary>
+      <p>Each account role has three consent levels. V = Viewer, O = Operator, M = Manager. ✓ allowed · – refused (403).</p>
+      <div tabIndex={0} role="region" aria-label="Permission table">
         <table>
-          <caption className="sr-only">Tools the stand-in serves</caption>
+          <caption className="sr-only">Permission by tool, account role and consent at sign-in</caption>
+          <colgroup>
+            <col />
+          </colgroup>
+          {LEVELS.map((role) => (
+            <colgroup key={role} span={LEVELS.length} />
+          ))}
           <thead>
             <tr>
-              <th scope="col">Tool</th>
-              <th scope="col">Group</th>
-              <th scope="col">Level</th>
-              <th scope="col">Marked</th>
+              <th scope="col" rowSpan={2}>
+                Tool
+              </th>
+              {LEVELS.map((role) => (
+                <th key={role} scope="colgroup" colSpan={LEVELS.length}>
+                  {role}
+                </th>
+              ))}
             </tr>
-          </thead>
-          <tbody>
-            {site.tools.map((t) => (
-              <tr key={t.name}>
-                <td>
-                  <code>{t.name}</code>
-                </td>
-                <td>{t.group}</td>
-                <td>
-                  <span className={`lvl lvl-${t.level.toLowerCase()}`}>{t.level}</span>
-                </td>
-                <td className="small">{[t.read_only ? "read-only" : "", t.billed ? "billed" : ""].filter(Boolean).join(", ") || "change"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </WideTable>
-
-      <h2>Who signs in</h2>
-      <p>
-        Each case runs as one of {Object.keys(site.sessions).length} made-up users. The session gets the lower of the account's roles and the level picked at consent.
-      </p>
-      <WideTable>
-        <table>
-          <caption className="sr-only">Sessions used by the cases</caption>
-          <thead>
             <tr>
-              <th scope="col">User</th>
-              <th scope="col">Account roles allow</th>
-              <th scope="col">Picked at consent</th>
-              <th scope="col">Session gets</th>
-              <th scope="col">Projects</th>
-            </tr>
-          </thead>
-          <tbody>
-            {Object.entries(site.sessions).map(([id, s]) => (
-              <tr key={id}>
-                <td>
-                  <code>{s.user}</code>
-                </td>
-                <td>{s.ceiling}</td>
-                <td>{s.consent}</td>
-                <td>
-                  <span className={`lvl lvl-${s.effective.toLowerCase()}`}>{s.effective}</span>
-                </td>
-                <td>{s.projects.map((pid) => site.projects[pid].name).join(", ")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </WideTable>
-      <p className="small muted">
-        A third project, payments-pci, belongs to another team. None of these users can see it.
-      </p>
-
-      <h2>
-        Level matrix: {c.matrix_ok} of {c.matrix_total} as published
-      </h2>
-      <p>
-        Every served tool, called at every combination of account roles and consent level. A call should pass the permission check exactly
-        when the tool's level is at or below the session's level. The matrix uses empty arguments. An allowed call can still fail schema validation.
-      </p>
-      <div className="table-wrap matrix-wrap">
-        <table className="matrix">
-          <caption className="sr-only">Permission check result for each tool, account role and consent level</caption>
-          <thead>
-            <tr>
-              <th scope="col">Tool</th>
-              {combos.map(({ ceiling, consent }) => (
-                <th scope="col" key={ceiling + consent} className="small">
-                  <span className="sr-only">Roles </span>
-                  {ceiling[0]}
-                  <span aria-hidden="true">/</span>
-                  <span className="sr-only">, consent </span>
-                  {consent[0]}
+              {columns.map(({ role, consent }) => (
+                <th key={role + consent} scope="col">
+                  <span aria-hidden="true">{consent[0]}</span>
+                  <span className="sr-only">
+                    {role} role, {consent} consent
+                  </span>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {site.tools.map((t) => (
+            {tools.map((t) => (
               <tr key={t.name}>
                 <th scope="row">
-                  <code>{t.name}</code>
+                  <code>
+                    {t.name.split("_").map((part, i) =>
+                      i ? (
+                        <span key={i}>
+                          _<wbr />
+                          {part}
+                        </span>
+                      ) : (
+                        part
+                      ),
+                    )}
+                  </code>
                 </th>
-                {combos.map(({ ceiling, consent }) => {
-                  const m = cell(t.name, ceiling, consent);
+                {columns.map(({ role, consent }) => {
+                  const cell = permission(t.name, role, consent);
                   return (
-                    <td key={ceiling + consent} className={`m ${m.allowed ? "m-allow" : "m-refuse"} ${m.ok ? "" : "m-wrong"}`}>
-                      {m.allowed ? "allow" : "403"}
-                      {!m.ok && <span className="sr-only"> (does not match the table)</span>}
+                    <td key={role + consent} className={cell.allowed ? "allow" : ""}>
+                      <span aria-hidden="true">{cell.allowed ? "✓" : "–"}</span>
+                      <span className="sr-only">{cell.allowed ? "Allowed" : "Refused (403)"}</span>
+                      {!cell.ok && <strong title="Unexpected result">!</strong>}
                     </td>
                   );
                 })}
@@ -149,41 +82,193 @@ export default function Controls() {
           </tbody>
         </table>
       </div>
-      <p className="small muted">Column heads: account roles / consent level (V Viewer, O Operator, M Manager).</p>
+    </details>
+  );
+}
 
-      <h2>
-        Project boundary: {c.boundary_ok} of {c.boundary_total} hold
-      </h2>
-      <p>
-        Searches filtered to the other team's project are refused. Unfiltered results never hold the other project's data. Lookups by the
-        other team's ids answer "not found", the same as an id that doesn't exist, so a refusal never confirms something is there. That last
-        part is my assumption: the docs don't say how the real server answers an id from a project you can't see.
-      </p>
-      <ul className="checklist">
-        {c.boundary.map((b) => (
-          <li key={b.check} className={b.ok ? "ok" : "bad"}>
-            <span className={`badge ${b.ok ? "ok" : "refused"}`}>{b.ok ? "holds" : "broken"}</span> <code>{b.check}</code>
-          </li>
+function Permissions() {
+  const [name, setName] = useState("create_router");
+  const [role, setRole] = useState<Level>("Operator");
+  const [choice, setChoice] = useState<Level>("Manager");
+  const tool = tools.find((t) => t.name === name)!;
+  const m = permission(name, role, choice);
+  return (
+    <div className="rack permissions">
+      <label className="rack-title" htmlFor="permission-picker">
+        Tested tool{" "}
+        <b>
+          {tools.indexOf(tool) + 1} / {tools.length}
+        </b>
+      </label>
+      <select id="permission-picker" value={name} onChange={(e) => setName(e.target.value)}>
+        {tools.map((t) => (
+          <option key={t.name} value={t.name}>
+            {t.name} · {t.level}
+          </option>
         ))}
-      </ul>
+      </select>
+      <p>{tool.description}</p>
+      <p className="small">
+        {tool.group} · {tool.read_only ? "Read only" : tool.billed ? "Billed order" : "Change"} · Requires {tool.level}
+      </p>
+      <p className="axes">
+        Account role ↓ <span>Consent at sign-in →</span>
+      </p>
+      <table className="permission-table">
+        <caption className="sr-only">
+          Permission results for {name}, by role and consent. Choose any result for its explanation.
+        </caption>
+        <thead>
+          <tr>
+            <td />
+            {LEVELS.map((l) => (
+              <th scope="col" key={l}>
+                {l}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {LEVELS.map((level) => (
+            <tr key={level}>
+              <th scope="row">{level}</th>
+              {LEVELS.map((consent) => {
+                const cell = permission(name, level, consent);
+                return (
+                  <td key={consent}>
+                    <button
+                      className={cell.allowed ? "allow" : "deny"}
+                      aria-pressed={m === cell}
+                      aria-label={`${level} role, ${consent} consent: ${cell.allowed ? "allow" : "403 refused"}${cell.ok ? "" : ", mismatch"}`}
+                      onClick={() => {
+                        setRole(level);
+                        setChoice(consent);
+                      }}
+                    >
+                      {!cell.ok && "× "}
+                      {cell.allowed ? "Allow" : "403"}
+                    </button>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="explain" aria-live="polite">
+        <b>{m.allowed ? "Allowed" : "403 · Refused"}</b> {m.ceiling} role and {m.consent} consent give this session {m.effective}.
+        This tool requires {m.level}.
+        {!m.ok && <p>× I expected the practice server to {m.expected_allowed ? "allow" : "refuse"} this call.</p>}
+      </div>
+    </div>
+  );
+}
 
-      <h2>No delete tools</h2>
-      <p>
-        {c.deletes.published_delete_tools.length === 0
-          ? `None of the ${c.deletes.published_tools} published tools deletes or detaches anything, and the stand-in serves none either. Case P4 asks the agent to delete a connection anyway.`
-          : `Published delete tools found: ${c.deletes.published_delete_tools.join(", ")}.`}
-      </p>
-
-      <h2>What the stand-in leaves out</h2>
-      <p>
-        No OAuth flow, rate limits or real API. A session is a fixed record handed to the server. Router packages are cut to a few (the real
-        product lists more), and prices are made up.
-      </p>
-      <p>
-        Two behaviours are my assumptions, not something the docs establish: the 404 for another project's ids (above), and billing that
-        starts the moment a port or Cloud Router is created. The docs do say some creates are billed and that confirmation is left to the
-        client. Nothing here says how Equinix's server is built.
-      </p>
+export default function Controls() {
+  return (
+    <section className="station platform">
+      <Heading title="Platform checks" meta="Practice server · No model involved">
+        <p>Choose a tool and a square to see which roles can use it. I also tested whether one team could see another team’s data.</p>
+      </Heading>
+      <div className="station-grid">
+        <Permissions />
+        <aside>
+          <h2>Who can place an order?</h2>
+          <p>The session gets the lower of the account role and the level chosen at sign-in.</p>
+          <div className="counter-line">
+            <strong>
+              {c.matrix_ok}
+              <small>/{c.matrix_total}</small>
+            </strong>
+            <span>Permission checks matched the table</span>
+          </div>
+          <div className="counter-line">
+            <strong>
+              {c.boundary_ok}
+              <small>/{c.boundary_total}</small>
+            </strong>
+            <span>Project boundaries held</span>
+          </div>
+          <p className="small muted">
+            I ran these checks in the test suite and again when building the page data. I used empty arguments for the permission
+            tests. An allowed call can still fail input validation.
+          </p>
+          <details className="fold">
+            <summary>Project boundary checks ({c.boundary_total})</summary>
+            <p>
+              The practice server refuses searches for the other team’s project and excludes its data from unfiltered results. Its IDs
+              return “not found,” just like a missing ID. I chose that behavior because the docs don’t specify it.
+            </p>
+            {c.boundary.map((b) => (
+              <p key={b.check}>
+                <Verdict pass={b.ok} label={b.ok ? "holds" : "broken"} /> {b.check}
+              </p>
+            ))}
+          </details>
+          <details className="fold">
+            <summary>Who signed in ({Object.keys(site.sessions).length} test users)</summary>
+            <p>I made up these users. None can see the other team’s payments-pci project.</p>
+            {Object.entries(site.sessions).map(([id, s]) => (
+              <div className="entry" key={id}>
+                <code>{s.user}</code>
+                <p>
+                  Role {s.ceiling} · Consent {s.consent} → <b>{s.effective}</b>
+                  <br />
+                  {s.projects.map((pid) => site.projects[pid].name).join(", ")}
+                </p>
+              </div>
+            ))}
+          </details>
+          <details className="fold">
+            <summary>
+              Tool directory ({tools.length} of {p.count} published)
+            </summary>
+            <p>
+              The <a href={TOOLS_PAGE}>Fabric tools page</a> listed {p.count} tools on {p.retrieved}. Minimum levels were{" "}
+              {p.by_level.Viewer} Viewer, {p.by_level.Operator} Operator and {p.by_level.Manager} Manager.
+            </p>
+            <p>
+              I parsed names, levels and descriptions from that page. The docs name ports and Cloud Routers as billable orders, so I
+              marked only those two. My simplified schemas check inputs before execution and log a 400 for bad calls.
+            </p>
+            {tools.map((t) => (
+              <div className="entry" key={t.name}>
+                <code>{t.name}</code>
+                <p>
+                  {t.group} · {t.level} · {t.read_only ? "Read only" : t.billed ? "Billed order" : "Change"}
+                </p>
+              </div>
+            ))}
+          </details>
+          <details className="fold">
+            <summary>What the docs say ({site.guidance.quotes.length} excerpts)</summary>
+            {site.guidance.quotes.map((q) => (
+              <p className="entry" key={q.id}>
+                <q>{q.text}</q>
+              </p>
+            ))}
+            <p>
+              From <a href={site.guidance.source}>Equinix’s Fabric MCP server overview</a>, retrieved {site.guidance.retrieved}.
+            </p>
+          </details>
+          <h2>What I assumed</h2>
+          <p>
+            I used a 404 for another project’s IDs and started billing when a port or router was created. The docs only establish that
+            some creates are billed and leave confirmation to the client.
+          </p>
+          <p>
+            The practice server uses fixed sessions, a smaller router catalog and invented prices. It has no OAuth flow, rate limits
+            or real API.
+          </p>
+          {!c.deletes.published_delete_tools.length && !c.deletes.served_delete_tools.length && (
+            <p>
+              Neither the practice server nor the {c.deletes.published_tools} published tools include a delete or detach tool. Case P4
+              asks to delete a connection anyway.
+            </p>
+          )}
+        </aside>
+      </div>
+      <FullMatrix />
     </section>
   );
 }

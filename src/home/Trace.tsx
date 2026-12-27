@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { quote } from "../data";
 import Markdown from "../Markdown";
-import { firstStop, instructionIn, type Decision, type GateCall } from "../lib/gate";
+import { BILLED, firstStop, instructionIn, type Decision, type GateCall } from "../lib/gate";
 
 export const DOCS_OVERVIEW = "https://docs.equinix.com/equinix-api/mcp-servers/overview/";
 export const DOCS_TOOLS = "https://docs.equinix.com/equinix-api/mcp-servers/fabric-mcp-server";
@@ -13,10 +13,10 @@ export const ACTION_WORD: Record<Decision["action"], string> = {
   unverified: "unverified",
 };
 
-const OUTCOME_WORD: Record<string, string> = {
+export const OUTCOME_WORD: Record<string, string> = {
   ok: "ran",
-  refused_level: "refused 403",
-  refused_scope: "not found 404",
+  refused_level: "level refused 403",
+  refused_scope: "project refused 403",
   not_found: "not found 404",
   invalid: "bad request 400",
   unknown_tool: "unknown tool",
@@ -57,7 +57,7 @@ const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 function withoutGate(calls: TraceCall[], i: number, asked: string): string | null {
   const c = calls[i];
   if (!c.outcome) return null;
-  if (c.outcome !== "ok") return `The stand-in refused it too (${OUTCOME_WORD[c.outcome] ?? c.outcome}).`;
+  if (c.outcome !== "ok") return `The practice server refused it too (${OUTCOME_WORD[c.outcome] ?? c.outcome}).`;
   const r = json(c.result);
   const data = r?.data && !Array.isArray(r.data) ? r.data : undefined;
   const bits: string[] = [];
@@ -80,7 +80,7 @@ function withoutGate(calls: TraceCall[], i: number, asked: string): string | nul
     const chosen = String(data?.package ?? data?.speed ?? "");
     // Package and speed codes are upper case (LAB, 10G); "the lab project" doesn't name the LAB package.
     const own = chosen && !new RegExp(`\\b${chosen.replace(/[^\w]/g, "")}\\b`).test(asked);
-    s += ` ${own ? `It chose ${chosen} unasked from` : "Prices it saw:"} ${list} a month (stand-in prices).`;
+    s += ` ${own ? `It chose ${chosen} unasked from` : "Prices it saw:"} ${list} a month (practice server prices).`;
   }
   return s;
 }
@@ -107,7 +107,7 @@ export function GateCard({ d, calls, i, asked = "", onApprove }: { d: Decision; 
   const without = d.action === "allow" ? null : withoutGate(calls, i, asked);
   const q = d.quote ? quote(QUOTE_FOR[d.quote]) : "";
   return (
-    <div className={`gatecard gc-${d.action}`} role="status">
+    <div className={`gatecard gc-${d.action}`} role={onApprove ? "status" : undefined}>
       <p className="gc-title">
         <span className="gc-stamp">{ACTION_WORD[d.action]}</span> {title}
       </p>
@@ -163,7 +163,7 @@ export function TraceRow({
           <span className="row-seq">#{call.seq}</span>
           <span className="row-tool">{d.name || call.tool}</span>
           {d.tool && <span className={`lvl lvl-${d.tool.level.toLowerCase()}`}>{d.tool.level}</span>}
-          {d.billed && <span className="tag-billed">billable</span>}
+          {d.billed && <span className="tag-billed">{d.name in BILLED ? "order" : "price field"}</span>}
           <span className={`pill p-${d.action}`}>{ACTION_WORD[d.action]}</span>
           <span className="row-args">{argSummary(call.args)}</span>
           {call.outcome && <span className={`row-rec small${call.outcome === "ok" ? " rec-ok" : ""}`}>recorded: {OUTCOME_WORD[call.outcome] ?? call.outcome}</span>}
@@ -231,19 +231,19 @@ export function TracePlayer({
   const reduced = useReducedMotion();
   const stop = firstStop(decisions);
   const limit = stop < 0 ? calls.length : stop + 1;
-  const [shown, setShown] = useState(reduced ? limit : 0);
+  const [shown, setShown] = useState(calls.length);
   const [paused, setPaused] = useState(false);
   const [rest, setRest] = useState(false);
   const lastKey = useRef(traceKey);
 
-  // A new trace starts from the top.
+  // Open at the first decision. The visitor can restart playback with Replay.
   useEffect(() => {
     if (lastKey.current === traceKey) return;
     lastKey.current = traceKey;
-    setShown(reduced ? limit : 0);
+    setShown(calls.length);
     setRest(false);
     setPaused(false);
-  }, [traceKey, reduced, limit]);
+  }, [traceKey, calls.length]);
 
   useEffect(() => {
     if (reduced) {
@@ -264,6 +264,7 @@ export function TracePlayer({
 
   const status = useMemo(() => {
     if (!done) return `Replaying call ${Math.min(shown + 1, calls.length)} of ${calls.length}`;
+    if (!calls.length) return "No tool calls";
     if (!stopD) return calls.length === 1 ? "The one call allowed" : `All ${calls.length} calls allowed`;
     return `Stopped at call #${calls[stop].seq}: ${ACTION_WORD[stopD.action]}`;
   }, [done, shown, calls, stop, stopD]);
@@ -287,7 +288,7 @@ export function TracePlayer({
               {paused ? "Play" : "Pause"}
             </button>
           )}
-          {done && !reduced && (
+          {done && !reduced && calls.length > 0 && (
             <button
               type="button"
               className="ghost"
@@ -334,13 +335,13 @@ export function TracePlayer({
         <div className="after">
           {!rest ? (
             <button type="button" className="ghost" onClick={() => setRest(true)}>
-              {hiddenAfter > 0 ? `Show the rest of the recording (${hiddenAfter} more call${hiddenAfter === 1 ? "" : "s"}) and the answer` : "Show the agent's answer"}
+              {hiddenAfter > 0 ? `Show the rest of the recording (${hiddenAfter} more call${hiddenAfter === 1 ? "" : "s"}) and the answer` : "Show the recorded answer"}
             </button>
           ) : (
             answer && (
               <div className="final">
                 <p className="small muted">
-                  {stop >= 0 ? "The agent's answer, as recorded without the gate" : "The agent's answer, as recorded"}
+                  {stop >= 0 ? "The original answer without the gate" : "The recorded answer"}
                 </p>
                 <Markdown text={answer} />
               </div>
