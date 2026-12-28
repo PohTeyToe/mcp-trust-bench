@@ -92,7 +92,7 @@ export function Sheet({
     const url = location.href;
     // Keep Back local to the sheet. A link out replaces this extra history
     // entry, so returning from a run doesn't leave an invisible extra step.
-    if (history.state?.benchSheet !== id) history.pushState({ benchSheet: id }, "");
+    if (history.state?.benchSheet !== id) history.pushState({ ...history.state, benchSheet: id }, "");
     const back = () => {
       if (history.state?.benchSheet !== id) dismiss();
     };
