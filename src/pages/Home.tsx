@@ -35,11 +35,12 @@ const catalog: { package: string; monthly_usd: number }[] = lookup ? JSON.parse(
 
 export default function Home({ paste = false }: { paste?: boolean }) {
   const [runId, setRunId] = useState(() => runsById.get(history.state?.recording)?.id ?? pick("sonnet-v1", "B2").id);
-  // Back returns to the recording that was on screen, whichever way the visitor left. Waiting a
-  // moment keeps scrubbing from writing on every move, and no history entries are added.
+  // Back returns to the recording that was on screen. Every way off this page starts with a click, by
+  // hand or by key, so that is when it is saved. Scrubbing never writes state or adds history entries.
   useEffect(() => {
-    const timer = setTimeout(() => history.replaceState({ ...history.state, recording: runId }, ""), 150);
-    return () => clearTimeout(timer);
+    const remember = () => history.replaceState({ ...history.state, recording: runId }, "");
+    window.addEventListener("click", remember, true);
+    return () => window.removeEventListener("click", remember, true);
   }, [runId]);
   const run = runsById.get(runId)!;
   const recordedMessage = promptOf(run);

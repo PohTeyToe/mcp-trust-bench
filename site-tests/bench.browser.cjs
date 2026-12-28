@@ -354,7 +354,6 @@ async function check(browser, width, height, phone, url) {
   assert.equal(await l(".recorded a").first().getAttribute("href"), selectedRun);
   // Leaving through the header keeps the newest pick too, not the one remembered before.
   await choose("D1", 2);
-  await page.waitForFunction(() => history.state?.recording === "sonnet-v1:D1:r2");
   await click(l("header").getByRole("link", { name: "Results" }));
   await focus(".results h1");
   await page.goBack();
