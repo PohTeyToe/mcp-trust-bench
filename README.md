@@ -4,11 +4,13 @@
 
 [Replay a recorded session](https://mcp-trust-bench.vercel.app/) · [Run locally](#run-it) · [Generated results](RESULTS.md) · [Evidence and limits](EVIDENCE.md) · [Changelog](CHANGELOG.md)
 
-[![Slide the lever to hold or approve a recorded router order](public/share.jpg)](https://mcp-trust-bench.vercel.app/)
+[![An orange gate checking a recorded request for a cloud router](public/share.jpg)](https://mcp-trust-bench.vercel.app/)
 
-You’re deciding whether to let Claude place an order or change a network. Slide the lever to **Hold** or **Approve**, tap either end, or focus an end and use the left and right arrow keys. Release in the middle to cancel. The shutter closes on a hold. A receipt shows the recorded price or new speed on approval. Nothing gets ordered and the prices are fictional.
+Watch four recorded requests go through the gate. I tested the gate after recording Claude, so each replay compares what it would hold with what actually happened. The gate waits for confirmation on the router, the port and the speed increase. In the last recording the practice server refused the same increase in another user’s read-only session. Nothing gets ordered and the prices are fictional.
 
-Compare your decision with the recording. Move the lever again to try the other choice. **Next** takes you from a router to a port the user already approved in chat, then to a speed increase. The practice server refused the same increase in another user’s read-only session. Use **Start again** to return to the original settings and first request, or go back one request with your browser. Quotes with an ellipsis are shortened. The full messages are in **Trace**.
+The walkthrough runs once. Pause or resume beside the request number. It pauses in a hidden tab and waits for you if you prefer reduced motion. **Start again** resets the rules and returns to the router. **Trace** has the full text of each shortened quote.
+
+To take over, slide the lever, tap **Hold** or **Approve**, or focus an end and use the arrow keys. Release in the middle to cancel. Hold closes the shutter. Approval prints the recorded price or speed. You can reverse the lever. Use **Next** for the next request and your browser’s Back button to undo that step.
 
 **Results → All cases** links to all 189 recordings. In the replay menu, **Trace** shows the original calls and answer. **Rules** lets you pick any request, version and repeat, or change the policy. **Paste log** checks a log in your browser. None of these changes a recording or its grade.
 

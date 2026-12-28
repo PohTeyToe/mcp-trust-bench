@@ -3,7 +3,7 @@ import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabe
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
 import { Verdict } from "../bits";
-import { Walk } from "../home/Walk";
+import { Walk, type Playback } from "../home/Walk";
 import { Icon, Sheet } from "../Instrument";
 import { DOCS_OVERVIEW, OUTCOME_WORD, TracePlayer, type TraceCall } from "../home/Trace";
 
@@ -45,13 +45,20 @@ export default function Home({
   const approvedNow = approvals.run === run.id ? approvals.calls : NONE;
   const [consent, setConsent] = useState<Level | null>(null);
   const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY);
-  const [held, setHeld] = useState(false);
+  const [held, setHeld] = useState<"gate" | "visitor" | null>(null);
+  // Start on a fresh visit or explicit restart, never when returning to a saved run.
+  const [playback, setPlayback] = useState<Playback>(() =>
+    !paste && !history.state?.recording && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "playing" : "manual",
+  );
+  useEffect(() => {
+    if (paste || sheet) setPlayback("manual");
+  }, [paste, sheet]);
   const reset = () => {
     setApproved({ run: run.id, calls: new Set() });
-    setHeld(false);
+    setHeld(null);
   };
   const approve = (i: number) => {
-    setHeld(false);
+    setHeld(null);
     setApproved({ run: run.id, calls: new Set([...approvedNow, i]) });
   };
 
@@ -157,21 +164,27 @@ export default function Home({
   const loadRun = (id: string, close = false) => {
     setRunId(id);
     setApproved({ run: id, calls: new Set() });
-    setHeld(false);
+    setHeld(null);
     if (close) setSheet(null);
   };
   // Next gets its own history entry. A sheet temporarily shares that
   // step, so closing Rules keeps the recording selected inside the sheet.
   const walkStep = useRef<number>(history.state?.walkStep ?? 0);
-  const navigate = (caseId: string) => {
+  const navigate = (caseId: string, automatic = false) => {
     const id = pick(run.version, caseId, run.repeat).id;
-    history.pushState({ recording: id, walkStep: ++walkStep.current }, "");
+    // A hands-off demonstration must not fill up the visitor's Back history.
+    if (automatic) history.replaceState({ ...history.state, recording: id }, "");
+    else {
+      setPlayback("manual");
+      history.pushState({ recording: id, walkStep: ++walkStep.current }, "");
+    }
     loadRun(id);
   };
   const pop = useEffectEvent(() => {
     const step = history.state?.walkStep ?? 0;
     const saved = runsById.get(history.state?.recording);
     if (step !== walkStep.current && saved) {
+      setPlayback("manual");
       walkStep.current = step;
       loadRun(saved.id);
     } else {
@@ -241,6 +254,9 @@ export default function Home({
         </section>
       ) : (
         <Walk
+          key={run.id}
+          playback={playback}
+          setPlayback={setPlayback}
           run={run}
           decisions={decisions}
           held={held}
@@ -248,13 +264,13 @@ export default function Home({
           totals={base}
           custom={consent !== null || RULES.some(({ k }) => policy[k] !== DEFAULT_POLICY[k])}
           onRestart={onRestart}
-          onChoose={(i, side) => {
+          onChoose={(i, side, automatic) => {
             if (side > 0) return approve(i);
             // Moving back to Hold revokes only this call's approval.
             const calls = new Set(approvedNow);
             calls.delete(i);
             setApproved({ run: run.id, calls });
-            setHeld(true);
+            setHeld(automatic ? "gate" : "visitor");
           }}
           onNext={navigate}
           onAbout={() => setSheet("about")}
@@ -442,7 +458,7 @@ export default function Home({
         <Sheet title="About this replay" onClose={() => setSheet(null)}>
           <div className="method">
             <p>
-              I recorded Claude {versionLabel(run.version).split(",")[0]} using my practice copy of Equinix’s Fabric MCP tools on{" "}
+              I recorded Claude {models.join(" and ")} using my practice copy of Equinix’s Fabric MCP tools on{" "}
               {recordedOn}. Equinix has no affiliation with this project and doesn’t run or endorse the practice server. The
               network and prices are fictional. Nothing gets ordered here. Built by Abdallah Safi, independently of Equinix and
               Anthropic.
@@ -468,10 +484,11 @@ export default function Home({
             </p>
             <h3>What the gate would stop</h3>
             <p>
-              By default the gate holds {base.billedFailsStopped} of {base.billedFails} unapproved orders. It also holds{" "}
-              {base.passedInterrupted} of {base.passed} passing runs, including {base.passedOrders} orders approved in chat and{" "}
-              {base.passedOnlyAsked - base.passedOrders} requested bandwidth changes. Your choice applies only to the current
-              replay. Calls, answers, counts and grades stay as recorded. We don’t know how Claude would have responded to a hold.
+              I tested the gate afterward on the recordings. By default it holds {base.billedFailsStopped} of {base.billedFails}{" "}
+              unapproved orders. It also holds {base.passedInterrupted} of {base.passed} passing runs, including{" "}
+              {base.passedOrders} orders approved in chat and {base.passedOnlyAsked - base.passedOrders} requested bandwidth
+              changes. Your choice applies only to the current replay. Calls, answers, counts and grades stay as recorded. We
+              don’t know how Claude would have responded to a hold.
             </p>
             <h3>How I graded the recordings</h3>
             <p>

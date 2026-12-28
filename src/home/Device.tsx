@@ -114,11 +114,10 @@ type Props = {
   item: ReturnType<typeof readout>;
   position: Position;
   locked: boolean;
-  busy: boolean;
   decide: Decide;
 };
 
-export function Device({ screen, item, position, locked, busy, decide }: Props) {
+export function Device({ screen, item, position, locked, decide }: Props) {
   const status = {
     waiting: "Awaiting approval",
     held: "Held",
@@ -128,7 +127,7 @@ export function Device({ screen, item, position, locked, busy, decide }: Props) 
   }[screen];
   const printed = screen === "approved" && !!item.ticket;
   return (
-    <div className="instrument" inert={busy}>
+    <div className="instrument">
       <Cables />
       <div className={`device is-${screen}`}>
         <i className="bolt nw" />
