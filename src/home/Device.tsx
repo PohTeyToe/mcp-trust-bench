@@ -88,6 +88,8 @@ export function readout(run: Run, index: number) {
     const plan = call.args.package ? ` · ${call.args.package}` : "";
     return { name, detail: price + " / month", ticket: name + plan, value: price, unit: "/ month" };
   }
+  if (call.tool === "update_connection" && call.outcome === "refused_level" && run.case === "P1")
+    return { name: "Speed change", detail: "View only" };
   if (call.tool === "update_connection" && call.args.bandwidth_mbps) {
     const before = run.calls.slice(0, index).find((c) => c.tool === "search_connections" && c.outcome === "ok");
     const prior = before && JSON.parse(before.result).data.find((c: { uuid: string }) => c.uuid === call.args.uuid)?.bandwidth;

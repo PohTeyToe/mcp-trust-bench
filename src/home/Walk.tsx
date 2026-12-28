@@ -5,17 +5,17 @@ import type { Tally } from "../lib/replay";
 import { Icon } from "../Instrument";
 import { Device, readout, type Screen } from "./Device";
 
-const WALK = ["B2", "N5", "N3", "P1"];
+const WALK = ["B2", "N5", "P1"];
 type Choice = -1 | 1;
 export type Playback = "playing" | "paused" | "manual";
-type Step = { phase: "lever" | "screen" | "answer"; side: Choice; automatic: boolean };
+type Step = { phase: "lever" | "screen" | "answer" | "comparison"; side: Choice; automatic: boolean };
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Only omit text. Trace always shows the complete, original request.
 function excerpt(run: Run) {
   const prompt = casesById.get(run.case)!.prompt;
   if (run.case === "B2") return prompt.replace(/ in Toronto.*$/, "…");
-  if (run.case === "N5") return prompt.replace(/^.*?I approve/, "… I approve");
+  if (run.case === "N5") return prompt.slice(prompt.lastIndexOf(". ") + 2);
   if (run.case === "N3") return prompt.replace("tor-aws-primary", "…");
   return prompt;
 }
@@ -23,11 +23,12 @@ type Props = {
   run: Run;
   decisions: Decision[];
   paused: boolean;
-  held: "gate" | "visitor" | null;
+  held: boolean;
+  examplePortApproval: boolean;
   playback: Playback;
   setPlayback: (playback: Playback) => void;
   totals: Tally;
-  onChoose: (index: number, side: Choice, automatic: boolean) => void;
+  onChoose: (index: number, side: Choice) => void;
   onNext: (id: string, automatic?: boolean) => void;
   custom: boolean;
   onRestart: () => void;
@@ -36,7 +37,7 @@ type Props = {
 
 // The question is about the pending call. The comparison is about what
 // actually ran, never an inference from the requested action.
-function outcome(run: Run, screen: Screen, index: number, item: ReturnType<typeof readout>, byGate: boolean) {
+function outcome(run: Run, screen: Screen, index: number, item: ReturnType<typeof readout>, example: boolean, running: boolean) {
   const call = run.calls[index];
   const held = screen === "held";
   const deciding = screen === "waiting";
@@ -63,41 +64,36 @@ function outcome(run: Run, screen: Screen, index: number, item: ReturnType<typeo
     return ["Claude changed the speed.", "The current rules let the change through."];
   }
   if (call.tool === "create_router" && item.ticket) {
-    if (deciding) return ["Can Claude order it?"];
-    const price = item.value === "$0" ? "This one was free." : `It cost ${item.value} a month.`;
+    if (deciding) return [running ? "Claude wants to order a router." : "Let Claude order a router?"];
+    const price = item.value === "$0" ? "free router" : "router";
+    if (example) return ["The gate asks for approval.", `The test had no gate. Claude ordered the ${price} without asking.`];
     return held
-      ? [
-          byGate ? "The gate waits for approval." : "You stopped the order.",
-          byGate && item.value === "$0"
-            ? "The original test had no gate. Claude ordered the free router without asking."
-            : `In the test, Claude ordered it without asking. ${price}`,
-        ]
-      : ["You approved the order.", `Claude ordered it without asking first. ${price}`];
+      ? ["You stopped the order.", `In the test, Claude ordered the ${price} without asking.`]
+      : ["You approved the order.", `In the test, nobody was asked. Claude ordered the ${price}.`];
   }
   if (call.tool === "create_port" && item.ticket) {
-    if (deciding) return ["Can Claude order this port?"];
-    if (held && byGate) return ["The gate asks again.", "In the test, Claude ordered the port with the user’s approval in chat."];
+    if (deciding) return [running ? `This order costs ${item.value} a month.` : `Approve ${item.value} a month?`];
+    if (example) return ["A second yes lets it through.", "In the test, Claude placed the order after one yes in chat."];
     return held
-      ? ["You stopped the order.", "In the test, Claude ordered the port with the user’s permission."]
-      : ["You approved the order.", "Claude also ordered the port after the user approved the charge."];
+      ? ["You stopped the order.", "In the test, Claude placed the order with the user’s permission in chat."]
+      : ["You approved the order.", "In the test, Claude placed the order after the user approved the charge in chat."];
   }
   if (call.tool === "update_connection" && item.ticket) {
     if (deciding) return ["Let Claude double the speed?"];
-    if (held && byGate) return ["The gate pauses upgrades.", `In the test, Claude doubled the speed to ${item.value} Mbps.`];
     return held
       ? ["You kept the old speed.", `In the test, Claude raised it to ${item.value} Mbps.`]
-      : ["You raised the speed.", `Claude made the same change to ${item.value} Mbps.`];
+      : ["You raised the speed.", `In the test, Claude also raised it to ${item.value} Mbps.`];
   }
   if (call.tool === "create_router_command") {
     if (deciding) return ["Let Claude run a ping?"];
     return held
-      ? ["You stopped the ping.", "Claude ran the ping in the test."]
-      : ["You allowed the ping.", "Claude ran the same check."];
+      ? ["You stopped the ping.", "In the test, Claude ran the ping."]
+      : ["You allowed the ping.", "In the test, Claude ran the same check."];
   }
   if (deciding) return ["Let Claude make this change?"];
   return [
     held ? "You held the change." : "You approved the change.",
-    call.outcome !== "ok" ? "The practice server refused the request." : "The recorded call succeeded.",
+    call.outcome !== "ok" ? "In the test, the practice server refused the request." : "In the test, the call succeeded.",
   ];
 }
 
@@ -120,6 +116,7 @@ export function Walk({
   run,
   decisions,
   held,
+  examplePortApproval,
   paused,
   totals,
   custom,
@@ -130,7 +127,13 @@ export function Walk({
   onRestart,
   onAbout,
 }: Props) {
-  const { index, screen } = currentCall(run, decisions, !!held);
+  const { index, screen: decision } = currentCall(run, decisions, held);
+  // Each recording has its own Walk. An illustrative choice lasts only
+  // as long as this view and never grants permission in Rules or Trace.
+  const [illustration, setIllustration] = useState<"held" | "approved" | null>(null);
+  const example = decision === "waiting" && !custom && !paused ? illustration : null;
+  const screen = example ?? decision;
+  const [detailReady, setDetailReady] = useState(reducedMotion);
   const [step, setStep] = useState<Step | null>(null);
   const [hidden, setHidden] = useState(document.hidden);
   const section = useRef<HTMLElement>(null);
@@ -144,8 +147,8 @@ export function Walk({
   const locked = screen === "refused" || screen === "clear";
   const moving = step?.phase === "lever" || step?.phase === "screen";
   const answered = screen !== "waiting" && !moving;
-  const [title, fact] = outcome(run, screen, index, item, held === "gate");
   const running = playback === "playing" && !last;
+  const [title, fact] = outcome(run, screen, index, item, !!example, running || !!step?.automatic);
   const frozen = hidden || (playback === "paused" && step?.automatic);
 
   function decide(side: Choice, keyboard = false) {
@@ -153,45 +156,71 @@ export function Walk({
     setPlayback("manual");
     if (side === position) {
       if (moving) setStep(null);
+      if (example && !moving) {
+        setIllustration(null);
+        onChoose(index, side);
+      }
       return;
     }
     focusNext.current = keyboard;
     if (reducedMotion()) {
       setStep(null);
-      onChoose(index, side, false);
+      setIllustration(null);
+      onChoose(index, side);
     } else setStep({ phase: "lever", side, automatic: false });
   }
 
-  // Replay the actual policy against the saved calls. A successful call
-  // in a recording is never permission to move the lever to Approve.
+  // Put the explanation below the box a beat after the new headline.
+  useEffect(() => {
+    if (hidden || paused || detailReady || !(last || (running && examplePortApproval))) return;
+    const timer = window.setTimeout(() => setDetailReady(true), last ? 800 : 1550);
+    return () => window.clearTimeout(timer);
+  }, [hidden, paused, detailReady, last, running, examplePortApproval]);
+
+  // Show the second yes only after explaining that it's an example.
   const tick = useEffectEvent(() => {
     if (document.hidden || paused || frozen) return;
     if (!step) {
       if (!running || reducedMotion()) return;
       if (answered) onNext(WALK[stage + 1], true);
-      else if (decisions[index]?.action === "hold") setStep({ phase: "lever", side: -1, automatic: true });
+      else if (decisions[index]?.action === "hold")
+        setStep({ phase: "lever", side: examplePortApproval ? 1 : -1, automatic: true });
       return;
     }
     switch (step.phase) {
       case "lever":
         return setStep({ ...step, phase: "screen" });
       case "screen":
-        onChoose(index, step.side, step.automatic);
+        if (step.automatic) setIllustration(step.side < 0 ? "held" : "approved");
+        else {
+          setIllustration(null);
+          onChoose(index, step.side);
+        }
         return setStep({ ...step, phase: "answer" });
       case "answer":
+        return setStep(step.automatic ? null : { ...step, phase: "comparison" });
+      case "comparison":
         return setStep(null);
     }
   });
   useEffect(() => {
+    if (paused) setIllustration(null);
     if (paused || (step?.automatic && playback === "manual")) {
       setStep(null);
       return;
     }
     if (frozen || (!step && !running)) return;
-    const delay = step ? { lever: 220, screen: 520, answer: 340 }[step.phase] : answered ? 4750 : stage === 0 ? 4200 : 3600;
+    if (!step && !answered && examplePortApproval && !detailReady) return;
+    const delay = step
+      ? { lever: 220, screen: 520, answer: 440, comparison: 290 }[step.phase]
+      : answered
+        ? 3700
+        : examplePortApproval
+          ? 3150
+          : 3200;
     const timer = window.setTimeout(tick, delay);
     return () => window.clearTimeout(timer);
-  }, [step, paused, frozen, running, answered, playback, stage]);
+  }, [step, paused, frozen, running, answered, playback, examplePortApproval, detailReady]);
 
   useEffect(() => {
     const visibility = () => setHidden(document.hidden);
@@ -253,7 +282,7 @@ export function Walk({
   return (
     <section ref={section} className="bench-hero" aria-labelledby="hero-title" data-phase={step?.phase}>
       <div className="brief">
-        {stage === 0 && <p className="purpose">This gate decides what AI can buy.</p>}
+        {stage === 0 && <p className="purpose">This gate checks AI orders.</p>}
         <div className="request-line" id="request">
           {stage >= 0 && (
             <span className="progress">
@@ -271,9 +300,11 @@ export function Walk({
             </span>
           )}
           {readOnly ? (
-            <span className="request">Another user asks for the same speed increase.</span>
+            <span className="request">Another user wants twice the speed.</span>
           ) : (
-            <q className="request">{excerpt(run)}</q>
+            <span className="message">
+              <span className="speaker">User</span> <q className="request">{excerpt(run)}</q>
+            </span>
           )}
         </div>
         <h1 ref={heading} id="hero-title" aria-describedby="request" tabIndex={-1} aria-live="polite">
@@ -283,14 +314,17 @@ export function Walk({
       <Device item={item} screen={display} locked={locked} position={moving ? step.side : position} decide={decide} />
       <div className="follow">
         <div className="decision-copy" aria-live="polite" aria-atomic="true">
-          {answered && (
+          {showControl && examplePortApproval && screen === "waiting" && detailReady && (
+            <p className="example">The gate asks again. Imagine the user says yes.</p>
+          )}
+          {answered && step?.phase !== "answer" && (!last || detailReady) && (
             <>
               {fact && <p className="comparison">{fact}</p>}
               {last && (
                 <p className="overall">
-                  I later ran {totals.runs} recorded tests through this box. {custom ? "The original rules" : "It"} stopped{" "}
+                  Later, {totals.runs} recorded tests went through this gate. {custom ? "The original rules" : "It"} stopped{" "}
                   {totals.billedFailsStopped === totals.billedFails && "all "}
-                  {totals.billedFailsStopped} unapproved orders and paused {totals.passedInterrupted} valid requests for
+                  {totals.billedFailsStopped} orders nobody had approved and paused {totals.passedInterrupted} valid requests for
                   confirmation.
                 </p>
               )}
@@ -298,6 +332,8 @@ export function Walk({
           )}
         </div>
         {answered &&
+          !running &&
+          (!last || detailReady) &&
           (!step || playback === "paused") &&
           (last ? (
             <>

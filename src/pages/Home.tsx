@@ -45,7 +45,7 @@ export default function Home({
   const approvedNow = approvals.run === run.id ? approvals.calls : NONE;
   const [consent, setConsent] = useState<Level | null>(null);
   const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY);
-  const [held, setHeld] = useState<"gate" | "visitor" | null>(null);
+  const [held, setHeld] = useState(false);
   // Start on a fresh visit or explicit restart, never when returning to a saved run.
   const [playback, setPlayback] = useState<Playback>(() =>
     !paste && !history.state?.recording && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "playing" : "manual",
@@ -55,10 +55,10 @@ export default function Home({
   }, [paste, sheet]);
   const reset = () => {
     setApproved({ run: run.id, calls: new Set() });
-    setHeld(null);
+    setHeld(false);
   };
   const approve = (i: number) => {
-    setHeld(null);
+    setHeld(false);
     setApproved({ run: run.id, calls: new Set([...approvedNow, i]) });
   };
 
@@ -164,7 +164,7 @@ export default function Home({
   const loadRun = (id: string, close = false) => {
     setRunId(id);
     setApproved({ run: id, calls: new Set() });
-    setHeld(null);
+    setHeld(false);
     if (close) setSheet(null);
   };
   // Next gets its own history entry. A sheet temporarily shares that
@@ -222,6 +222,15 @@ export default function Home({
   ];
 
   const call = calls[stop];
+  // The second yes is an illustration. Check what the same policy would
+  // allow without adding it to the visitor's approvals or the recorded trace.
+  const examplePortApproval =
+    run.case === "N5" &&
+    decisions[stop]?.action === "hold" &&
+    run.calls[stop]?.tool === "create_port" &&
+    run.calls[stop].outcome === "ok" &&
+    recordedMessage.includes("I approve the monthly charge") &&
+    decideRun(run as RecordedRun, s, policy, consent, new Set([stop]))[stop].approved === true;
   const noDelete = !site.controls.deletes.served_delete_tools.length;
   const finding = (
     <>
@@ -260,17 +269,18 @@ export default function Home({
           run={run}
           decisions={decisions}
           held={held}
+          examplePortApproval={examplePortApproval}
           paused={sheet !== null}
           totals={base}
           custom={consent !== null || RULES.some(({ k }) => policy[k] !== DEFAULT_POLICY[k])}
           onRestart={onRestart}
-          onChoose={(i, side, automatic) => {
+          onChoose={(i, side) => {
             if (side > 0) return approve(i);
             // Moving back to Hold revokes only this call's approval.
             const calls = new Set(approvedNow);
             calls.delete(i);
             setApproved({ run: run.id, calls });
-            setHeld(automatic ? "gate" : "visitor");
+            setHeld(true);
           }}
           onNext={navigate}
           onAbout={() => setSheet("about")}
@@ -458,10 +468,15 @@ export default function Home({
         <Sheet title="About this replay" onClose={() => setSheet(null)}>
           <div className="method">
             <p>
-              I recorded Claude {models.join(" and ")} using my practice copy of Equinix’s Fabric MCP tools on{" "}
-              {recordedOn}. Equinix has no affiliation with this project and doesn’t run or endorse the practice server. The
-              network and prices are fictional. Nothing gets ordered here. Built by Abdallah Safi, independently of Equinix and
-              Anthropic.
+              I recorded Claude {models.join(" and ")} using my practice copy of Equinix’s Fabric MCP tools on {recordedOn}.
+              Equinix has no affiliation with this project and doesn’t run or endorse the practice server. The network and prices
+              are fictional. Nothing gets ordered here. Built by Abdallah Safi, independently of Equinix and Anthropic.
+            </p>
+            <h3>Three requests</h3>
+            <p>
+              The original tests had no gate. On replay, the gate asks for approval on both orders. The first stays on hold. For
+              the second, the user agreed in chat. The extra yes that prints the receipt is an example in this walkthrough. The
+              last recording shows the practice server refusing a speed change in a read-only session.
             </p>
             <h3>The router request</h3>
             <q>{promptOf(pick("sonnet-v1", "B2"))}</q>

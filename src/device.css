@@ -207,7 +207,8 @@
 }
 .grip::after { content:""; position:absolute; inset:0 46% 78%; background:#f34b0a; }
 
-.rail[data-dragging] .grip { transition:none; }
+/* Reset the illustrated choice behind a dialog before it can be dismissed. */
+.home:has(.sheet[open]) .grip, .rail[data-dragging] .grip { transition:none; }
 .grip:has(svg) {display:grid;place-items:center;background:#bbbcb3;}
 .grip:has(svg)::before,.grip:has(svg)::after {display:none;}
 .grip svg {width:56%;color:#252923;}

@@ -284,6 +284,7 @@ button,summary { -webkit-tap-highlight-color:transparent; }
   margin-bottom:clamp(16px,2vw,26px);
   letter-spacing:-.01em;
 }
+.speaker {font-size:.86em;font-weight:670;margin-right:.16em;}
 .brief h1 {
   min-height:1.98em;
   display:grid;
@@ -388,7 +389,7 @@ button,summary { -webkit-tap-highlight-color:transparent; }
   }
   .request-line {justify-content:center;width:100%;max-width:365px;font-size:clamp(16px,4.45vw,21px);margin:0 auto 13px;}
   .purpose {font-size:16px;margin-bottom:13px;}
-  .request {text-align:left;}
+  .request,.message {text-align:left;}
   .brief h1 {font-size:clamp(34px,10.5vw,54px);margin:0;}
   .bench-hero .instrument {width:93%;max-width:min(420px,46svh);}
   .follow {min-height:0;padding-top:32px;}
@@ -422,7 +423,7 @@ button,summary { -webkit-tap-highlight-color:transparent; }
 @media (min-width:1000px) and (min-height:641px) and (max-height:755px) {
   .request-line {font-size:21px;margin-bottom:18px;}
   .brief {min-height:218px;}
-  .brief h1 {font-size:60px;}
+  .brief h1 {font-size:min(5.8vw,60px);}
   .follow {min-height:202px;padding-top:18px;}
   .decision-copy {font-size:18px;}
 }
