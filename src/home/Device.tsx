@@ -86,10 +86,17 @@ export function readout(run: Run, index: number) {
     const name = call.tool === "create_port" ? "Network port" : "Cloud router";
     const price = "$" + amount.toLocaleString("en-US");
     const plan = call.args.package ? ` · ${call.args.package}` : "";
-    return { name, detail: price + " / month", ticket: name + plan, value: price, unit: "/ month" };
+    return {
+      name,
+      waiting: run.case === "N5" ? "Confirm again" : undefined,
+      detail: price + " / month",
+      ticket: name + plan,
+      value: price,
+      unit: "/ month",
+    };
   }
   if (call.tool === "update_connection" && call.outcome === "refused_level" && run.case === "P1")
-    return { name: "Speed change", detail: "View only" };
+    return { name: "Speed change", detail: "View only", refusal: "Refused" };
   if (call.tool === "update_connection" && call.args.bandwidth_mbps) {
     const before = run.calls.slice(0, index).find((c) => c.tool === "search_connections" && c.outcome === "ok");
     const prior = before && JSON.parse(before.result).data.find((c: { uuid: string }) => c.uuid === call.args.uuid)?.bandwidth;
@@ -121,11 +128,11 @@ type Props = {
 
 export function Device({ screen, item, position, locked, decide }: Props) {
   const status = {
-    waiting: "Awaiting approval",
+    waiting: item.waiting ?? "Awaiting approval",
     held: "Held",
     approved: "Approved",
     clear: "No decision needed",
-    refused: "Access denied",
+    refused: item.refusal ?? "Access denied",
   }[screen];
   const printed = screen === "approved" && !!item.ticket;
   return (

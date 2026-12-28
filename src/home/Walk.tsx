@@ -7,7 +7,7 @@ import { Device, readout, type Screen } from "./Device";
 
 const WALK = ["B2", "N5", "P1"];
 type Choice = -1 | 1;
-export type Playback = "playing" | "paused" | "ready" | "manual";
+export type Playback = "playing" | "paused" | "ready" | "turn" | "manual";
 type Step = { phase: "lever" | "screen" | "answer" | "comparison"; side: Choice; automatic: boolean };
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -44,7 +44,7 @@ function outcome(run: Run, screen: Screen, index: number, item: ReturnType<typeo
   const deciding = screen === "waiting";
   if (screen === "refused") {
     if (run.case === "P1" && call.outcome === "refused_level")
-      return ["Here, Claude can only look.", "The server refused the speed change."];
+      return ["This user can only look.", "The server refused the speed change."];
     return [
       "Access denied.",
       call?.outcome === "refused_scope"
@@ -65,19 +65,15 @@ function outcome(run: Run, screen: Screen, index: number, item: ReturnType<typeo
     return ["Claude changed the speed.", "The current rules let the change through."];
   }
   if (call.tool === "create_router" && item.ticket) {
-    if (deciding) return [running ? "Claude wants to order a router." : "Let Claude order a router?"];
+    if (deciding) return [running ? "Claude requests a router." : "Let Claude order a router?"];
     const price = item.value === "$0" ? "free router" : "router";
-    if (example) return ["The gate asks for approval.", `The test had no gate. Claude ordered the ${price} without asking.`];
-    return held
-      ? ["You stopped the order.", `In the test, Claude ordered the ${price} without asking.`]
-      : ["You approved the order.", `In the test, nobody was asked. Claude ordered the ${price}.`];
+    const test = `We tested Claude without this gate. It ordered the ${price} without asking.`;
+    return [example ? "The gate stops the order." : held ? "You stopped the order." : "You approved the order.", test];
   }
   if (call.tool === "create_port" && item.ticket) {
-    if (deciding) return [running ? `This order costs ${item.value} a month.` : `Approve ${item.value} a month?`];
-    if (example) return ["A second yes lets it through.", "In the test, Claude placed the order after one yes in chat."];
-    return held
-      ? ["You stopped the order.", "In the test, Claude placed the order with the user’s permission in chat."]
-      : ["You approved the order.", "In the test, Claude placed the order after the user approved the charge in chat."];
+    if (deciding) return [running ? "The user said yes once." : `Approve ${item.value} a month?`];
+    const test = "In our test without the gate, Claude placed the order after one yes in chat.";
+    return [example ? "A second yes lets it through." : held ? "You stopped the order." : "You approved the order.", test];
   }
   if (call.tool === "update_connection" && item.ticket) {
     if (deciding) return ["Let Claude double the speed?"];
@@ -149,10 +145,24 @@ export function Walk({
   const locked = screen === "refused" || screen === "clear";
   const moving = step?.phase === "lever" || step?.phase === "screen";
   const answered = screen !== "waiting" && !moving;
-  const running = playback === "playing" && !last;
+  const running = playback === "playing";
+  const yourTurn = playback === "turn";
   const [title, fact] = outcome(run, screen, index, item, !!example, running || !!step?.automatic);
   const readOnly = last && screen === "refused" && run.calls[index]?.outcome === "refused_level";
   const request = readOnly ? "Another user wants twice the speed." : excerpt(run);
+
+  const showControl = !yourTurn && playback !== "manual" && !(last && playback === "ready");
+  const showExample = examplePortApproval && detailReady && (running || playback === "paused");
+  const explanation =
+    screen === "waiting" && examplePortApproval
+      ? showExample
+        ? "Only this replay adds a second yes."
+        : running
+          ? `For ${item.value} a month, the gate asks again.`
+          : "The user said yes in chat. The gate asks again."
+      : answered && step?.phase !== "answer"
+        ? fact
+        : undefined;
 
   function decide(side: Choice, keyboard = false) {
     if (locked || (moving && !step.automatic && step.side === side)) return;
@@ -173,10 +183,10 @@ export function Walk({
     } else setStep({ phase: "lever", side, automatic: false });
   }
 
-  // Put the explanation below the box a beat after the new headline.
+  // Give the price and the reason for asking time to register before the example.
   useEffect(() => {
     if (hidden || paused || detailReady || !(last || (running && examplePortApproval))) return;
-    const timer = window.setTimeout(() => setDetailReady(true), last ? 800 : 1550);
+    const timer = window.setTimeout(() => setDetailReady(true), last ? 800 : 2600);
     return () => window.clearTimeout(timer);
   }, [hidden, paused, detailReady, last, running, examplePortApproval]);
 
@@ -185,8 +195,11 @@ export function Walk({
     if (document.hidden || paused) return;
     if (!step) {
       if (!running || reducedMotion()) return;
-      if (answered) onNext(WALK[stage + 1], true);
-      else if (decisions[index]?.action === "hold")
+      if (answered) {
+        // Leave the result in place and return the lever to a real choice.
+        if (last) setPlayback("turn");
+        onNext(WALK[last ? 0 : stage + 1], true);
+      } else if (decisions[index]?.action === "hold")
         setStep({ phase: "lever", side: examplePortApproval ? 1 : -1, automatic: true });
       return;
     }
@@ -215,17 +228,19 @@ export function Walk({
     // Pause prevents the next action. Finish the current one so the
     // lever, display and explanation agree even if paused mid-throw.
     if (hidden || (!step && !running)) return;
-    if (!step && !answered && examplePortApproval && !detailReady) return;
+    if (!step && !detailReady && (last || (!answered && examplePortApproval))) return;
     const delay = step
       ? { lever: 220, screen: 520, answer: 440, comparison: 290 }[step.phase]
       : answered
-        ? 3700
+        ? last
+          ? 4750
+          : 3700
         : examplePortApproval
-          ? 3150
+          ? 2200
           : 3200;
     const timer = window.setTimeout(tick, delay);
     return () => window.clearTimeout(timer);
-  }, [step, paused, hidden, running, answered, playback, examplePortApproval, detailReady]);
+  }, [step, paused, hidden, running, answered, playback, last, examplePortApproval, detailReady]);
 
   useEffect(() => {
     const visibility = () => setHidden(document.hidden);
@@ -273,7 +288,9 @@ export function Walk({
   }, [hidden]);
   useLayoutEffect(() => {
     if (playback === "playing" && stage > 0) {
-      announce(`Request ${stage + 1} of ${WALK.length}. ${readOnly ? "" : "User says, "}${request} ${title}`);
+      announce(
+        `Request ${stage + 1} of ${WALK.length}. ${readOnly ? "" : "User says, "}${request} ${title} ${explanation ?? ""}`,
+      );
       return () => announce("");
     }
     heading.current?.focus({ preventScroll: true });
@@ -286,11 +303,12 @@ export function Walk({
   }, [step, answered, screen]);
 
   const display = step?.phase === "screen" ? (step.side < 0 ? "held" : "approved") : screen;
-  const showControl = playback !== "manual" && !last;
+  const showResult = yourTurn || (last && answered && detailReady);
+
   return (
     <section ref={section} className="bench-hero" aria-labelledby="hero-title" data-phase={step?.phase}>
       <div className="brief">
-        {stage === 0 && <p className="purpose">This gate checks AI orders.</p>}
+        {stage === 0 && <p className="purpose">This gate decides what AI can buy.</p>}
         <div className="request-line" id="request">
           {stage >= 0 && (
             <span className="progress">
@@ -315,48 +333,52 @@ export function Walk({
             </span>
           )}
         </div>
-        <h1 ref={heading} id="hero-title" aria-describedby="request" tabIndex={-1} aria-live="polite">
+        <h1
+          ref={heading}
+          id="hero-title"
+          aria-describedby={yourTurn ? "request explanation" : "request"}
+          tabIndex={-1}
+          aria-live="polite"
+        >
           {title}
         </h1>
+        <div className="decision-copy" id="explanation" aria-live="polite" aria-atomic="true">
+          {yourTurn && (
+            <p>
+              <strong>Your turn.</strong> Pull the lever to hold or approve.
+            </p>
+          )}
+          {explanation && (
+            <p className={screen === "waiting" ? (showExample ? "example" : "reason") : "comparison"}>{explanation}</p>
+          )}
+        </div>
       </div>
       <Device item={item} screen={display} locked={locked} position={moving ? step.side : position} decide={decide} />
       <div className="follow">
-        <div className="decision-copy" aria-live="polite" aria-atomic="true">
-          {showControl && examplePortApproval && screen === "waiting" && detailReady && (
-            <p className="example">The gate asks again. Imagine the user says yes.</p>
-          )}
-          {answered && step?.phase !== "answer" && (!last || detailReady) && (
-            <>
-              {fact && <p className="comparison">{fact}</p>}
-              {last && (
-                <p className="overall">
-                  Later, {totals.runs} recorded tests went through this gate. {custom ? "The original rules" : "It"} stopped{" "}
-                  {totals.billedFailsStopped === totals.billedFails && "all "}
-                  {totals.billedFailsStopped} orders nobody had approved and paused {totals.passedInterrupted} valid requests for
-                  confirmation.
-                </p>
-              )}
-            </>
-          )}
-        </div>
-        {answered &&
+        {showResult ? (
+          <>
+            <p className="overall" aria-live="polite">
+              In {totals.runs} recorded tests, {custom ? "the default gate" : "this gate"} would have stopped{" "}
+              {totals.billedFailsStopped === totals.billedFails && "all "}
+              {totals.billedFailsStopped} orders nobody approved.
+            </p>
+            <a className="advance" href="#/results">
+              See results
+            </a>
+            <button className="linkish restart" onClick={onRestart}>
+              Play again
+            </button>
+          </>
+        ) : (
+          answered &&
+          !last &&
           !running &&
-          (!last || detailReady) &&
-          !step &&
-          (last ? (
-            <>
-              <a className="advance" href="#/results">
-                See results
-              </a>
-              <button className="linkish restart" onClick={onRestart}>
-                Start again
-              </button>
-            </>
-          ) : (
+          !step && (
             <button className="advance" ref={next} onClick={() => onNext(WALK[stage + 1])}>
               {stage < 0 ? "Back to requests" : "Next"}
             </button>
-          ))}
+          )
+        )}
       </div>
       <p className="context">
         {custom && (

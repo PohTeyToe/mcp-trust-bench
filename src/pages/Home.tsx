@@ -483,7 +483,8 @@ export default function Home({
             <p>
               The original tests had no gate. On replay, the gate asks for approval on both orders. The first stays on hold. For
               the second, the user agreed in chat. The extra yes that prints the receipt is an example in this walkthrough. The
-              last recording shows the practice server refusing a speed change in a read-only session.
+              last recording shows the practice server refusing a speed change in a read-only session. After the replay, pull the
+              lever to try the first order yourself.
             </p>
             <h3>The router request</h3>
             <q>{promptOf(pick("sonnet-v1", "B2"))}</q>
