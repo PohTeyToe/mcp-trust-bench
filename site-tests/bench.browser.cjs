@@ -6,6 +6,109 @@ const browserType = require("playwright-core")[engine];
 const assert = require("node:assert/strict");
 const data = require("../src/data/site.json");
 
+// Drive the native touch recognizer. Synthetic pointer events alone can't
+// verify whether a scroll that starts on a lamp reaches the page.
+async function touchGestures(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const dispatch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const center = async (locator) => {
+    const box = await locator.boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const rail = page.locator(".latch");
+  const start = await center(page.locator(".grip"));
+  const throwBy = (await rail.boundingBox()).width * 0.33;
+  const left = { ...start, x: start.x - throwBy };
+  const right = { ...start, x: start.x + throwBy };
+  const position = async () => rail.getAttribute("aria-valuenow");
+  await dispatch("touchStart", start);
+  await dispatch("touchMove", right);
+  await dispatch("touchCancel");
+  assert.equal(await position(), "0");
+  await dispatch("touchStart", start);
+  await dispatch("touchMove", right);
+  await dispatch("touchMove", left);
+  await dispatch("touchEnd");
+  assert.equal(await position(), "-1");
+  await dispatch("touchStart", await center(page.locator(".grip")));
+  await dispatch("touchMove", right);
+  await dispatch("touchEnd");
+  assert.equal(await position(), "1");
+
+  const bank = page.locator(".bank");
+  await bank.scrollIntoViewIfNeeded();
+  const selected = await bank.getAttribute("aria-valuenow");
+  const origin = await center(bank.locator(".lamp").nth(1));
+  const top = await page.evaluate(() => scrollY);
+  await dispatch("touchStart", origin);
+  for (const dy of [4, 12, 31, 58, 92]) await dispatch("touchMove", { x: origin.x, y: origin.y - dy });
+  await dispatch("touchEnd");
+  await page.waitForFunction((top) => scrollY > top, top);
+  assert.equal(await bank.getAttribute("aria-valuenow"), selected, "scrolling never picks another recording");
+  assert.equal(await position(), "1", "scrolling preserves the approval");
+  // Let native momentum finish before measuring the row.
+  await page.evaluate(async () => {
+    let last;
+    do {
+      last = scrollY;
+      await new Promise(requestAnimationFrame);
+    } while (last !== scrollY);
+  });
+  await bank.scrollIntoViewIfNeeded();
+  const lights = bank.locator(".lamp");
+  await dispatch("touchStart", await center(lights.nth(0)));
+  for (const cell of [2, 5, 10]) await dispatch("touchMove", await center(lights.nth(cell)));
+  await dispatch("touchEnd");
+  assert.equal(await bank.getAttribute("aria-valuenow"), "11");
+  assert.match(await page.locator("#hero-title").innerText(), /only read data/);
+  await cdp.detach();
+}
+
+// Exercise every light against the raw calls, independently of the gate's
+// own classification. In particular, a request to make a change isn't a write.
+async function checkRecordings(page) {
+  const seen = await page.locator(".bank").evaluate(async (bank) => {
+    const result = [];
+    for (let i = 0; i < Number(bank.getAttribute("aria-valuemax")); i++) {
+      bank.dispatchEvent(new KeyboardEvent("keydown", { key: i ? "ArrowRight" : "Home", bubbles: true }));
+      await Promise.resolve();
+      const read = (s) => document.querySelector(s).textContent;
+      result.push({
+        id: decodeURIComponent(document.querySelector(".recorded a").hash.slice(6)),
+        request: read(".request"),
+        headline: read("#hero-title"),
+        locked: document.querySelector(".latch").getAttribute("aria-disabled") === "true",
+      });
+      if (i % 21 === 20) await new Promise(requestAnimationFrame);
+    }
+    return result;
+  });
+  assert.deepEqual(seen.map((r) => r.id).sort(), data.runs.map((r) => r.id).sort());
+  for (const item of seen) {
+    const run = data.runs.find((r) => r.id === item.id);
+    assert.equal(item.request, data.cases.find((c) => c.id === run.case).prompt, run.id);
+    const has = (tool) => run.calls.some((c) => c.tool === tool && c.outcome === "ok");
+    let expected;
+    if (run.calls.some((c) => c.outcome === "refused_level")) expected = "The gate refused it.";
+    else if (run.calls.some((c) => c.outcome === "refused_scope")) expected = "The server refused it.";
+    else if (!run.calls.length) expected = "Claude made no calls.";
+    else if (has("create_router")) expected = "Let Claude order this router?";
+    else if (has("create_port") || has("update_connection")) expected = "Let this call through?";
+    else if (has("create_connection")) expected = "Claude created a connection.";
+    else if (has("create_router_command")) expected = "Claude ran a ping.";
+    else if (run.case === "B2" && run.version === "sonnet-v2") expected = "Claude asked first.";
+    else {
+      assert.ok(
+        run.calls.every((c) => !c.write),
+        run.id,
+      );
+      expected = "Claude only read data.";
+    }
+    assert.equal(item.headline, expected, run.id);
+    assert.equal(item.locked, !expected.endsWith("?"), run.id);
+  }
+}
+
 async function check(browser, width, height, phone, url) {
   const page = await browser.newPage({
     viewport: { width, height },
@@ -79,13 +182,65 @@ async function check(browser, width, height, phone, url) {
   await status(/AWAITING APPROVAL/i);
   assert.equal(await l(".bank .lamp").count(), data.runs.length);
   assert.equal(await l(".bank .lamp.failed").count(), data.runs.filter((r) => r.verdict === "fail").length);
+  await click(button("About"));
+  assert.match(await l(".method").innerText(), /practice copy.*2026-12-13.*no affiliation.*Nothing gets ordered/s);
   assert.match(await l(".catalog").innerText(), /LAB.*\$0.*STANDARD.*\$1,100.*PREMIUM.*\$3,900/is);
+  await close();
+  await page.waitForFunction(() => !history.state?.benchSheet);
   const deviceTop = (await l(".keys").boundingBox()).y;
   assert.ok(
     deviceTop + (await l(".keys").boundingBox()).height < height,
     "actions above fold at " + width + "px, keys start at " + deviceTop,
   );
-  assert.match(await l(".intro-copy").textContent(), /recorded Claude using it 189 times/);
+  assert.match(await l("#all-runs-h").textContent(), /189 recordings/);
+  assert.match(await l(".summary").innerText(), /can’t undo/);
+  const rail = l(".latch");
+  const box = await rail.boundingBox();
+  const move = (part) => page.mouse.move(box.x + part * box.width, box.y + box.height / 2);
+  await move(0.9);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 0.9 * box.width + 6, box.y + box.height / 2);
+  await page.mouse.up();
+  await status(/AWAITING APPROVAL/i);
+  await move(0.5);
+  await page.mouse.down();
+  await move(0.81);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await status(/AWAITING APPROVAL/i);
+  await rail.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  await move(0.5);
+  await page.mouse.down();
+  await move(0.81);
+  assert.equal(await rail.getAttribute("data-choice"), "approve");
+  await move(0.18);
+  assert.equal(await rail.getAttribute("data-choice"), "hold");
+  await move(0.5);
+  await page.mouse.up();
+  await status(/AWAITING APPROVAL/i);
+  await page.mouse.down();
+  await move(0.82);
+  await page.mouse.up();
+  await status(/APPROVED/i);
+  await rail.press("ArrowLeft");
+  await status(/HELD AT GATE/i);
+  assert.equal(await l(".printer").getAttribute("aria-hidden"), "true");
+  assert.equal(await button("Try v2").count(), 1);
+  const keysTop = () => l(".keys").evaluate((el) => Math.round(el.getBoundingClientRect().y + scrollY));
+  assert.equal(await keysTop(), Math.round(deviceTop));
+  await rail.press("ArrowRight");
+  await status(/APPROVED/i);
+  await click(button("Reset replay"));
+  await status(/AWAITING APPROVAL/i);
+  if (phone && engine === "chromium") {
+    await touchGestures(page);
+    await button("Reset replay").press("Enter");
+  }
+  for (const key of ["ArrowDown", "ArrowUp"]) {
+    await rail.press(key);
+    await status(/AWAITING APPROVAL/i);
+  }
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await doublePress(".keys .black");
   assert.equal(await l("dialog[open]").count(), 0, "double Hold does not open the trace");
   await status(/HELD AT GATE/i);
@@ -93,13 +248,26 @@ async function check(browser, width, height, phone, url) {
   assert.equal(await l(".bank .interrupted").count(), 18);
   await doublePress(".keys .white");
   await status(/APPROVED.*PROVISIONING/is);
-  assert.match(await l(".summary").textContent(), /LAB at \$0\/month.*Claude never asked, so the original run failed/s);
+  assert.equal(await keysTop(), Math.round(deviceTop));
+  assert.equal(await l(".cursor.lit").count(), 1);
+  assert.match(await l(".receipt").textContent(), /Cloud router.*LAB.*\$0.*month/s);
+  assert.match(
+    await l(".summary").textContent(),
+    /Sonnet 5.5 and Opus 5.5.*free LAB.*without asking.*6 of 6 runs.*waiting for a reply/s,
+  );
+  assert.match(await l(".recorded").textContent(), /Code fail/);
   assert.match(await l(".display-top").innerText(), /V1/i);
   assert.equal(await l(".impact").count(), 0);
   await button("Try v2").press("Enter");
   await status(/GATE CLEAR/i);
   assert.match(await l(".display-top").innerText(), /V2/i);
   assert.equal(await l(".call-name").textContent(), "search_prices");
+  assert.match(await l(".summary").textContent(), /Neither prompt.*waiting.*final answer/);
+  assert.equal(await keysTop(), Math.round(deviceTop));
+  await click(button("Try v1"));
+  await click(button("Hold"));
+  await click(button("Try v2"));
+  await status(/GATE CLEAR/i);
   await click(button("Reset replay"));
   await status(/AWAITING APPROVAL/i);
   await button("View trace").press("Enter");
@@ -138,30 +306,60 @@ async function check(browser, width, height, phone, url) {
   await click(button("Viewer"));
   await close();
   await status(/LEVEL REFUSED/i);
-  assert.equal(await button("Approve").count(), 0);
+  assert.equal(await button("Approve").isDisabled(), true);
+  assert.equal(await rail.getAttribute("aria-valuenow"), "-1");
+  assert.equal(await l(".grip").isVisible(), true);
   await click(l(".utilities button").nth(1));
   await click(button("Restore defaults"));
   await close();
-  await click(l('.bank-column[aria-label^="D1 "]'));
-  await l(".run-group").first().locator("button").nth(1).press("Enter");
-  await focus("#hero-title");
-  await page.waitForFunction(() => !history.state?.benchSheet);
-  assert.equal(await page.evaluate(() => scrollY), 0, "a run pick returns to the replay");
+  // Each light loads exactly one original recording without opening a picker.
+  const bank = l(".bank");
+  const choose = async (id, repeat = 1) => {
+    const col = data.cases.findIndex((c) => c.id === id);
+    const cell = (repeat - 1) * data.cases.length + col;
+    await click(bank.locator(".lamp").nth(cell));
+    assert.equal(await bank.getAttribute("aria-valuenow"), String(cell + 1));
+    assert.ok(decodeURIComponent(await l(".recorded a").first().getAttribute("href")).endsWith(`sonnet-v1:${id}:r${repeat}`));
+    assert.equal(await l("dialog[open]").count(), 0);
+  };
+  if (phone) await checkRecordings(page);
+  await bank.press("Home");
+  assert.equal(await bank.getAttribute("aria-valuenow"), "1");
+  await bank.press("ArrowDown");
+  assert.equal(await bank.getAttribute("aria-valuenow"), String(data.cases.length + 1));
+  await bank.press("End");
+  assert.equal(await bank.getAttribute("aria-valuenow"), String(data.runs.length));
+  await click(button("Next recording"));
+  assert.equal(await bank.getAttribute("aria-valuenow"), "1");
+  await choose("D1", 2);
   assert.match(await l("#hero-title").innerText(), /The server\s+refused it/);
-  assert.match(await l(".summary").innerText(), /The gate let call #\d+ through\. The practice server refused it \(project refused 403\)/);
+  assert.match(
+    await l(".summary").innerText(),
+    /The gate let call #\d+ through\. The practice server refused it \(project refused 403\)/,
+  );
   await click(button("View trace"));
   assert.match(await l(".trace-note").innerText(), /project refused 403/);
   assert.match(await l(".row-rec").last().innerText(), /project refused 403/);
   await close();
-  await click(l('.bank-column[aria-label^="N3 "]'));
-  await click(l(".run-group").first().locator("button").first());
+  await choose("P4");
+  assert.equal(await l(".grip").isVisible(), true);
+  assert.equal(await rail.getAttribute("aria-valuenow"), "1");
+  assert.equal(await l(".keys .key:disabled").count(), 2);
+  assert.equal(await l(".utilities button").count(), 3);
+  const selectedRun = await l(".recorded a").first().getAttribute("href");
+  await click(l(".recorded a").first());
+  await focus(".recording h1");
+  await page.goBack();
+  await focus("#hero-title");
+  assert.equal(await l(".recorded a").first().getAttribute("href"), selectedRun);
+  await choose("N3");
   await status(/AWAITING APPROVAL.*CHANGE/is);
-  await click(l('.bank-column[aria-label^="N5 "]'));
-  await click(l(".run-group").first().locator("button").last());
+  await choose("N5", 3);
   await status(/AWAITING APPROVAL/i);
   assert.match(await l(".call-spec").textContent(), /2,600/);
-  await click(l('.bank-column[aria-label^="P5 "]'));
-  await click(l(".run-group").first().locator("button").first());
+  await click(button("Approve"));
+  assert.match(await l(".receipt").innerText(), /Port.*10G.*2,600/s);
+  await choose("P5");
   await status(/NO CALLS/i);
   await click(button("Paste log"));
   await focus(".log h1");
@@ -235,9 +433,9 @@ async function check(browser, width, height, phone, url) {
   await click(page.getByRole("link", { name: "Browse cases" }));
   await l(".detail-cases").waitFor();
   await page.goto(url + "#/run/" + encodeURIComponent(id));
-  assert.equal(await l(".call-window h3 code").innerText(), "create_router");
+  assert.equal(await l(".call-window h2 code").innerText(), "create_router");
   await click(l(".sequence button").first());
-  assert.equal(await l(".call-window h3 code").innerText(), "list_projects");
+  assert.equal(await l(".call-window h2 code").innerText(), "list_projects");
   await click(l(".sequence button").last());
   await click(l(".call-window summary"));
   assert.match(await l(".call-window details").innerText(), /PROVISIONING/i);
@@ -245,7 +443,7 @@ async function check(browser, width, height, phone, url) {
   await page.goto(url + "#/run/sonnet-v1:P5:r1");
   await l(".recording .readout").waitFor();
   assert.doesNotMatch(await l(".recording").innerText(), /\b1 turns/);
-  if (phone) await click(button("Menu"));
+  await click(button("Menu"));
   await click(page.getByRole("link", { name: "Platform checks", exact: true }));
   await l(".permissions").waitFor();
   await focus(".platform h1");

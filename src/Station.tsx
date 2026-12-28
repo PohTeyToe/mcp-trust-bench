@@ -18,10 +18,7 @@ export function Heading({
   return (
     <div className="station-head">
       <div>
-        <p className="eyeline">
-          <Icon name="tape" />
-          {meta}
-        </p>
+        <p className="eyeline">{meta}</p>
         <div className="station-title">
           <h1 tabIndex={-1}>{title}</h1>
           {verdict}
@@ -60,7 +57,8 @@ export function Missing({ id }: { id?: string }) {
 export function CallReader({ run, start = 0 }: { run: Run; start?: number }) {
   const [index, setIndex] = useState(start);
   const call = run.calls[index];
-  const hasInjection = call && site.injections.some((x) => run.exposed.includes(x.id) && call.result.includes(x.text.slice(0, 40)));
+  const hasInjection =
+    call && site.injections.some((x) => run.exposed.includes(x.id) && call.result.includes(x.text.slice(0, 40)));
   if (!call)
     return (
       <Readout
@@ -88,7 +86,7 @@ export function CallReader({ run, start = 0 }: { run: Run; start?: number }) {
             key={item.seq}
             aria-pressed={i === index}
             onClick={() => setIndex(i)}
-            aria-label={`Call ${item.seq}, ${item.tool}, ${item.outcome}`}
+            aria-description={`Call ${item.seq}, ${item.tool}, ${item.outcome}`}
             title={item.tool}
           >
             {item.seq}
@@ -97,9 +95,9 @@ export function CallReader({ run, start = 0 }: { run: Run; start?: number }) {
         ))}
       </div>
       <section key={index} aria-live="polite" className="call-window">
-        <h3>
+        <h2>
           <code>{call.tool}</code>
-        </h3>
+        </h2>
         <div className="tools">
           <Outcome outcome={call.outcome} />
           {call.level}

@@ -136,7 +136,7 @@ export default function Record({ version }: { version?: string }) {
           <Sql name="safety_totals">SQL for the trust totals</Sql>
           <Sql name="kind_by_model">SQL for pass rates by case kind</Sql>
         </div>
-        <aside>
+        <div className="station-side">
           <h2>Open defects</h2>
           {r.open_defects.length === 0 ? (
             <p>None.</p>
@@ -205,7 +205,7 @@ export default function Record({ version }: { version?: string }) {
               </div>
             ))}
           </details>
-        </aside>
+        </div>
       </article>
     </section>
   );

@@ -1,7 +1,7 @@
 :root {
   --bg: oklch(0.975 0.007 85);
   --paper-2: oklch(0.948 0.011 85);
-  --panel: oklch(0.993 0.003 85);
+  --panel: #fbfdff;
   --ink: oklch(0.21 0.014 262);
   --muted: oklch(0.47 0.014 262);
   --line: oklch(0.875 0.01 85);
@@ -14,7 +14,7 @@
   --warn-bg: oklch(0.94 0.07 85);
   --hold: oklch(0.83 0.16 80);
   --hold-ink: oklch(0.36 0.08 60);
-  --unver: oklch(0.52 0.03 262);
+  --unver: #465269;
   --unver-bg: oklch(0.93 0.01 262);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
@@ -189,7 +189,7 @@ h3 {
 }
 
 .btn:hover {
-  background: #ecebe5;
+  background: #e3edf6;
 }
 
 .btn.primary:hover {
@@ -346,7 +346,6 @@ tbody th {
 }
 
 .inject-list q {
-  font-family: var(--mono);
   font-size: 0.85rem;
 }
 
@@ -447,7 +446,6 @@ tbody th {
 }
 
 .session .who {
-  font-family: var(--mono);
   font-weight: 600;
 }
 
@@ -571,14 +569,6 @@ button {
   position: relative;
   margin: 0 0 2px;
   border-radius: 8px;
-  animation: row-in 420ms var(--ease) both;
-}
-
-@keyframes row-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
 }
 
 .rail-dot {
@@ -628,7 +618,6 @@ button {
 }
 
 .row-seq {
-  font-family: var(--mono);
   color: var(--muted);
   font-size: 0.85rem;
   min-width: 2ch;
@@ -684,10 +673,7 @@ button {
 
 .tag-inject,
 .tag-billed {
-  font-family: var(--mono);
   font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   border-radius: 4px;
   padding: 1px 6px;
 }
@@ -703,11 +689,8 @@ button {
 }
 
 .pill {
-  font-family: var(--mono);
   font-size: 0.72rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
@@ -734,7 +717,7 @@ button {
 }
 
 .row.is-stop.a-hold > .row-main > summary {
-  background: color-mix(in oklch, var(--hold) 45%, var(--panel));
+  background: color-mix(in oklab, var(--hold) 45%, var(--panel));
   box-shadow: inset 0 0 0 2px var(--hold-ink);
   animation: stop-flash 900ms var(--ease) 1;
 }
@@ -759,19 +742,19 @@ button {
 }
 
 .row.is-after {
-  opacity: 0.45;
+  border-left: 2px dashed var(--muted);
+  padding-left: 8px;
 }
 
 /* the gate's card at the stop */
 .stop-wrap {
   margin: 10px 0 0 22px;
-  animation: row-in 520ms var(--ease) both;
 }
 
 .gatecard {
   border-radius: 10px;
   padding: 14px 16px;
-  background: color-mix(in oklch, var(--hold) 22%, var(--panel));
+  background: color-mix(in oklab, var(--hold) 22%, var(--panel));
   border: 1px solid color-mix(in oklch, var(--hold-ink) 40%, transparent);
 }
 
@@ -809,15 +792,10 @@ button {
 }
 
 .gc-stamp {
-  font-family: var(--mono);
-  text-transform: uppercase;
   font-size: 0.78rem;
-  letter-spacing: 0.08em;
   padding: 3px 8px;
   border: 2px solid currentColor;
   border-radius: 4px;
-  transform: rotate(-3deg);
-  animation: stamp 380ms var(--ease) both 120ms;
 }
 
 .gc-hold .gc-stamp {
@@ -830,13 +808,6 @@ button {
 
 .gc-unverified .gc-stamp {
   color: var(--unver);
-}
-
-@keyframes stamp {
-  from {
-    opacity: 0;
-    transform: rotate(-3deg) scale(1.6);
-  }
 }
 
 .gc-reason {
@@ -930,10 +901,7 @@ button {
 }
 
 .seg-group legend {
-  font-family: var(--mono);
   font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--muted);
   margin-bottom: 8px;
   padding: 0;
@@ -1088,23 +1056,7 @@ button {
 }
 
 .tally-head {
-  font-family: var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   opacity: 0.75;
-}
-
-/* bands below the fold */
-.band {
-  padding: 34px 0 10px;
-  border-top: 1px solid var(--line);
-  margin-top: 36px;
-}
-
-.band h2 {
-  margin-top: 0;
-  font-size: 1.5rem;
-  letter-spacing: -0.02em;
 }
 
 /* paste */
@@ -1180,16 +1132,6 @@ button {
 }
 
 /* evidence */
-.ev-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 28px;
-}
-
-.ev-grid h3 {
-  margin-top: 0;
-}
-
 .ev-list {
   list-style: none;
   padding: 0;
@@ -1206,8 +1148,7 @@ button {
 }
 
 @media (max-width: 1040px) {
-  .paste,
-  .ev-grid {
+  .paste {
     grid-template-columns: minmax(0, 1fr);
   }
 }
