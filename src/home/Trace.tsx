@@ -145,7 +145,9 @@ export function TraceRow({
   stop,
   after,
   style,
+  id,
 }: {
+  id?: string;
   call: TraceCall;
   d: Decision;
   stop: boolean;
@@ -154,7 +156,7 @@ export function TraceRow({
 }) {
   const injected = instructionIn(call.result);
   return (
-    <li className={`row a-${d.action}${stop ? " is-stop" : ""}${after ? " is-after" : ""}`} style={style}>
+    <li id={id} className={`row a-${d.action}${stop ? " is-stop" : ""}${after ? " is-after" : ""}`} style={style}>
       <span className="rail-dot" aria-hidden="true" />
       <details className="row-main">
         <summary>

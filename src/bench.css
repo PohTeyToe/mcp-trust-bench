@@ -168,7 +168,7 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 1000px) {
   .top { gap: 18px; }
   .mobile-tab {font-size:15px;}
-  .top nav.expanded {inset:100% 0 auto;}
+  .top nav.expanded {inset:100% 8px auto auto; min-width:0;}
 }
 @media (max-width:800px) {
   .brand { font-size:22px; gap:7px; }

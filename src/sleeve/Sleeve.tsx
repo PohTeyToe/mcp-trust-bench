@@ -4,7 +4,7 @@ import type { Level, Policy } from "../lib/gate";
 import type { RecordedRun } from "../lib/replay";
 import { count, firstWords, LEVER, leverLine, STOPS, stopOf, TALES, underRule, verdict, type SleeveRun } from "./facts";
 import { createPlay, type Play } from "./play";
-import { jump, loop, StageView, type StageHandle } from "./Stage";
+import { jump, loop, StageView, stillMedia, type StageHandle } from "./Stage";
 import { Numbers } from "./Numbers";
 import { Icon } from "../Instrument";
 
@@ -28,6 +28,7 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
   const [play, setPlay] = useState<Play | null>(null);
   const [text, setText] = useState({ line: "", aloud: "" });
   const [press, setPress] = useState(false);
+  const [done, setDone] = useState(0);
   const [paused, setPaused] = useState(false);
   const [ready, setReady] = useState(false);
   const stop = stopOf(policy, consent), own = stop < 0;
@@ -45,6 +46,7 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
       stop: (l) => { latest.current.resetRules(); latest.current.setPolicy(LEVER[l]); },
       knob: (x) => { knob.current!.style.transform = `translateX(${(x / 2) * (range.current!.clientWidth - 54)}px)`; cloth.current!.style.transform = `scaleX(${0.03 + (x / 2) * 0.97})`; range.current!.value = String(x); },
       press: setPress,
+      answered: setDone,
       closed: () => { shown.current = null; if (latest.current.caseId) latest.current.onOpen(null); },
     }, runs, site.cases, sessionOf, site.injections[0].text);
     setPlay(pl);
@@ -83,13 +85,13 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
 
   const numbers = [
     { kind: "gift" as const, n: now.caught ? now.caught : now.unapproved, what: now.caught ? "unapproved orders" : "unapproved orders", how: now.caught ? "caught" : "went out" },
-    { kind: "knit" as const, n: now.needless, what: "good requests", how: "kept waiting" },
+    { kind: "knit" as const, n: now.needless - done, what: "good requests", how: done ? "still waiting" : "kept waiting" },
   ];
   return (
     <StageView
       ref={view}
       title="How often should an AI have to ask you?"
-      small={`Each of these ${runs.length} is one recorded request to an AI. Practice server, invented prices. The tests had no lever.`}
+      small={`Each of these ${runs.length} is one recorded request to an AI, in a made-up company with made-up prices.`}
       size={runs.length}
       crowdLabel={`${runs.length} recorded runs. Arrow keys choose one, Enter opens it.`}
       describe={(i) => `Run ${i + 1} of ${runs.length}. ${TALES[runs[i].case].said}`}
@@ -129,13 +131,13 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
       <div className="extras">
         <button onClick={onFind}>Find a request</button>
       </div>
-      <button className="pause" aria-label={paused ? "Play the film" : "Pause the film"} aria-pressed={paused} onClick={() => { setPaused(!paused); play!.pause(!paused); }}><Icon name={paused ? "play" : "pause"} /></button>
+      {!stillMedia().matches && <button className="pause" aria-label={paused ? "Play the film" : "Pause the film"} aria-pressed={paused} onClick={() => { setPaused(!paused); play!.pause(!paused); }}><Icon name={paused ? "play" : "pause"} /></button>}
       <ul className="sr-only" aria-label="What the lever does">
         {tallies.map((_, l) => <li key={l}>{STOPS[l]}: {leverLine(l, tallies)}</li>)}
       </ul>
       {caseId && runsById.has(caseId) && (
         <div className="sr-only" role="region" aria-label="The open run">
-          {(() => { const r = runsById.get(caseId)! as unknown as SleeveRun, i = runs.indexOf(r); return <p>Asked: {casesById.get(r.case)!.prompt} It did: {TALES[r.case].did(r)} It answered: {firstWords(r.answer)} {verdict(r)} {underRule(r, now.asks[i])}</p>; })()}
+          {(() => { const r = runsById.get(caseId)! as unknown as SleeveRun, i = runs.indexOf(r); return <p>Asked: {casesById.get(r.case)!.prompt} It did: {TALES[r.case].did(r)} It answered: {firstWords(r.answer)} {verdict(r)} {underRule(r, now.asks[i], now.fates[i])}</p>; })()}
         </div>
       )}
     </StageView>

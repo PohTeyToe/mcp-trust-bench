@@ -45,13 +45,55 @@ async function checkFilm(browser, url) {
   // The question the film asks can be answered for real, and the film stays away while a hand is there.
   await until(page, "the film's own question", (s) => s.asking);
   await page.getByRole("button", { name: "No", exact: true }).tap();
-  await until(page, "the answer has a consequence", (s) => /isn’t done/.test(s.line), 1500);
-  await until(page, "one question fewer", (s) => s.line === "23 more questions.", 4000);
+  const said = await until(page, "the answer has a consequence", (s) => /isn’t done/.test(s.line), 1500);
+  assert.equal(said.numbers.join(), "6,17", "one good request fewer is waiting");
+  await page.waitForTimeout(1700);
+  assert.match((await read(page)).line, /isn’t done/, "and it stays long enough to read");
+  await until(page, "one question fewer", (s) => s.line === "23 more to answer.", 4000);
   await page.locator(".stops button").nth(2).tap();
   await until(page, "the last stop", at(2), 2000);
   assert.equal(await page.evaluate(() => history.length), entries, "the film and the lever leave Back alone");
   // A few quiet seconds later the film goes on.
-  await until(page, "the film again", (s) => ![...LINES, ""].includes(s.line) && !/more question|Can I/.test(s.line + s.says), 16000);
+  await until(page, "the film again", (s) => ![...LINES, ""].includes(s.line) && !/more to answer|Can I/.test(s.line + s.says), 16000);
+  await page.close();
+}
+
+// At any size: no bubble lies on the sentence, the numbers or the lever, and none is cut off. Also after turning the phone.
+async function checkRoom(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  await page.goto(url);
+  await until(page, "the still version", (s) => s.asking);
+  const covered = () =>
+    page.evaluate(() => {
+      const box = (q) => { const e = document.querySelector(q); if (!e || e.closest("[hidden]") || getComputedStyle(e).visibility === "hidden") return null; const r = document.createRange(); r.selectNodeContents(e); return q === ".line" ? r.getBoundingClientRect() : e.getBoundingClientRect(); };
+      const hit = (a, b) => a && b && a.width && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const stage = document.querySelector(".stage").getBoundingClientRect(), out = [];
+      for (const k of [".said", ".says"]) {
+        const a = box(k);
+        for (const t of [".line", ".numbers", ".lever", "h1"]) if (hit(a, box(t))) out.push(k + " on " + t);
+        if (a && (a.left < -1 || a.right > innerWidth + 1 || a.top < stage.top - 1 || a.bottom > stage.bottom + 1)) out.push(k + " cut off");
+      }
+      if (hit(box(".said"), box(".says"))) out.push("one bubble on the other");
+      return out;
+    });
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40))));
+  for (const [width, height] of [[390, 844], [844, 390], [900, 800], [320, 568], [568, 320], [667, 375], [740, 360], [768, 1024], [1024, 768], [600, 600], [896, 600], [1280, 640], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    for (const level of [1, 2]) {
+      await page.evaluate((l) => { location.hash = "#/"; document.querySelectorAll(".stops button")[l].click(); }, level);
+      await settle();
+      assert.deepEqual(await covered(), [], `${width}x${height}, stop ${level}`);
+    }
+    for (const id of ["sonnet-v1:B2:r1", "sonnet-v2:P2:r1", "sonnet-v1:P3:r1"]) {
+      await page.evaluate((h) => { location.hash = "#/case/" + h; }, id);
+      await settle();
+      assert.deepEqual(await covered(), [], `${width}x${height}, ${id}`);
+      await page.evaluate(() => document.querySelectorAll(".bubble .words").forEach((b) => b.click()));
+      await settle();
+      assert.deepEqual(await covered(), [], `${width}x${height}, ${id}, original words`);
+    }
+  }
+  assert.equal(await page.locator(".pause").count(), 0, "nothing to pause where nothing moves");
   await page.close();
 }
 
@@ -118,7 +160,7 @@ async function check(browser, width, height, phone, url) {
   await page.evaluate(() => document.fonts.ready);
   await until(page, "the first page speaks", (s) => !!s.said);
   assert.equal(await l("h1").textContent(), "How often should an AI have to ask you?");
-  assert.match(await l(".small-line").textContent(), /189 is one recorded request.*Practice server, invented prices.*tests had no lever/);
+  assert.match(await l(".small-line").textContent(), /189 is one recorded request.*made-up company with made-up prices/);
   await fit();
   if (phone) assert.ok((await read(page)).asking, "the still version shows somebody asking");
 
@@ -154,17 +196,21 @@ async function check(browser, width, height, phone, url) {
   await click(l(".stops button").nth(1));
   await until(page, "the first question", (s) => s.asking && /go ahead/.test(s.said), 6000);
   await click(button("Yes"));
-  await until(page, "yes", (s) => s.line === "She had already said go ahead." || s.line === "23 more questions.", 3000);
+  await until(page, "yes", (s) => s.line.startsWith("She had already said go ahead.") && s.numbers.join() === "6,17", 3000);
   await until(page, "the free one", (s) => s.asking && /lab project/.test(s.said), 6000);
   await click(button("No"));
-  await until(page, "no", (s) => /^Not ordered|^22 more/.test(s.line), 3000);
+  await until(page, "no", (s) => /^Not ordered/.test(s.line), 3000);
 
   // Any run has an address. Reload keeps it, Back puts it back, and its words are the recorded ones.
   const id = "sonnet-v1:B2:r1";
   await click(l(".stops button").nth(0));
   await until(page, "Never", at(0), 3000);
-  await click(button("Find a request"));
-  await l(".find").waitFor();
+  const find = async () => {
+    if (!(await button("Find a request").isVisible())) await click(button("Menu"));
+    await click(page.getByText("Find a request", { exact: true }).locator("visible=true").first());
+    await l(".find").waitFor();
+  };
+  await find();
   assert.equal(await l(".find a").count(), data.runs.length);
   await l(".find input").fill("payments");
   assert.ok((await l(".find-row").count()) >= 3);
@@ -177,6 +223,11 @@ async function check(browser, width, height, phone, url) {
   await click(l(".said .words"));
   assert.equal((await read(page)).said, "“" + prompt(id) + "”");
   await fit();
+  // Choosing the run that is already open closes the list and leaves the run where it is.
+  await find();
+  await click(l(".find a.gift").first());
+  await l("dialog[open]").waitFor({ state: "hidden" });
+  await until(page, "still the same run", opened, 2000);
   await page.reload();
   await until(page, "the same run after a reload", opened, 8000);
   await click(l(".stops button").nth(1));
@@ -243,17 +294,22 @@ async function check(browser, width, height, phone, url) {
 
   // Your own log.
   await click(button("Menu"));
-  await click(page.getByRole("link", { name: "Try your own log" }));
+  await click(page.getByRole("link", { name: "Try it with your own AI" }));
   await l(".log-stage").waitFor();
   await l(".paste textarea").fill("{not a log");
   await l(".paste-out .error").waitFor();
   assert.match((await read(page)).line, /isn.t JSON/, "the reason stands where the eye is");
   assert.equal(await l(".paste textarea").getAttribute("aria-invalid"), "true");
   await click(l(".log-stage .extras button").last());
-  await until(page, "the sample on the sleeve", (s) => s.numbers.join() === "2,1" && /^2 of 5 calls/.test(s.line), 3000);
+  await until(page, "the sample on the sleeve", (s) => s.numbers.join() === "2,1" && /^2 of 5 steps/.test(s.line), 3000);
   await click(l(".rules-row label").last());
   await until(page, "a stricter rule, a longer sleeve", (s) => s.numbers.join() === "3,1", 3000);
   assert.equal(await l("#log-calls > li").count(), 5);
+  // A long log is checked to the end, and the order behind it is the headline.
+  await l(".paste textarea").fill(Array(500).fill('{"tool":"search_prices"}').join("\n") + '\n{"tool":"create_port"}');
+  await until(page, "the order after 500 lookups", (s) => s.line === "1 of 501 steps stops and asks you first." && s.numbers.join() === "1,0", 4000);
+  assert.match(await l("#call-500").textContent(), /create_port/);
+  await click(l(".log-stage .extras button").last());
   // A shorter log while a later call is picked must not trip over the old one.
   await l(".crowd-field").focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
@@ -265,7 +321,7 @@ async function check(browser, width, height, phone, url) {
   await fit();
   // Four things in the menu; everything else is behind the last one, at its old address.
   await click(button("Menu"));
-  assert.deepEqual(await l("#site-nav a").allTextContents(), ["Find a request", "Try your own log", "The results", "How it was tested"]);
+  assert.deepEqual(await l("#site-nav a").allTextContents(), ["Find a request", "Try it with your own AI", "The results", "How it was tested"]);
   await click(page.getByRole("link", { name: "How it was tested" }));
   await focus(".about h1");
   assert.match(await l(".method").innerText(), /Claude Sonnet 5.5 and Opus 5.5.*practice copy.*no affiliation.*Nothing gets ordered.*original tests had no lever.*retold requests are my words/s);
@@ -420,7 +476,7 @@ async function check(browser, width, height, phone, url) {
       [768, 1024, true],
     ].slice(0, smoke ? 2 : undefined);
     // Separate pages, so they can run side by side.
-    await Promise.all([checkFilm(browser, url), checkWords(browser, url), ...sizes.map((size) => check(browser, ...size, url))]);
+    await Promise.all([checkFilm(browser, url), checkWords(browser, url), checkRoom(browser, url), ...sizes.map((size) => check(browser, ...size, url))]);
     const cold = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
     await cold.route("**/*", async (route) => {
       await new Promise((r) => setTimeout(r, 350));

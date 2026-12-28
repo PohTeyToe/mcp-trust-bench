@@ -54,7 +54,7 @@ export const StageView = forwardRef<
   }), []);
   useLayoutEffect(() => { if (request) stage.current?.pop("said", request.calm); }, [request]);
   useLayoutEffect(() => { if (reply) stage.current?.pop("says"); }, [reply]);
-  useLayoutEffect(() => { stage.current?.place(); }, [exact]);
+  useLayoutEffect(() => { stage.current?.place(); }, [exact, p.note]);
 
   const local = (e: React.PointerEvent) => { const b = root.current!.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
   const move = (e: React.PointerEvent) => { const before = stage.current!.hover, i = stage.current!.point(local(e), drag.current && e.pointerType !== "mouse"); if (i !== before) p.onPoint(i, e.pointerType !== "mouse"); };
@@ -86,6 +86,8 @@ export const StageView = forwardRef<
         onPointerDown={(e) => { drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
         onPointerUp={(e) => { drag.current = false; const i = stage.current!.hover; if (e.pointerType !== "mouse") stage.current!.point(null); if (i !== null) p.onPick(i); else if (e.pointerType !== "mouse") p.onPoint(null); }}
         onPointerCancel={() => { drag.current = false; leave(); }}
+        // The card can come up right under the finger. Without this, the click that ends the same touch would press a button on it.
+        onTouchEnd={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key];
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (cursor.current >= 0) p.onPick(cursor.current); return; }

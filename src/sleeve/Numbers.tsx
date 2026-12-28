@@ -4,7 +4,7 @@ export function Numbers({ items }: { items: { n: number; what: string; how: stri
     <dl className="numbers">
       {items.map((x) => (
         <div key={x.kind} className={x.kind}>
-          <dd key={x.n}>{x.n}</dd>
+          <dd key={x.n}>{x.n.toLocaleString("en-US")}</dd>
           <dt>{x.what} <b>{x.how}</b></dt>
         </div>
       ))}

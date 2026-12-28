@@ -92,6 +92,8 @@ export const SAMPLE_CLAUDE = [
   .map((x) => JSON.stringify(x))
   .join("\n");
 
+const MOST = 300;
+
 export interface LogView {
   log: string;
   setLog: (text: string) => void;
@@ -110,6 +112,9 @@ export default function PasteCheck({ log, setLog, ceiling, setCeiling, consent, 
   for (const d of ds) counts[d.action]++;
   const which = log === SAMPLE_RPC ? "rpc" : log === SAMPLE_CLAUDE ? "claude" : "";
   const firstNotAllowed = ds.findIndex((d) => d.action !== "allow");
+  // A long log is checked to the end. The list shows what stops, and fills up with the rest.
+  const stops = ds.flatMap((d, i) => (d.action !== "allow" ? [i] : [])), stoppedCount = stops.length;
+  const listed = calls.length <= MOST ? calls.map((_, i) => i) : [...stops.slice(0, MOST), ...ds.flatMap((d, i) => (d.action === "allow" ? [i] : [])).slice(0, Math.max(0, MOST - stoppedCount))].sort((a, b) => a - b);
 
   return (
     <div className="paste">
@@ -172,14 +177,14 @@ export default function PasteCheck({ log, setLog, ceiling, setCeiling, consent, 
       <div className="paste-out">
         {!parsed && (
           <Readout
-            title="Which calls need approval?"
+            title="What would it have to ask you?"
             action={
               <button onClick={() => setLog(SAMPLE_RPC)}>
-                Try a sample <Icon name="arrow" />
+                Show an example <Icon name="arrow" />
               </button>
             }
           >
-            <p>Paste JSON or try a made-up log. I’ll show the gate’s decision for each call.</p>
+            <p>A log is the list your AI keeps of what it did. Paste one, or try a made-up one, and every step shows up here.</p>
           </Readout>
         )}
         {parsed?.error && (
@@ -202,7 +207,7 @@ export default function PasteCheck({ log, setLog, ceiling, setCeiling, consent, 
             <>
               {parsed.truncated && (
                 <p className="error">
-                  Only the first {calls.length} calls were read. The rest were not checked, so this result is incomplete.
+                  Only the first {calls.length} steps were checked. The other {parsed.skipped} were not, so this result is incomplete.
                 </p>
               )}
               {parsed.tooDeep && <p className="error">Part of the log is nested too deep to read, so it was not checked.</p>}
@@ -228,10 +233,15 @@ export default function PasteCheck({ log, setLog, ceiling, setCeiling, consent, 
         {parsed && !parsed.error && (
           <>
             <ol className="tape static" id="log-calls">
-              {calls.map((c, i) => (
-                <TraceRow key={i} call={c} d={ds[i]} stop={i === firstNotAllowed} after={false} />
+              {listed.map((i) => (
+                <TraceRow key={i} id={`call-${i}`} call={calls[i]} d={ds[i]} stop={i === firstNotAllowed} after={false} />
               ))}
             </ol>
+            {listed.length < calls.length && (
+              <p className="small">
+                {calls.length - listed.length} more steps are not listed. {stoppedCount > MOST ? `${stoppedCount - MOST} of them stop or are blocked.` : "All of them go ahead."}
+              </p>
+            )}
             {firstNotAllowed >= 0 && <GateCard d={ds[firstNotAllowed]} calls={calls} i={firstNotAllowed} />}
           </>
         )}

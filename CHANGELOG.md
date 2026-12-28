@@ -6,6 +6,7 @@
 - Any recording can step forward on the first page and has its own address, `#/case/<run>`. The 21 requests are retold in plain words with the original beside them, and every recorded call has a plain sentence with the raw call behind it. `site-tests/sleeve.test.ts` checks both against the recordings.
 - Parcels show the recorded price: $0 a month for the six unapproved orders, $2,600 for the nine approved ones.
 - The log checker shows a pasted log as a crowd on the same sleeve, next to the full list of calls. The rules sit beside it.
+- The log checker reads up to 100,000 calls instead of 500. Whatever it could not check is part of the headline.
 - The menu went from ten entries to four. Rules, platform checks, judge review, release records and grader history are linked from the new page “How it was tested” (`#/about`) and keep their addresses.
 - The other pages keep their content and take on the new look.
 

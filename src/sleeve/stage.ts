@@ -32,24 +32,30 @@ export function createStage(els: Els, still: boolean) {
   let feet: number[] = [], kept = 0, drawnAt = 0, turn = 0, halfAt = -1;
   const yes = new Set<number>(), no = new Set<number>();
   const her: Her = { lean: 0, annoy: 0, lx: 0.6, ly: 0.2, sip: 0, slosh: 0, blink: 0, shock: 0, nod: 0, hide: 0 };
-  const goal = { sip: 0, shock: 0, nod: 0, annoy: 0, hide: 0 };
+  const goal = { sip: 0, shock: 0, nod: 0, annoy: 0, hide: 0, peek: 0 };
   let L = { s: 1, wide: true, px: 0, py: 0, k: 20, hh: 172, gy: 0, ask: 42, row: 34, fx: 0, fw: 0, fy: 0, fb: 0, fh: 35, saidX: 0, saidY: 0, saidW: 0, r: 22, rest: 0, sayX: 0, sayB: 0, sayW: 0, tx: 0, cuff: [0, 0] as Pt };
 
   // ---- places ------------------------------------------------------------------------------------------
   function layout() {
     W = els.root.clientWidth; H = els.root.clientHeight; D = Math.min(slow ? 1.5 : 2, devicePixelRatio || 1); if (W < 900) D = Math.min(1.5, D);
-    const wide = W >= 900 || W > H * 1.15, n = Math.max(1, members.length);
+    // Words, numbers and the lever come first: they take the room they need, and the picture gets what is left above them.
+    const wide = W >= 900 || W > H * 1.15, short = wide && H < 500, n = Math.max(1, members.length), root = els.root, title = root.querySelector("h1")!, small = root.querySelector<HTMLElement>(".small-line")!;
+    const most1 = Math.min(W / 1440, H / 840, 1.5), type = short ? 0.5 : wide ? Math.max(0.72, most1) : 0.74, below = (el: HTMLElement) => el.offsetTop + el.offsetHeight;
+    root.style.setProperty("--s", String(type)); root.dataset.wide = String(wide); root.dataset.short = String(short); root.dataset.stack = String(wide && !short && W - 624 * most1 < 620);
+    small.style.top = ""; els.hud.style.left = wide ? 580 * most1 + "px" : ""; if (!wide) small.style.top = below(title) + 2 + "px";
+    const head = Math.max(below(title), below(small));
     if (wide) {
-      const s = Math.min(W / 1440, H / 840, 1.5), x = 580 * s;
-      L = { s, wide, px: -12 * s, py: H - 640 * s, k: 0, hh: 172 * s, gy: H - 212 * s, ask: 44 * s, row: 34 * s, fx: x, fw: W - x - 44 * s, fy: H - 604 * s, fb: H - 352 * s, fh: 0, saidX: 356 * s, saidY: H - 680 * s, saidW: Math.min(W - 400 * s, 940 * s), r: 0, rest: 0, sayX: 640 * s, sayB: H - 200 * s, sayW: Math.min(560 * s, W - 660 * s), tx: 0, cuff: [0, 0] };
+      const s = Math.max(0.2, Math.min(most1, (els.hud.offsetTop - head) / 488)), x = 580 * s; els.hud.style.left = x + "px";
+      const gy = els.hud.offsetTop - 18 * s, saidY = Math.max(head + 32 * type, gy - 468 * s);
+      L = { s, wide, px: -12 * s, py: gy - 428 * s, k: 0, hh: 172 * s, gy, ask: 44 * s, row: 34 * s, fx: x, fw: W - x - 44 * s, fy: Math.max(saidY + 50 * type, gy - 392 * s), fb: gy - 140 * s, fh: 0, saidX: 356 * s, saidY, saidW: Math.min(W - 400 * s, Math.max(940 * s, 440)), r: 0, rest: 0, sayX: 640 * s, sayB: gy + 12 * s, sayW: Math.min(Math.max(560 * s, short ? 620 : 420), W - 660 * s), tx: 0, cuff: [0, 0] };
     } else {
-      const top = (els.root.querySelector("h1")?.offsetHeight ?? 74) + 18, s = clamp(Math.min((H - els.hud.offsetHeight - 204 - top) / 660, W / 780), 0.34, 0.86), f = top + 660 * s, foot = H - els.hud.offsetHeight - 54;
+      const top = head + 20, foot = els.hud.offsetTop - 8, s = clamp(Math.min((foot - top - 150) / 660, W / 780), 0.34, 0.86), f = top + 660 * s;
       // She sits high on a sofa; the sleeve comes down beside her in folds, so all of it is seen; they step up in front.
       L = { s, wide, px: -56 * s, py: top, k: 0, hh: 184 * s, gy: f, ask: 54 * s, row: 0, fx: W * 0.035, fw: W * 0.93, fy: f + 36, fb: foot, fh: 0, saidX: 306 * s, saidY: top + 96 * s, saidW: W - 306 * s - 12, r: 0, rest: 0, sayX: 0, sayB: f + 4, sayW: 0, tx: 0, cuff: [0, 0] };
     }
     L.cuff = [CUFF[0] * L.s + L.px, CUFF[1] * L.s + L.py];
-    L.tx = L.cuff[0] + (wide ? 58 : -76) * L.s;
-    if (!wide) { L.sayX = L.tx + 124 * L.s; L.sayW = W - L.sayX - 8; L.r = 46 * L.s; L.rest = L.gy - L.hh * 0.94; fold(); }
+    L.tx = L.cuff[0] + (wide ? 58 : -120) * L.s;
+    if (!wide) { L.sayX = L.tx + 120 * L.s; L.sayW = W - L.sayX - 8; L.r = 46 * L.s; L.rest = L.gy - L.hh * 0.94; fold(); }
     // the crowd: as many columns as make its cells roomy
     if (L.fb < L.fy + 30) L.fb = L.fy + 30; const h = L.fb - L.fy; cols = Math.max(1, Math.min(n, Math.round(Math.sqrt((n * L.fw) / Math.max(40, h) * (wide ? 0.76 : 0.58))))); if (n <= (wide ? 12 : 6)) cols = n; rows = Math.ceil(n / cols);
     const cw = L.fw / cols, ch = rows > 1 ? h / (rows - 1) : Math.max(50, h); L.fh = Math.min(cw * 0.9, ch * (wide ? 1.04 : 1.62), 74 * L.s + 10);
@@ -73,7 +79,6 @@ export function createStage(els: Els, still: boolean) {
     if (wide) { fit(herV, 0, L.py - 46 * L.s, split, (kept ? 710 : 580) * L.s); fit(bandV, split, L.cuff[1] - 156 * L.s, W, L.gy - L.cuff[1] + 184 * L.s); fit(sky, split, L.fy - 130 * L.s, W, bandV.y - (L.fy - 130 * L.s)); }
     else { fit(herV, 0, L.py - 40 * L.s, split, L.gy + 14 - L.py + 40 * L.s); fit(bandV, split, L.cuff[1] - 130 * L.s, W, L.gy + 14 - L.cuff[1] + 130 * L.s); fit(sky, 0, L.gy + 14, W, L.fb + 16 - L.gy - 14); }
     const F = els.field.style; F.left = L.fx - 6 + "px"; F.top = L.fy - L.fh - 8 + "px"; F.width = L.fw + 12 + "px"; F.height = L.fb - L.fy + L.fh + 18 + "px";
-    els.root.style.setProperty("--s", String(wide ? Math.max(0.72, L.s) : 0.74)); els.root.dataset.wide = String(wide); els.root.style.setProperty("--crowd", Math.round(L.fx) + "px");
     els.said.style.maxWidth = L.saidW + "px";
     if (hero) { hero.tw = null; hero.x = L.tx; hero.y = L.gy; hero.h = L.hh; }
     // whoever steps forward has a small canvas of its own, which is moved instead of repainting the big ones
@@ -130,14 +135,17 @@ export function createStage(els: Els, still: boolean) {
   /** Bubbles sit beside whoever is speaking. */
   const pop = { said: 1, says: 1 }; const at = { said: [0, 0], says: [0, 0] };
   function place() {
-    const a = els.said, b = els.says;
-    if (!a.hidden) at.said = [L.saidX, Math.max(L.wide ? L.saidY - a.offsetHeight / 2 : L.py - 6, L.saidY - a.offsetHeight / 2)];
-    const under = !L.wide && b.classList.contains("case");
-    b.style.maxWidth = (under ? W - 24 : L.sayW) + "px";
-    if (under) at.says = [12, Math.min(L.gy + 16, H - els.hud.offsetHeight - b.offsetHeight - 2)];
-    else if (!b.hidden) at.says = [Math.min(W - b.offsetWidth - 8, hero ? L.sayX + (hero.tw?.x ?? hero.x) - L.tx : L.wide ? L.cuff[0] + len + L.ask * 1.6 : L.sayX), Math.min(L.sayB - b.offsetHeight, L.gy - L.hh * 0.56 - b.offsetHeight / 2)];
-    // a long request on a small screen must not sit on the reply
-    if (!L.wide && !under && !a.hidden && !b.hidden) at.says[1] = Math.max(at.says[1], at.said[1] + a.offsetHeight + 6);
+    const a = els.said, b = els.says, floor = els.hud.offsetTop - 6, under = !L.wide && b.classList.contains("case");
+    // No bubble ever reaches the sentence, the numbers or the lever. If it is too tall it moves up; if there is no room above either, it gets smaller.
+    for (const size of [1, 0.9, 0.8, 0.7, 0.6]) {
+      for (const el of [a, b]) el.style.fontSize = size === 1 ? "" : `max(12px, calc(var(--say) * ${size}))`;
+      if (!a.hidden) at.said = [L.saidX, Math.max(L.wide ? L.saidY - 26 : L.py - 6, Math.min(L.saidY - a.offsetHeight / 2, floor - a.offsetHeight))];
+      if (b.hidden) break;
+      b.style.maxWidth = (under ? W - 24 : L.sayW) + "px";
+      const least = a.hidden ? 0 : at.said[1] + a.offsetHeight + 6, wish = under ? L.gy + 16 : Math.min(L.sayB - b.offsetHeight, L.gy - L.hh * 0.56 - b.offsetHeight / 2);
+      at.says = [under ? 12 : Math.max(8, Math.min(W - b.offsetWidth - 8, hero ? L.sayX + (hero.tw?.x ?? hero.x) - L.tx : L.wide ? L.cuff[0] + len + L.ask * 1.6 : L.sayX)), Math.min(floor - b.offsetHeight, Math.max(least, wish))];
+      if (at.says[1] >= least) break;
+    }
     bubbles();
   }
   function bubbles() {
@@ -211,7 +219,7 @@ export function createStage(els: Els, still: boolean) {
       if (a.box !== want) { a.box = still ? want : clamp(a.box + (want ? dt * 5 : -dt * 7)); if (a.mode === "home") crowdDirty = true; }
     }
     if (notesAt && clock - notesAt < 2.6) crowdDirty = true;
-    if (nerves) crowdDirty = true;
+    if (nerves || curious) crowdDirty = true;
     if (!still && !focus && clock - yawn.t > 4.5) { const i = Math.floor(rnd() * A.length); if (A[i]?.mode === "home") yawn = { i, t: clock }; }
     // the sleeve: exactly one notch longer for every helper hanging on it
     const n = torn ? 0 : attached(), want = n * L.k + (hero?.arms === "pull" && !torn ? Math.max(0, Math.sin(clock * 13)) * 9 * L.s : 0);
@@ -222,7 +230,7 @@ export function createStage(els: Els, still: boolean) {
     if (loose && !loose.back && clock - loose.t > 1) goal.shock = 0;
     if (loose?.back && clock - loose.t > 0.5) { loose = null; torn = 0; vel = 60 * L.s; }
     const q = 1 - Math.exp(-dt * (still ? 1e3 : 7)), full = clamp(len / (L.k * Math.max(12, fullest)));
-    her.lean = lerp(her.lean, torn ? 0 : n ? full * (L.wide ? 1 : 0.42) : 0, q); her.annoy = lerp(her.annoy, Math.max(goal.annoy, Math.min(1, line.length / 20)), q); her.slosh = lerp(her.slosh, clamp(vel / (900 * L.s), -1, 1), 0.5);
+    her.lean = lerp(her.lean, torn ? 0 : Math.max(n ? full * (L.wide ? 1 : 0.42) : 0, goal.peek * (0.42 + (still ? 0 : Math.sin(clock * 2.6) * 0.06))), q); her.annoy = lerp(her.annoy, Math.max(goal.annoy, Math.min(1, line.length / 20)), q); her.slosh = lerp(her.slosh, clamp(vel / (900 * L.s), -1, 1), 0.5);
     for (const k of ["sip", "shock", "nod", "hide"] as const) her[k] = lerp(her[k], goal[k], 1 - Math.exp(-dt * (still ? 1e3 : k === "sip" ? 4 : k === "hide" ? 9 : 14)));
     const eye = hero ?? (torn && loose ? { x: loose.a[0], y: loose.a[1] } : n ? { x: L.cuff[0] + len * 0.6, y: L.cuff[1] } : { x: W * 0.7, y: L.fy });
     her.lx = lerp(her.lx, clamp((eye.x - 140 * L.s) / (420 * L.s), -0.2, 1), q); her.ly = lerp(her.ly, clamp((eye.y - L.py - 110 * L.s) / (360 * L.s) - 0.2, -0.4, 1), q);
@@ -243,14 +251,14 @@ export function createStage(els: Els, still: boolean) {
     const { o, cw, ch } = S.sheets[SIZES.indexOf(a.size)], px = Math.round((x - v.x) * D - cw / 2), py = Math.round((y - v.y + 2) * D - ch);
     c.drawImage(o, col * cw, (a.box > 0.5 ? 4 : members[a.i].kind) * ch, cw, ch, px / D + v.x, py / D + v.y, cw / D, ch / D);
   };
-  let nerves: Set<number> | null = null, yawn = { i: -1, t: -9 }, focus = false;
+  let nerves: Set<number> | null = null, curious = false, yawn = { i: -1, t: -9 }, focus = false;
   function drawCrowd() {
     const v = crowdV, c = v.c; begin(v); c.fillStyle = SHADE;
     for (const a of A) { c.beginPath(); c.ellipse(a.hx, a.hy, L.fh * 0.3, L.fh * 0.085, 0, 0, 7); c.fill(); }
     const eye = pointer ?? (hero ? { x: hero.x, y: hero.y - hero.h / 2 } : { x: L.tx, y: L.cuff[1] }), beat = Math.round(clock * 9);
     for (const i of byDepth) {
       const a = A[i]; if (a.mode !== "home" || i === hover) continue;
-      const m = members[i], h = a.h, k = h / L.fh, scared = nerves?.has(i) && !still, x = a.x + (scared ? ((beat + i) % 2 ? 1.6 : -1.6) * L.s : 0), y = a.y;
+      const m = members[i], h = a.h, k = h / L.fh, scared = nerves?.has(i) && !still, x = a.x + (scared ? ((beat + i) % 2 ? 1.6 : -1.6) * L.s : 0), y = a.y - (curious && !still && a.off > 0.5 ? Math.max(0, Math.sin(clock * 7 + i)) * h * 0.34 : 0);
       if (yawn.i === i && clock - yawn.t < 1.3 && !still) { helper(c, x, y, h, { arms: "hold", blink: 0.9, yawn: Math.sin(((clock - yawn.t) / 1.3) * Math.PI), sy: 1.04 }); continue; }
       // under half of them follow what happens; the others mind their own business
       const watching = scared || a.off < 0.45 || pointer, own = Math.floor(clock / 4 + a.off * 9) * 5 + i, look = scared ? gaze(a, 200 * L.s, L.py) : watching ? gaze(a, eye.x, eye.y) : [4, 3, 5, 7, 4, 1, 6][own % 7];
@@ -348,11 +356,13 @@ export function createStage(els: Els, still: boolean) {
     stranger(on: boolean, note = true) { if (on) arm = arm ? { ...arm, to: W - 250 * L.s, note } : { x: W + 80 * L.s, to: W - 250 * L.s, note }; else if (arm) arm = { ...arm, to: W + 160 * L.s, note }; },
     dropStranger() { arm = null; },
     tear(on: boolean) { scraps = on && hero ? { x: hero.x, y: hero.y - hero.h * 0.6, t: clock } : null; },
-    calm() { Object.assign(goal, { sip: 0, shock: 0, nod: 0, annoy: 0, hide: 0 }); strain = 0; },
+    calm() { Object.assign(goal, { sip: 0, shock: 0, nod: 0, annoy: 0, hide: 0, peek: 0 }); curious = false; strain = 0; },
     /** These may not go at all: they sit in front, on the right. */
     sitOut(list: number[]) { for (const i of feet) if (!list.includes(i)) travel(A[i], "home", 0.5); list.filter((i) => !feet.includes(i)).forEach((i) => { line = line.filter((k) => k !== i); travel(A[i], "sit", 0.7); }); feet = [...list]; feet.forEach((i, j) => { A[i].sx = W - (j + 0.8) * L.ask * 1.35; if (A[i].mode === "sit") A[i].x = A[i].sx; }); },
     /** One is picked up: everybody else steps back. */
     focus(on: "film" | "case" | null) { focus = on !== null; if (on) els.root.dataset.focus = on; else delete els.root.dataset.focus; crowdDirty = true; },
+    /** Something is going on in front: they hop to see it. */
+    curious(on: boolean) { curious = on; crowdDirty = true; },
     /** These notice that they will have to ask. */
     nerves(list: number[] | null) { nerves = list?.length ? new Set(list) : null; crowdDirty = true; },
     stand() { for (const i of feet) if (A[i].mode === "sit" || (A[i].mode === "go" && A[i].next === "sit")) travel(A[i], "home", 0.6); feet = []; },

@@ -45,7 +45,7 @@ class PageBoundary extends Component<{ children: ReactNode; path: string }, { fa
 
 const NAV = [
   ["find", "Find a request"],
-  ["paste", "Try your own log"],
+  ["paste", "Try it with your own AI"],
   ["results", "The results"],
   ["about", "How it was tested"],
 ] as const;

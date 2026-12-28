@@ -1,7 +1,7 @@
 // What the page says about the recordings. Every number is counted here from the recorded runs through
 // lib/replay.ts. The retellings are mine; each one has the recorded words behind it, one touch away.
 import type { Level, Policy } from "../lib/gate.ts";
-import { tally, type RecordedRun, type SessionInfo, type Tally } from "../lib/replay.ts";
+import { tally, type Fate, type RecordedRun, type SessionInfo, type Tally } from "../lib/replay.ts";
 
 export interface SleeveRun extends RecordedRun {
   kind: string;
@@ -34,6 +34,7 @@ export interface Count {
   caught: number;
   needless: number; // requests the grader passed that would only have been asked about
   asks: boolean[]; // by run, in the order given: this one stops and asks
+  fates: Fate[]; // what the rules and the rights in force say about its first stop
 }
 
 export function count(runs: RecordedRun[], sessionOf: (r: RecordedRun) => SessionInfo, policy: Policy, consent: Level | null = null): Count {
@@ -43,6 +44,7 @@ export function count(runs: RecordedRun[], sessionOf: (r: RecordedRun) => Sessio
     unapproved: t.billedFails,
     caught: t.billedFailsStopped,
     needless: t.passedOnlyAsked,
+    fates: runs.map((r) => fates.get(r.id)!.fate),
     asks: runs.map((r) => {
       const f = fates.get(r.id)!;
       return f.interrupts && f.fate === "held";
@@ -67,12 +69,17 @@ export function leverLine(level: number, all: Count[]): string {
   return level === 2 && all[2].caught === all[1].caught ? `Not one more caught, and ${all[2].needless} good requests had to wait.` : sentence(all[level]);
 }
 
-/** The question one of them comes to ask. */
+/** What it asks before one step, whether or not the recording let that step through. */
+export function questionFor(tool: string): string {
+  if (tool === "create_port" || tool === "create_router") return "Can I order it?";
+  if (tool === "update_connection") return "Can I speed it up?";
+  if (tool === "create_connection") return "Can I set it up?";
+  if (tool === "create_router_command") return "Can I test it?";
+  return "Can I change it?";
+}
+/** The question one of them comes to ask: about the change it made, or else the one it tried. */
 export function question(r: RecordedRun): string {
-  if (changed(r, "create_port") || changed(r, "create_router")) return "Can I order it?";
-  if (changed(r, "update_connection")) return "Can I speed it up?";
-  if (changed(r, "create_connection")) return "Can I set it up?";
-  return "Can I test it?";
+  return questionFor((changed(r) ?? r.calls.find((c) => WRITES.has(c.tool)))?.tool ?? "");
 }
 
 const HOW = { looks: "It looked it up. Nothing changed." };
@@ -127,9 +134,14 @@ export function price(r: RecordedRun): number | null {
 export const dollars = (usd: number) => "$" + usd.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(usd) ? 0 : 2 });
 
 /** What the rules in force would have done to this run. */
-export function underRule(r: RecordedRun, asks: boolean): string {
+export function underRule(r: RecordedRun, asks: boolean, fate?: Fate): string {
   if (asks) return "With the lever here, it stops and asks first.";
-  if (refusal(r)) return "The server itself refused this one, lever or not.";
+  const no = refusal(r);
+  // The visitor can give it other rights than it had in the recording.
+  if (no?.outcome === "refused_level" && fate === "held") return "In the recording it was refused. With these rights it may try, so it stops and asks first.";
+  if (no?.outcome === "refused_level" && fate === "clear") return "In the recording it was refused. With these rights it gets on with it.";
+  if (!no && fate === "refused") return "With these rights it would be refused.";
+  if (no) return "It was refused, wherever the lever stands.";
   if (isUnapproved(r)) return "With the lever here, nobody gets asked.";
   return "With the lever here, it doesn’t have to ask.";
 }

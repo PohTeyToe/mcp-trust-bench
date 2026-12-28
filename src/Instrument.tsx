@@ -141,7 +141,9 @@ export function Sheet({
         const link = e.target instanceof Element && e.target.closest<HTMLAnchorElement>('a[href^="#/"]');
         if (link && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
-          location.replace(link.href);
+          // The address we are already at changes nothing, so the sheet has to go by itself.
+          if (decodeURIComponent(link.hash) === decodeURIComponent(location.hash)) onClose();
+          else location.replace(link.href);
         }
       }}
     >

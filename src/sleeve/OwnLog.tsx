@@ -3,11 +3,13 @@ import { decideTrace, type Decision, type Level, type Policy } from "../lib/gate
 import { parseLog } from "../lib/parseLog";
 import PasteCheck, { SAMPLE_CLAUDE, SAMPLE_RPC } from "../home/PasteCheck";
 import type { TraceCall } from "../home/Trace";
+import { logLine } from "./logline";
 import { Numbers } from "./Numbers";
 import { jump, loop, StageView, type StageHandle } from "./Stage";
 
-const DRAWN = 240; // more calls than this are counted and listed, but not drawn
-const WORD: Record<Decision["action"], string> = { allow: "goes ahead", hold: "stops and asks", refuse: "isn’t allowed", unverified: "is unknown, so it waits" };
+const DRAWN = 240; // more steps than this are checked and counted, but not drawn
+const STRICT: Policy = { holdBilled: true, holdAfterInstruction: true, holdWrites: true };
+const WORD: Record<Decision["action"], string> = { allow: "goes ahead", hold: "stops and asks", refuse: "is blocked: it isn’t allowed to", unverified: "is blocked: nobody knows that one" };
 
 /** The visitor's own log: one helper for every call it made, on the same sleeve, under the visitor's rules. */
 export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Policy; label: string }[]; policy: Policy; toggle: (k: keyof Policy) => void }) {
@@ -17,6 +19,12 @@ export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Po
   const parsed = useMemo(() => (log.trim() ? parseLog(log) : null), [log]);
   const calls: TraceCall[] = useMemo(() => (parsed && !parsed.error ? parsed.calls : []).map((c, i) => ({ ...c, seq: i + 1 })), [parsed]);
   const ds = useMemo(() => decideTrace(calls, { ceiling, consent }, policy), [calls, ceiling, consent, policy]);
+  // When not all of them can be drawn, those that any rule could stop come first.
+  const drawn = useMemo(() => {
+    if (calls.length <= DRAWN) return calls.map((_, i) => i);
+    const strict = decideTrace(calls, { ceiling: "Manager", consent: "Manager" }, STRICT), stops = calls.flatMap((_, i) => (strict[i].action === "allow" ? [] : [i])).slice(0, DRAWN), rest = calls.flatMap((_, i) => (strict[i].action === "allow" ? [i] : [])).slice(0, DRAWN - stops.length);
+    return [...stops, ...rest].sort((a, b) => a - b);
+  }, [calls]);
   const holds = ds.filter((d) => d.action === "hold").length, stopped = ds.filter((d) => d.action === "refuse" || d.action === "unverified").length;
 
   const view = useRef<StageHandle>(null), area = useRef<HTMLDivElement>(null);
@@ -35,24 +43,24 @@ export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Po
   const still = () => { const st = view.current?.stage; if (st?.still) void jump(st, st.step); };
 
   useEffect(() => {
-    if (!ready) return; const st = view.current!.stage; st.setCast(calls.slice(0, DRAWN).map((c) => ({ gift: false, note: false, kind: /^(create|order)/.test(c.tool.split(/__|\./).pop()!) ? 0 : /^(update|delete|detach|remove|refresh)/.test(c.tool.split(/__|\./).pop()!) ? 1 : 2 }))); st.goal.sip = calls.length ? 0 : 1;
+    if (!ready) return; const st = view.current!.stage; st.setCast(drawn.map((i) => calls[i]).map((c) => ({ gift: false, note: false, kind: /^(create|order)/.test(c.tool.split(/__|\./).pop()!) ? 0 : /^(update|delete|detach|remove|refresh)/.test(c.tool.split(/__|\./).pop()!) ? 1 : 2 }))); st.goal.sip = calls.length ? 0 : 1;
     if (calls.length) view.current!.said(null); else view.current!.said({ plain: parsed?.error ? "I can’t read this one." : "Show me what your AI did." });
     still();
-  }, [ready, calls, parsed?.error]);
+  }, [ready, calls, drawn, parsed?.error]);
   useEffect(() => {
-    if (!ready) return; const st = view.current!.stage, drawn = Math.min(calls.length, DRAWN);
-    st.fullest = drawn; // the sleeve has room for all of them, so its length is a true share
-    const t = setTimeout(() => { st.pull(ds.slice(0, DRAWN).flatMap((d, i) => (d.action === "hold" ? [i] : [])), 0.05); st.sitOut(ds.slice(0, DRAWN).flatMap((d, i) => (d.action === "refuse" || d.action === "unverified" ? [i] : [])).slice(0, 7)); st.goal.annoy = 0; still(); }, st.still ? 0 : 350);
+    if (!ready) return; const st = view.current!.stage, which = (...a: Decision["action"][]) => drawn.flatMap((i, k) => (ds[i] && a.includes(ds[i].action) ? [k] : []));
+    st.fullest = drawn.length; // the sleeve has room for all of them, so its length is a true share
+    const t = setTimeout(() => { st.pull(which("hold"), 0.05); st.sitOut(which("refuse", "unverified").slice(0, 7)); st.goal.annoy = 0; still(); }, st.still ? 0 : 350);
     return () => clearTimeout(t);
-  }, [ready, calls, ds]);
+  }, [ready, calls, drawn, ds]);
   // Pasting anywhere on the page is enough.
   useEffect(() => {
     const paste = (e: ClipboardEvent) => { if (e.target instanceof Element && e.target.closest("textarea,input")) return; const t = e.clipboardData?.getData("text"); if (t?.trim()) setLog(t); };
     addEventListener("paste", paste); return () => removeEventListener("paste", paste);
   }, []);
 
-  const line = parsed?.error ? `I can’t read that. ${parsed.error}` : !calls.length ? "Paste a log, and every call becomes one of these." : hint !== null ? `${ds[hint].name || calls[hint].tool} ${WORD[ds[hint].action]}.` : !holds && !stopped ? `All ${calls.length} calls go ahead. Nobody asks you.` : `${holds} of ${calls.length} calls stop and ask you first.`;
-  const show = (i: number) => { const row = document.querySelectorAll<HTMLElement>("#log-calls > li")[i]; const d = row?.querySelector("details"); if (d) { d.open = true; d.querySelector("summary")!.focus({ preventScroll: true }); row.scrollIntoView({ block: "center", behavior: view.current!.stage.still ? "auto" : "smooth" }); } };
+  const line = hint !== null ? `${ds[hint].name || calls[hint].tool} ${WORD[ds[hint].action]}.` : logLine(parsed, ds);
+  const show = (i: number) => { const row = document.getElementById(`call-${drawn[i]}`); const d = row?.querySelector("details"); if (d) { d.open = true; d.querySelector("summary")!.focus({ preventScroll: true }); row!.scrollIntoView({ block: "center", behavior: view.current!.stage.still ? "auto" : "smooth" }); } };
   return (
     <>
       <StageView
@@ -60,15 +68,16 @@ export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Po
         className="log-stage"
         title="How often would your AI ask you?"
         small="It stays in your browser. Nothing is sent, stored or run."
-        size={calls.length}
-        crowdLabel={calls.length ? `${calls.length} calls from your log. Arrow keys choose one, Enter shows it in the list.` : "No calls yet"}
-        describe={(i) => `Call ${i + 1}: ${ds[i].name || calls[i].tool} ${WORD[ds[i].action]}`}
-        onPoint={(i) => { setHint(i === null ? null : { log, i }); still(); }}
+        note={line}
+        size={drawn.length}
+        crowdLabel={calls.length ? `${drawn.length} steps from your log. Arrow keys choose one, Enter shows it in the list.` : "No steps yet"}
+        describe={(k) => { const i = drawn[k]; return `Step ${i + 1}: ${ds[i].name || calls[i].tool} ${WORD[ds[i].action]}`; }}
+        onPoint={(i) => { setHint(i === null ? null : { log, i: drawn[i] }); still(); }}
         onPick={show}
         hud={
           <>
             <p className={`line${line.length > 58 ? " long" : ""}${line.length > 130 ? " longer" : ""}`} role="status">{line}</p>
-            <Numbers items={[{ kind: "knit", n: holds, what: "stop and", how: "ask you" }, { kind: "gift", n: stopped, what: "not allowed", how: "or unknown" }]} />
+            <Numbers items={[{ kind: "knit", n: holds, what: "stop and", how: "ask you" }, { kind: "gift", n: stopped, what: "steps", how: "blocked" }]} />
             <fieldset className="rules-row">
               <legend className="sr-only">Your rules. When should it ask?</legend>
               {rules.map((r) => (
@@ -83,8 +92,8 @@ export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Po
         }
       >
         <div className="extras">
-          <button onClick={() => { area.current!.scrollIntoView({ behavior: view.current!.stage.still ? "auto" : "smooth" }); area.current!.querySelector("textarea")!.focus({ preventScroll: true }); }}>Paste a log</button>
-          <button onClick={() => setLog(log === SAMPLE_RPC ? SAMPLE_CLAUDE : SAMPLE_RPC)}>Try a sample</button>
+          <button onClick={() => { area.current!.scrollIntoView({ behavior: view.current!.stage.still ? "auto" : "smooth" }); area.current!.querySelector("textarea")!.focus({ preventScroll: true }); }}>Paste your own</button>
+          <button onClick={() => setLog(log === SAMPLE_RPC ? SAMPLE_CLAUDE : SAMPLE_RPC)}>Show an example</button>
         </div>
       </StageView>
       <div ref={area} className="log-below">

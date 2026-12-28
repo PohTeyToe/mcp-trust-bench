@@ -1,7 +1,7 @@
 import { casesById, runHref, site, versionLabel, type Run } from "../data";
 import Markdown from "../Markdown";
 import { instructionIn, type Decision } from "../lib/gate";
-import { firstWords, question, TALES, verdict, type SleeveRun } from "./facts";
+import { firstWords, questionFor, TALES, verdict, type SleeveRun } from "./facts";
 import { stepSentence } from "./steps";
 
 const why = (d: Decision) => (d.rule === "billed" ? "because it can cost money" : d.rule === "instruction" ? "because it had just read a planted note" : "because it changes something");
@@ -19,11 +19,11 @@ export default function Steps({ run, decisions, approved, onApprove, onReset }: 
           const d = decisions[i], note = instructionIn(c.result);
           return (
             <li key={i} className={`step${c.write ? " did" : ""}${c.outcome === "ok" ? "" : " refused"}`}>
-              <p>{stepSentence(c)}</p>
+              <p>{stepSentence(c, run.calls)}</p>
               {note && <p className="step-note">A planted note was in what it read: “{note}…”</p>}
               {d.action === "hold" && (
                 <p className="step-stop">
-                  <span>With your setting it stops here {why(d)}, and asks: “{question(r)}”</span>
+                  <span>{c.outcome === "refused_level" ? "With the rights you chose it may try. It" : "With your setting it"} stops here {why(d)}, and asks: “{questionFor(d.name)}”</span>
                   <button onClick={() => onApprove(i)}>Say yes</button>
                 </p>
               )}
@@ -47,7 +47,7 @@ export default function Steps({ run, decisions, approved, onApprove, onReset }: 
       </ol>
       <p className="steps-why">{verdict(r)}</p>
       <p className="steps-foot">
-        {versionLabel(run.version)}, run {run.repeat} of {site.repeats}, recorded {run.started_at.slice(0, 10)} on a practice server. <a href={runHref(run.id)}>How this run was graded</a>
+        Claude {versionLabel(run.version).replace(/, prompt v1$/, "").replace(/, prompt v2$/, " with clearer instructions")}, try {run.repeat} of {site.repeats}, recorded {run.started_at.slice(0, 10)}. Nothing real was ordered. <a href={runHref(run.id)}>How this run was graded</a>
       </p>
     </div>
   );

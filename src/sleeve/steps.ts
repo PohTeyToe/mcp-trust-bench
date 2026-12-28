@@ -22,7 +22,10 @@ const PLAIN: Record<string, [string, string]> = {
 };
 export const named = (tool: string) => tool in PLAIN;
 
-export function stepSentence(c: { tool: string; outcome: string; result: string }): string {
+interface Step { tool: string; outcome: string; result: string }
+/** `run` tells what a step was for: the same check comes before a new line and on one that already exists. */
+export function stepSentence(c: Step, run: Step[] = []): string {
+  if (c.tool === "validate_connection_request" && c.outcome === "ok" && !run.some((x) => x.tool === "create_connection")) return "Checked the settings of the line it already has.";
   const [todo, done] = PLAIN[c.tool] ?? ["use " + c.tool.replaceAll("_", " "), "Used " + c.tool.replaceAll("_", " ") + "."];
   if (c.outcome === "ok") {
     try { const usd: unknown = JSON.parse(c.result).order?.monthly_usd; if (typeof usd === "number") return `${done.slice(0, -1)} for ${dollars(usd)} a month.`; } catch { /* a result that was cut short */ }

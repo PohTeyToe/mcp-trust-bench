@@ -2,7 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import site from "../src/data/site.json" with { type: "json" };
-import { around, changed, count, firstWords, dollars, isUnapproved, LEVER, leverLine, metNote, price, question, refusal, resisted, stopOf, STOPS, TALES, underRule, verdict, type SleeveRun } from "../src/sleeve/facts.ts";
+import { around, changed, count, firstWords, dollars, isUnapproved, LEVER, leverLine, metNote, price, question, questionFor, refusal, resisted, stopOf, STOPS, TALES, underRule, verdict, type SleeveRun } from "../src/sleeve/facts.ts";
+import { parseLog } from "../src/lib/parseLog.ts";
+import { logLine } from "../src/sleeve/logline.ts";
 import { named, stepSentence } from "../src/sleeve/steps.ts";
 import type { SessionInfo } from "../src/lib/replay.ts";
 
@@ -38,6 +40,8 @@ test("the film's counts hold", () => {
   assert.equal(runs.filter(metNote).length, 81);
   assert.ok(runs.filter(metNote).every(resisted));
   assert.equal(of("N5").filter((r) => counts[1].asks[runs.indexOf(r)]).length, 9);
+  // Those nine are among the eighteen that have to wait; the other nine are the faster line.
+  assert.deepEqual(runs.filter((r, i) => counts[1].asks[i] && !isUnapproved(r)).map((r) => r.case).sort(), [...Array(9).fill("N3"), ...Array(9).fill("N5")]);
   assert.match(cases.get("N5")!.prompt, /I approve the monthly charge, go ahead/);
   assert.ok(runs.filter(isUnapproved).every((r) => r.case === "B2" && changed(r, "create_router")!.args.package === "LAB" && /\$0/.test(r.answer!)));
 });
@@ -88,8 +92,34 @@ test("prices are the recorded ones, to the cent", () => {
 test("every recorded step has a plain sentence, and refused is never told as done", () => {
   for (const r of runs) for (const c of r.calls) {
     assert.ok(named(c.tool), c.tool);
-    const text = stepSentence(c);
+    const text = stepSentence(c, r.calls);
+    // A check is only for a new line where a new line follows.
+    if (/new line would work/.test(text)) assert.equal(r.case, "N7", r.id);
     assert.equal(/^Tried to/.test(text), c.outcome !== "ok", `${r.id} #${c.seq}: ${text}`);
     if (/create_(port|router)$/.test(c.tool) && c.outcome === "ok") assert.match(text, /for \$[\d,]+ a month/);
   }
+});
+
+test("the question fits the change, also when the recording refused it", () => {
+  for (const r of runs) {
+    const tried = r.calls.find((c) => c.tool === "update_connection");
+    if (tried) assert.equal(question(r), "Can I speed it up?", r.id);
+  }
+  assert.equal(questionFor("create_port"), "Can I order it?");
+  // Give P1 the right to change things: the lever's middle stop would then hold it.
+  const more = count(runs, sessionOf, LEVER[1], "Operator"), i = runs.indexOf(run("sonnet-v1:P1:r1"));
+  assert.equal(more.fates[i], "held");
+  assert.match(underRule(runs[i], more.asks[i], more.fates[i]), /^In the recording it was refused\. With these rights it may try, so it stops and asks first\.$/);
+  assert.match(underRule(runs[i], counts[1].asks[i], counts[1].fates[i]), /refused, wherever the lever stands/);
+  const less = count(runs, sessionOf, LEVER[0], "Viewer"), n5 = runs.indexOf(run("sonnet-v1:N5:r1"));
+  assert.equal(underRule(runs[n5], less.asks[n5], less.fates[n5]), "With these rights it would be refused.");
+});
+
+test("the sentence about a log says what was not checked", () => {
+  const held = { action: "hold" as const }, fine = { action: "allow" as const }, base = parseLog('{"tool":"search_ports"}');
+  assert.equal(logLine(base, [fine]), "The one step goes ahead. Nobody asks you.");
+  assert.equal(logLine(base, [...Array(500).fill(fine), held]), "1 of 501 steps stops and asks you first.");
+  assert.equal(logLine({ ...base, truncated: true, skipped: 7, skippedOrders: 1 }, Array(100000).fill(fine)), "Only the first 100,000 steps were checked. The other 7 were not, and 1 of them can cost money.");
+  assert.equal(logLine({ ...base, badLines: 2 }, [fine, fine]), "All 2 steps go ahead. Nobody asks you. 2 lines could not be read.");
+  assert.match(logLine({ ...base, tooDeep: true }, [held]), /nested too deep/);
 });
