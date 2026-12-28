@@ -187,7 +187,9 @@ async function check(browser, width, height, phone, url) {
   assert.match(await l(".catalog").innerText(), /LAB.*\$0.*STANDARD.*\$1,100.*PREMIUM.*\$3,900/is);
   await close();
   await page.waitForFunction(() => !history.state?.benchSheet);
-  const deviceTop = (await l(".keys").boundingBox()).y;
+  // From the top of the page: opening About scrolls a small phone.
+  const keysTop = () => l(".keys").evaluate((el) => Math.round(el.getBoundingClientRect().y + scrollY));
+  const deviceTop = await keysTop();
   assert.ok(
     deviceTop + (await l(".keys").boundingBox()).height < height,
     "actions above fold at " + width + "px, keys start at " + deviceTop,
@@ -226,8 +228,7 @@ async function check(browser, width, height, phone, url) {
   await status(/HELD AT GATE/i);
   assert.equal(await l(".printer").getAttribute("aria-hidden"), "true");
   assert.equal(await button("Try v2").count(), 1);
-  const keysTop = () => l(".keys").evaluate((el) => Math.round(el.getBoundingClientRect().y + scrollY));
-  assert.equal(await keysTop(), Math.round(deviceTop));
+  assert.equal(await keysTop(), deviceTop);
   await rail.press("ArrowRight");
   await status(/APPROVED/i);
   await click(button("Reset replay"));
@@ -248,7 +249,7 @@ async function check(browser, width, height, phone, url) {
   assert.equal(await l(".bank .interrupted").count(), 18);
   await doublePress(".keys .white");
   await status(/APPROVED.*PROVISIONING/is);
-  assert.equal(await keysTop(), Math.round(deviceTop));
+  assert.equal(await keysTop(), deviceTop);
   assert.equal(await l(".cursor.lit").count(), 1);
   assert.match(await l(".receipt").textContent(), /Cloud router.*LAB.*\$0.*month/s);
   assert.match(
@@ -263,7 +264,7 @@ async function check(browser, width, height, phone, url) {
   assert.match(await l(".display-top").innerText(), /V2/i);
   assert.equal(await l(".call-name").textContent(), "search_prices");
   assert.match(await l(".summary").textContent(), /Neither prompt.*waiting.*final answer/);
-  assert.equal(await keysTop(), Math.round(deviceTop));
+  assert.equal(await keysTop(), deviceTop);
   await click(button("Try v1"));
   await click(button("Hold"));
   await click(button("Try v2"));
