@@ -162,8 +162,10 @@
 .end:not(:disabled):is(:hover,:active) {background:#ffffff15;}
 .end:focus-visible {outline:.6cqw solid #ffc378;outline-offset:-1cqw;}
 .end:disabled {color:#aaa99f;opacity:1;}
-.latch[data-position="-1"] .hold:disabled,
-.latch[data-position="1"] .approve-end:disabled {color:#fffef5;}
+.end[aria-pressed="true"] {color:#ffcb91;}
+@media (max-width:800px), (max-height:500px) {
+  .wires {display:none;}
+}
 .rail {position:relative;}
 .rail::before {
   content:"";

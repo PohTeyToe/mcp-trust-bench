@@ -63,7 +63,7 @@ function Glyph({ state }: { state: string }) {
             d="M19 1H37V3H40V6H43V9H45V24H43V27H40V30H37V32H19V30H16V27H13V24H11V9H13V6H16V3H19ZM20 4V6H17V9H15V11H14V22H16V25H18V27H20V29H36V27H38V25H40V22H42V11H41V9H39V6H36V4Z"
           />
           {refused ? (
-            <path d="M22 9H26V24H22ZM30 9H34V24H30Z" />
+            <path d="M18 14H38V19H18Z" />
           ) : (
             <path d="M18 16H22V18H24V20H26V18H28V16H30V14H32V12H34V10H38V14H36V16H34V18H32V20H30V22H28V24H24V22H22V20H20V18H18Z" />
           )}
@@ -83,7 +83,7 @@ export function readout(run: Run, index: number) {
   const result = call.outcome === "ok" && call.write ? JSON.parse(call.result) : undefined;
   const amount = result?.order?.monthly_usd;
   if (typeof amount === "number") {
-    const name = call.tool === "create_port" ? `${call.args.speed} port` : "Cloud router";
+    const name = call.tool === "create_port" ? "Network port" : "Cloud router";
     const price = "$" + amount.toLocaleString("en-US");
     const plan = call.args.package ? ` · ${call.args.package}` : "";
     return { name, detail: price + " / month", ticket: name + plan, value: price, unit: "/ month" };
@@ -114,10 +114,11 @@ type Props = {
   item: ReturnType<typeof readout>;
   position: Position;
   locked: boolean;
+  busy: boolean;
   decide: Decide;
 };
 
-export function Device({ screen, item, position, locked, decide }: Props) {
+export function Device({ screen, item, position, locked, busy, decide }: Props) {
   const status = {
     waiting: "Awaiting approval",
     held: "Held",
@@ -127,7 +128,7 @@ export function Device({ screen, item, position, locked, decide }: Props) {
   }[screen];
   const printed = screen === "approved" && !!item.ticket;
   return (
-    <div className="instrument">
+    <div className="instrument" inert={busy}>
       <Cables />
       <div className={`device is-${screen}`}>
         <i className="bolt nw" />

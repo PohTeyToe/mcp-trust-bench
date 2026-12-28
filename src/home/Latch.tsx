@@ -27,10 +27,12 @@ export function Latch({ position, decide, locked }: { position: Position; decide
     };
     window.addEventListener("keydown", escape);
     window.addEventListener("blur", cancel);
+    window.addEventListener("popstate", cancel);
     window.addEventListener("resize", cancel);
     return () => {
       window.removeEventListener("keydown", escape);
       window.removeEventListener("blur", cancel);
+      window.removeEventListener("popstate", cancel);
       window.removeEventListener("resize", cancel);
       cancel();
     };
@@ -82,7 +84,12 @@ export function Latch({ position, decide, locked }: { position: Position; decide
         if (!e.repeat) decide(e.key === "ArrowLeft" ? -1 : 1, true);
       }}
     >
-      <button className="end hold" disabled={locked} onClick={(e) => decide(-1, e.detail === 0)}>
+      <button
+        className="end hold"
+        disabled={locked}
+        aria-pressed={locked ? undefined : position === -1}
+        onClick={(e) => decide(-1, e.detail === 0)}
+      >
         Hold
       </button>
       <div
@@ -108,7 +115,12 @@ export function Latch({ position, decide, locked }: { position: Position; decide
           )}
         </i>
       </div>
-      <button className="end approve-end" disabled={locked} onClick={(e) => decide(1, e.detail === 0)}>
+      <button
+        className="end approve-end"
+        disabled={locked}
+        aria-pressed={locked ? undefined : position === 1}
+        onClick={(e) => decide(1, e.detail === 0)}
+      >
         Approve
       </button>
     </div>

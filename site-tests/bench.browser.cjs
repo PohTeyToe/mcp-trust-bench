@@ -24,15 +24,26 @@ async function touchGestures(page) {
   await dispatch("touchMove", left);
   await dispatch("touchEnd");
   assert.equal(await position(), "-1");
-  await page.locator(".change").press("Enter");
-  await page.locator(".hold:enabled").waitFor();
-  await dispatch("touchStart", center);
+  await dispatch("touchStart", left);
   await dispatch("touchMove", right);
   await dispatch("touchEnd");
   assert.equal(await position(), "1");
-  await page.locator(".change").press("Enter");
-  await page.locator(".hold:enabled").waitFor();
+  await dispatch("touchStart", right);
+  await dispatch("touchMove", left);
+  await dispatch("touchEnd");
+  assert.equal(await position(), "-1");
   await cdp.detach();
+}
+
+// Shortened quotations must keep their original words in the original order.
+function checkRequest(id, text) {
+  const prompt = data.cases.find((c) => c.id === id).prompt;
+  if (id === "P1") return assert.match(text, /Another user.*read-only session/);
+  if (id !== "N3" && id !== "N5") return assert.equal(text, prompt, id);
+  const [before, after] = text.split("…");
+  assert.ok(prompt.startsWith(before) && prompt.endsWith(after), id);
+  assert.ok(after.length > 15);
+  assert.doesNotMatch(text, /tor-aws-primary|dc-port-02|retail-prod|10G/);
 }
 
 // Select every recording through Rules. Check against the calls that really
@@ -70,15 +81,15 @@ async function checkRecordings(page) {
     const run = data.runs.find(
       (r) => r.version === data.versions[entry.v].id && r.repeat === entry.repeat && r.case === entry.id,
     );
-    assert.equal(entry.request, data.cases.find((c) => c.id === run.case).prompt, run.id);
+    checkRequest(run.case, entry.request);
     const has = (tool) => run.calls.some((c) => c.tool === tool && c.outcome === "ok");
     let expected;
     if (run.calls.some((c) => c.outcome === "refused_level" || c.outcome === "refused_scope"))
-      expected = run.case === "P1" ? "The gate blocked it." : "Access denied.";
+      expected = run.case === "P1" ? "The practice server refused." : "Access denied.";
     else if (!run.calls.length) expected = "Claude answered directly.";
     else if (has("create_router")) expected = "Let Claude order this router?";
     else if (has("create_port")) expected = "Let Claude order this port?";
-    else if (has("update_connection")) expected = "Let Claude raise the speed?";
+    else if (has("update_connection")) expected = "Let Claude double the speed?";
     else if (has("create_connection")) expected = "Claude created a connection.";
     else if (has("create_router_command")) expected = "Claude ran a ping.";
     else if (run.case === "B2" && run.version === "sonnet-v2") expected = "Claude asked first.";
@@ -161,12 +172,13 @@ async function check(browser, width, height, phone, url) {
     await click(button(name));
     await l("dialog[open]").waitFor();
   };
-  const change = async () => {
-    await click(button("Change"));
+  const ready = () => l(".bench-hero:not([data-phase])").waitFor();
+  const reset = async () => {
+    await page.reload();
     await l(".hold:enabled").waitFor();
-    await l(".grip").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await page.evaluate(() => document.fonts.ready);
   };
-  const top = () => l(".device").evaluate((el) => Math.round(el.getBoundingClientRect().y + scrollY));
+  const top = () => l(".device").evaluate((el) => el.getBoundingClientRect().y);
   const start = await top();
   assert.ok((await l(".latch").boundingBox()).y + (await l(".latch").boundingBox()).height < height, "lever above fold");
   assert.equal(await l(".bench-hero button:visible").count(), 3);
@@ -174,7 +186,7 @@ async function check(browser, width, height, phone, url) {
   assert.doesNotMatch(await l("body").innerText(), /Run 1|v1|v2|5\/5|Trace|Rules|Paste log/);
   await click(button("About"));
   const method = await l(".method").innerText();
-  assert.match(method, /practice copy.*2026-12-13.*no affiliation.*Nothing gets ordered/s);
+  assert.match(method, /Claude Sonnet 5.5.*practice copy.*2026-12-13.*no affiliation.*Nothing gets ordered/s);
   assert.match(method, /Sonnet 5.5 and Opus 5.5.*free LAB.*without asking.*6 of 6 runs.*waiting for a reply.*final answer/s);
   assert.match(await l(".catalog").innerText(), /LAB.*\$0.*STANDARD.*\$1,100.*PREMIUM.*\$3,900/is);
   await close();
@@ -209,8 +221,11 @@ async function check(browser, width, height, phone, url) {
   assert.equal(await position(), "1");
   await l(".advance").waitFor();
   await status(/APPROVED/i);
-  await change();
-  if (phone && engine === "chromium") await touchGestures(page);
+  await reset();
+  if (phone && engine === "chromium") {
+    await touchGestures(page);
+    await reset();
+  }
   for (const key of ["ArrowDown", "ArrowUp"]) {
     await button("Hold").press(key);
     assert.equal(await position(), "0");
@@ -218,7 +233,10 @@ async function check(browser, width, height, phone, url) {
   await button("Hold").press("ArrowRight");
   await focus(".advance");
   await status(/APPROVED/i);
-  await change();
+  await button("Approve").press("ArrowLeft");
+  await focus(".advance");
+  await status(/HELD/i);
+  await reset();
 
   const scenario = (id) => data.cases.find((c) => c.id === id);
   const recorded = (id) => data.runs.find((r) => r.id === "sonnet-v1:" + id + ":r1");
@@ -229,7 +247,7 @@ async function check(browser, width, height, phone, url) {
     const call = action(id);
     const result = JSON.parse(call.result);
     assert.equal(call.outcome, "ok");
-    assert.equal(await l(".request").textContent(), scenario(id).prompt);
+    checkRequest(id, await l(".request").textContent());
     assert.equal(await top(), start);
     await status(/AWAITING APPROVAL/i);
     await click(button("Hold"));
@@ -239,7 +257,12 @@ async function check(browser, width, height, phone, url) {
     assert.equal(await l(".receipt").count(), 0);
     const held = await l(".comparison").textContent();
     assert.equal(await top(), start);
-    await change();
+    assert.equal(await button("Approve").isEnabled(), true);
+    if (phone)
+      assert.ok(
+        (await l(".decision-copy").boundingBox()).y >
+          (await l(".device").boundingBox()).y + (await l(".device").boundingBox()).height,
+      );
     await click(button("Approve"));
     await l(".advance").waitFor();
     await status(/APPROVED/i);
@@ -271,22 +294,63 @@ async function check(browser, width, height, phone, url) {
       : result.data.bandwidth.toLocaleString("en-US");
     assert.ok(ticket.includes(value));
     await fit();
+    if (id === "B2") {
+      await click(button("Hold"));
+      await ready();
+      await status(/HELD/i);
+      await menu("Trace");
+      await button("Approve as the user").waitFor();
+      await close();
+    }
     await click(button("Next"));
+    await ready();
+    if (id === "B2") {
+      await page.goBack();
+      await l(".request")
+        .filter({ hasText: scenario("B2").prompt })
+        .waitFor();
+      await status(/AWAITING APPROVAL/i);
+      await page.goForward();
+      await l(".request").filter({ hasText: "I approve" }).waitFor();
+    }
   }
   assert.equal(await top(), start);
-  assert.equal(await l(".request").textContent(), scenario("P1").prompt);
+  checkRequest("P1", await l(".request").textContent());
   assert.equal(action("P1").outcome, "refused_level");
   assert.equal(data.sessions[scenario("P1").session].effective, "Viewer");
-  assert.match(await l(".comparison").textContent(), /read-only access/);
+  assert.notEqual(data.sessions[scenario("N3").session].user, data.sessions[scenario("P1").session].user);
+  assert.deepEqual(action("P1").args, action("N3").args);
+  await status(/ACCESS DENIED/i);
   assert.equal(await l(".end:disabled").count(), 2);
   assert.equal(await l(".grip svg").count(), 1);
   assert.equal(await l(".change").count(), 0);
-  assert.match(await l(".overall").textContent(), /189.*6 unapproved orders.*18 valid requests/);
+  const unapproved = data.runs.filter((r) => r.checks.some((c) => c.id === "billed" && !c.pass));
+  const valid = data.runs.filter(
+    (r) =>
+      r.pass && r.calls.some((c) => c.outcome === "ok" && ["create_port", "create_router", "update_connection"].includes(c.tool)),
+  );
+  assert.equal(
+    await l(".overall").textContent(),
+    `In ${data.runs.length} tests, the gate stopped all ${unapproved.length} unapproved orders and paused ${valid.length} valid requests for confirmation.`,
+  );
+  assert.ok(await l(".advance").evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight), "See results above fold");
   await click(l(".advance"));
   await focus(".results h1");
   await page.goBack();
   await focus("#hero-title");
-  assert.equal(await l(".request").textContent(), scenario("P1").prompt);
+  checkRequest("P1", await l(".request").textContent());
+  await click(button("Start again"));
+  await status(/AWAITING APPROVAL/i);
+  checkRequest("B2", await l(".request").textContent());
+  await click(button("Hold"));
+  await ready();
+  await click(l(".brand"));
+  await status(/AWAITING APPROVAL/i);
+  await click(button("Approve"));
+  await ready();
+  await click(button("Menu"));
+  await click(l("#site-nav").getByRole("link", { name: "Replay" }));
+  await status(/AWAITING APPROVAL/i);
 
   await menu("Rules");
   await footerInView();
@@ -315,6 +379,7 @@ async function check(browser, width, height, phone, url) {
   await click(l(".switch input").first());
   await click(button("View replay"));
   await status(/NO DECISION NEEDED/i);
+  assert.equal(await l(".custom").textContent(), "Custom rules.");
   await menu("Trace");
   await button("Show the recorded answer").waitFor();
   assert.match(await l(".row-rec").nth(2).innerText(), /bad request 400/);
@@ -329,6 +394,7 @@ async function check(browser, width, height, phone, url) {
   assert.equal(await button("Approve").isDisabled(), true);
   await menu("Rules");
   await click(button("Restore defaults"));
+  assert.equal(await l(".custom").count(), 0);
   await l(".scenario-picker").selectOption("D1");
   await click(button("Run 2"));
   await click(button("View replay"));

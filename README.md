@@ -4,11 +4,11 @@
 
 [Replay a recorded session](https://mcp-trust-bench.vercel.app/) · [Run locally](#run-it) · [Generated results](RESULTS.md) · [Evidence and limits](EVIDENCE.md) · [Changelog](CHANGELOG.md)
 
-[![Slide the latch to hold or approve a recorded router order](public/share.jpg)](https://mcp-trust-bench.vercel.app/)
+[![Slide the lever to hold or approve a recorded router order](public/share.jpg)](https://mcp-trust-bench.vercel.app/)
 
 You’re deciding whether to let Claude place an order or change a network. Slide the lever to **Hold** or **Approve**, tap either end, or focus an end and use the left and right arrow keys. Release in the middle to cancel. The shutter closes on a hold. A receipt shows the recorded price or new speed on approval. Nothing gets ordered and the prices are fictional.
 
-Compare your decision with the recording. **Change** lets you try the other choice. **Next** takes you from a router to a port the user already approved in chat, then to a speed increase. The last request comes from a read-only session, so the lever locks.
+Compare your decision with the recording. Move the lever again to try the other choice. **Next** takes you from a router to a port the user already approved in chat, then to a speed increase. The practice server refused the same increase in another user’s read-only session. Use **Start again** to return to the original settings and first request, or go back one request with your browser. Quotes with an ellipsis are shortened. The full messages are in **Trace**.
 
 **Results → All cases** links to all 189 recordings. In the replay menu, **Trace** shows the original calls and answer. **Rules** lets you pick any request, version and repeat, or change the policy. **Paste log** checks a log in your browser. None of these changes a recording or its grade.
 

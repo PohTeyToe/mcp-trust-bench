@@ -9,7 +9,6 @@ const symbols = {
   rules: <path d="M2 7h4m4 0h12M2 17h12m4 0h4M6 4h4v6H6zm8 10h4v6h-4z" />,
   trace: <path d="M2 5h4m3 0h13M2 12h4m3 0h13M2 19h4m3 0h13" />,
   next: <path d="m8 4 8 8-8 8" />,
-  file: <path d="M5 3h10l4 4v14H5zM8 11h8m-8 5h8" />,
 };
 
 export function Icon({ name }: { name: keyof typeof symbols }) {

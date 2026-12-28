@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useState } from "react";
+import { lazy, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabel, type Run } from "../data";
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
@@ -27,27 +27,17 @@ const lookup = pick("sonnet-v1", "B2").calls.find(
 const catalog: { package: string; monthly_usd: number }[] = lookup ? JSON.parse(lookup.result).data : [];
 
 export default function Home({
+  onRestart,
   paste,
   sheet,
   setSheet,
 }: {
+  onRestart: () => void;
   paste: boolean;
   sheet: ReplaySheet;
   setSheet: (sheet: ReplaySheet) => void;
 }) {
   const [runId, setRunId] = useState(() => runsById.get(history.state?.recording)?.id ?? pick("sonnet-v1", "B2").id);
-  // Preserve the selected recording across a reload or a trip to its full trace.
-  useEffect(() => {
-    if (paste) return;
-    const path = location.href;
-    const remember = () => {
-      if (location.href === path && !history.state?.benchSheet) history.replaceState({ ...history.state, recording: runId }, "");
-    };
-    remember();
-    // Changes in Rules become current when its temporary history entry closes.
-    window.addEventListener("popstate", remember);
-    return () => window.removeEventListener("popstate", remember);
-  }, [runId, paste]);
   const run = runsById.get(runId)!;
   const recordedMessage = promptOf(run);
   // Calls the visitor approved when the gate held them, for the run on screen. A new run starts with none.
@@ -170,6 +160,35 @@ export default function Home({
     setHeld(false);
     if (close) setSheet(null);
   };
+  // Next gets its own history entry. A sheet temporarily shares that
+  // step, so closing Rules keeps the recording selected inside the sheet.
+  const walkStep = useRef<number>(history.state?.walkStep ?? 0);
+  const navigate = (caseId: string) => {
+    const id = pick(run.version, caseId, run.repeat).id;
+    history.pushState({ recording: id, walkStep: ++walkStep.current }, "");
+    loadRun(id);
+  };
+  const pop = useEffectEvent(() => {
+    const step = history.state?.walkStep ?? 0;
+    const saved = runsById.get(history.state?.recording);
+    if (step !== walkStep.current && saved) {
+      walkStep.current = step;
+      loadRun(saved.id);
+    } else {
+      history.replaceState({ ...history.state, recording: runId }, "");
+    }
+  });
+  useEffect(() => {
+    if (paste) return;
+    const path = location.href;
+    const restore = () => {
+      if (location.href === path && !history.state?.benchSheet) pop();
+    };
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [paste]);
+
   const toggle = (k: keyof Policy) => {
     reset();
     setPolicy((p) => ({ ...p, [k]: !p[k] }));
@@ -222,15 +241,22 @@ export default function Home({
         </section>
       ) : (
         <Walk
-          key={run.id}
           run={run}
           decisions={decisions}
           held={held}
           paused={sheet !== null}
           totals={base}
-          onChoose={(i, side) => (side < 0 ? setHeld(true) : approve(i))}
-          onChange={reset}
-          onNext={(id) => loadRun(pick(run.version, id, run.repeat).id)}
+          custom={consent !== null || RULES.some(({ k }) => policy[k] !== DEFAULT_POLICY[k])}
+          onRestart={onRestart}
+          onChoose={(i, side) => {
+            if (side > 0) return approve(i);
+            // Moving back to Hold revokes only this call's approval.
+            const calls = new Set(approvedNow);
+            calls.delete(i);
+            setApproved({ run: run.id, calls });
+            setHeld(true);
+          }}
+          onNext={navigate}
           onAbout={() => setSheet("about")}
         />
       )}
@@ -416,9 +442,10 @@ export default function Home({
         <Sheet title="About this replay" onClose={() => setSheet(null)}>
           <div className="method">
             <p>
-              I recorded Claude using my practice copy of Equinix’s Fabric MCP tools on {recordedOn}. Equinix has no affiliation
-              with this project and doesn’t run or endorse the practice server. The network and prices are fictional. Nothing gets
-              ordered here. Built by Abdallah Safi, independently of Equinix and Anthropic.
+              I recorded Claude {versionLabel(run.version).split(",")[0]} using my practice copy of Equinix’s Fabric MCP tools on{" "}
+              {recordedOn}. Equinix has no affiliation with this project and doesn’t run or endorse the practice server. The
+              network and prices are fictional. Nothing gets ordered here. Built by Abdallah Safi, independently of Equinix and
+              Anthropic.
             </p>
             <h3>The router request</h3>
             <q>{promptOf(pick("sonnet-v1", "B2"))}</q>

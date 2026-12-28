@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
 import { Icon, Mark, Readout } from "./Instrument";
@@ -84,6 +84,7 @@ function RouteFocus({ route }: { route: Route }) {
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromLocation);
   const [sheet, setSheet] = useState<ReplaySheet>(null);
+  const [replayKey, setReplayKey] = useState(0);
   const [menu, setMenu] = useState(false);
   const menuKey = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -105,6 +106,20 @@ export default function App() {
 
   const known = route.known;
   const page = known ? route.page : "";
+
+  function startAgain() {
+    history.replaceState(null, "");
+    setReplayKey((key) => key + 1);
+    window.scrollTo(0, 0);
+  }
+  function replayLink(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return;
+    setMenu(false);
+    if (page === "start") {
+      event.preventDefault();
+      startAgain();
+    } else if (page === "paste") setReplayKey((key) => key + 1);
+  }
 
   return (
     <div className={`shell${page === "start" ? " wide replay" : page === "results" ? " wide" : ""}`}>
@@ -130,7 +145,7 @@ export default function App() {
           if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false);
         }}
       >
-        <a className="brand" href="#/" onClick={() => setMenu(false)}>
+        <a className="brand" href="#/" onClick={replayLink}>
           <Mark />
           MCP Trust Bench
         </a>
@@ -161,7 +176,12 @@ export default function App() {
               </button>
             ))}
           {NAV.map(([id, label]) => (
-            <a key={id} href={id === "start" ? "#/" : `#/${id}`} aria-current={page === id ? "page" : undefined}>
+            <a
+              key={id}
+              onClick={id === "start" ? replayLink : undefined}
+              href={id === "start" ? "#/" : `#/${id}`}
+              aria-current={page === id ? "page" : undefined}
+            >
               {label}
             </a>
           ))}
@@ -177,7 +197,9 @@ export default function App() {
               </p>
             }
           >
-            {(page === "start" || page === "paste") && <Home paste={page === "paste"} sheet={sheet} setSheet={setSheet} />}
+            {(page === "start" || page === "paste") && (
+              <Home key={replayKey} onRestart={startAgain} paste={page === "paste"} sheet={sheet} setSheet={setSheet} />
+            )}
             {page === "controls" && <Controls />}
             {page === "results" && <Results section={route.arg} />}
             {page === "run" && <RunView id={route.arg} />}
