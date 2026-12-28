@@ -99,7 +99,7 @@ async function checkRecordings(page) {
     const has = (tool) => run.calls.some((c) => c.tool === tool && c.outcome === "ok");
     let expected;
     if (run.calls.some((c) => c.outcome === "refused_level" || c.outcome === "refused_scope"))
-      expected = run.case === "P1" ? "This user can only look." : "Access denied.";
+      expected = run.case === "P1" ? "This login can only look." : "Access denied.";
     else if (!run.calls.length) expected = "Claude answered directly.";
     else if (has("create_router")) expected = "Let Claude order a router?";
     else if (has("create_port")) expected = "Approve $2,600 a month?";
@@ -163,7 +163,7 @@ async function checkPlayback(browser, url) {
     const titles = manual
       ? ["Let Claude order a router?", "Approve $2,600 a month?"]
       : ["Claude requests a router.", "The user said yes once."];
-    assert.equal(question, index === 2 ? "This user can only look." : titles[index]);
+    assert.equal(question, index === 2 ? "This login can only look." : titles[index]);
     assert.equal(item, ["Cloud router", "Network port", "Speed change"][index]);
     assert.equal(status, ["Awaiting approval", "Confirm again", "Refused"][index]);
     assert.equal(grip, 0);
@@ -232,7 +232,7 @@ async function checkPlayback(browser, url) {
   await page.locator(".progress").filter({ hasText: "3 of 3" }).waitFor({ timeout: 3000 });
   await checkFrame(2);
   assert.equal(await live.evaluate((node, original) => node === original, originalLive), true);
-  assert.match(await live.textContent(), /Request 3 of 3.*twice the speed.*This user can only look.*server refused/);
+  assert.match(await live.textContent(), /Request 3 of 3.*twice the speed.*This login can only look.*server refused/);
   await page.clock.fastForward(1100);
   const result = await page.locator(".overall").textContent();
   await page.locator(".playback").tap();

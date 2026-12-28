@@ -44,7 +44,7 @@ function outcome(run: Run, screen: Screen, index: number, item: ReturnType<typeo
   const deciding = screen === "waiting";
   if (screen === "refused") {
     if (run.case === "P1" && call.outcome === "refused_level")
-      return ["This user can only look.", "The server refused the speed change."];
+      return ["This login can only look.", "The server refused the speed change."];
     return [
       "Access denied.",
       call?.outcome === "refused_scope"
