@@ -911,13 +911,6 @@ button {
   margin: 6px 0 0;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
 .chip {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -936,10 +929,6 @@ button {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--bg);
-}
-
-.chip.on .muted {
-  color: color-mix(in oklch, var(--bg) 70%, transparent);
 }
 
 .seg {

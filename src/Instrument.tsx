@@ -4,12 +4,12 @@ const symbols = {
   reset: <path d="M3 4v6h6M3.6 10a8.5 8.5 0 1 1 .6 6" />,
   arrow: <path d="M3 12h17m-7-7 7 7-7 7" />,
   close: <path d="m5 5 14 14M5 19 19 5" />,
+  play: <path fill="currentColor" d="M6 4v16l13-8z" />,
   pause: <path strokeWidth="5" d="M7.5 3v18m9-18v18" />,
   menu: <path d="M2 8h20M2 16h20" />,
   rules: <path d="M2 7h4m4 0h12M2 17h12m4 0h4M6 4h4v6H6zm8 10h4v6h-4z" />,
   trace: <path d="M2 5h4m3 0h13M2 12h4m3 0h13M2 19h4m3 0h13" />,
   next: <path d="m8 4 8 8-8 8" />,
-  file: <path d="M5 3h10l4 4v14H5zM8 11h8m-8 5h8" />,
 };
 
 export function Icon({ name }: { name: keyof typeof symbols }) {

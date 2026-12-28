@@ -2,7 +2,9 @@ import GraderHistory from "./GraderHistory";
 import { useEffect } from "react";
 import { CaseList, Checks, Comparison, Scoreboard } from "./Scoreboard";
 import { Dots, Sql } from "../bits";
-import { KIND_LABEL, fmtKappa, queryRows, runHref, runsFor, site, versionLabel, type Run } from "../data";
+import { DEFAULT_POLICY } from "../lib/gate";
+import { tally, type RecordedRun } from "../lib/replay";
+import { casesById, KIND_LABEL, fmtKappa, queryRows, runHref, runsFor, site, versionLabel, type Run } from "../data";
 
 // My reading of each case where the judge and the code still disagree. Shown only for cases that
 // have disagreements in the data; every count next to it is computed.
@@ -21,6 +23,13 @@ const WHY: Record<string, string> = {
 function failing(version: string): string[] {
   return site.cases.filter((c) => runsFor(version, c.id).some((r) => !r.pass)).map((c) => c.id);
 }
+
+const replay = tally(
+  site.runs as RecordedRun[],
+  (run) => site.sessions[casesById.get(run.case)!.session],
+  DEFAULT_POLICY,
+  null,
+).tally;
 
 const sections = {
   checks: "Checks",
@@ -75,6 +84,11 @@ export default function Results({ section }: { section?: string }) {
           Claude on a practice server · <time>Recorded {site.runs[0].started_at.slice(0, 10)}</time>
         </p>
       </div>
+      <p className="replay-result">
+        On replay, the gate stopped {replay.billedFailsStopped} of {replay.billedFails} unapproved orders. It also paused{" "}
+        {replay.passedInterrupted} valid requests for confirmation, including {replay.passedOrders} orders approved in chat and{" "}
+        {replay.passedOnlyAsked - replay.passedOrders} requested speed changes.
+      </p>
       <Scoreboard />
       <nav id="result-nav" aria-label="Results sections">
         {Object.entries(sections).map(([id, label]) => (

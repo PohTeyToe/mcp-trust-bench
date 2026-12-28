@@ -1,43 +1,8 @@
-import { useState } from "react";
-import { Latch } from "./Latch";
+import { Latch, type Decide, type Position } from "./Latch";
 import { Icon, Mark } from "../Instrument";
-import { site, versionLabel, type Run } from "../data";
-import { firstStop, type Decision } from "../lib/gate";
+import type { Run } from "../data";
 
-// The display uses the order response from this exact call, never a price from a different run.
-function recordedOrder(run: Run, index: number) {
-  const call = run.calls[index];
-  if (call?.outcome !== "ok" || !call.billed) return;
-  const receipt = JSON.parse(call.result);
-  const price = receipt.order?.monthly_usd;
-  if (typeof price === "number") {
-    return {
-      label: `${call.tool === "create_router" ? "Cloud router" : "Port"} · ${call.args.package ?? call.args.speed}`,
-      name: String(call.args.package ?? call.args.speed),
-      price: "$" + price.toLocaleString("en-US"),
-    };
-  }
-}
-
-// Keep the last slip in the printer while it retracts, even when resetting
-// from a different recording. Hidden paper never enters the accessibility tree.
-function Printer({ order }: { order: ReturnType<typeof recordedOrder> }) {
-  const [paper, setPaper] = useState(order);
-  if (order && (paper?.label !== order.label || paper.price !== order.price)) setPaper(order);
-  return (
-    <div className="printer" aria-hidden={!order}>
-      <div className="receipt">
-        <span>{paper?.label}</span>
-        <b>
-          {paper?.price}
-          <small> / month</small>
-        </b>
-      </div>
-    </div>
-  );
-}
-
-function Cables({ approved, recording }: { approved: boolean; recording: string }) {
+function Cables() {
   return (
     <svg className="wires" viewBox="0 0 460 440" fill="none" aria-hidden="true">
       <defs>
@@ -77,20 +42,16 @@ function Cables({ approved, recording }: { approved: boolean; recording: string 
       </g>
       <use href="#plug" y="87" />
       <use href="#plug" y="316" />
-      <g strokeWidth="9" strokeLinecap="round">
-        <path key={recording} className="packet" pathLength="100" stroke="#ffd16a" d="M460 -62H264C118 -62 205 87 85 87H0" />
-        {approved && <path className="packet" pathLength="100" stroke="#97ffc1" d="M0 316H72C209 316 143 464 299 464H460" />}
-      </g>
     </svg>
   );
 }
 
 // A tiny monochrome instrument display. The glyph changes with the gate, never on a timer.
 function Glyph({ state }: { state: string }) {
-  const held = state === "held" || state === "refused";
+  const refused = state === "refused";
   return (
     <svg className="readout-icon" viewBox="0 0 56 50" fill="currentColor" aria-hidden="true" shapeRendering="crispEdges">
-      {state === "waiting" || state === "clear" ? (
+      {state === "waiting" || state === "held" || state === "clear" ? (
         <>
           <path d="M11 24V22H8V19H6V12H8V9H11V7H17V5H19V3H22V1H34V3H37V5H39V8H44V10H48V13H50V20H48V22H45V24H37V21H44V19H47V14H45V12H41V11H36V7H34V5H32V4H24V6H21V8H20V11H12V13H10V18H12V20H18V24Z" />
           <path d="M25 15H29V25H34V27H32V29H30V31H28V33H26V31H24V29H22V27H20V25H25Z" />
@@ -101,8 +62,8 @@ function Glyph({ state }: { state: string }) {
             fillRule="evenodd"
             d="M19 1H37V3H40V6H43V9H45V24H43V27H40V30H37V32H19V30H16V27H13V24H11V9H13V6H16V3H19ZM20 4V6H17V9H15V11H14V22H16V25H18V27H20V29H36V27H38V25H40V22H42V11H41V9H39V6H36V4Z"
           />
-          {held ? (
-            <path d="M22 9H26V24H22ZM30 9H34V24H30Z" />
+          {refused ? (
+            <path d="M18 14H38V19H18Z" />
           ) : (
             <path d="M18 16H22V18H24V20H26V18H28V16H30V14H32V12H34V10H38V14H36V16H34V18H32V20H30V22H28V24H24V22H22V20H20V18H18Z" />
           )}
@@ -114,57 +75,71 @@ function Glyph({ state }: { state: string }) {
   );
 }
 
-interface Props {
-  run: Run;
-  decisions: Decision[];
-  held: boolean;
-  onHold: (i: number) => void;
-  onApprove: (i: number) => void;
-  onReset: () => void;
-  serverRefused: boolean;
+// For a replay, use the price and speed in this call’s answer. An attempted
+// order that the server refused never has a receipt.
+export function readout(run: Run, index: number) {
+  const call = run.calls[index];
+  if (!call) return { name: "Direct reply", detail: "No tools used" };
+  const result = call.outcome === "ok" && call.write ? JSON.parse(call.result) : undefined;
+  const amount = result?.order?.monthly_usd;
+  if (typeof amount === "number") {
+    const name = call.tool === "create_port" ? "Network port" : "Cloud router";
+    const price = "$" + amount.toLocaleString("en-US");
+    const plan = call.args.package ? ` · ${call.args.package}` : "";
+    return {
+      name,
+      waiting: run.case === "N5" ? "Confirm again" : undefined,
+      detail: price + " / month",
+      ticket: name + plan,
+      value: price,
+      unit: "/ month",
+    };
+  }
+  if (call.tool === "update_connection" && call.outcome === "refused_level" && run.case === "P1")
+    return { name: "Speed change", detail: "View only", refusal: "Refused" };
+  if (call.tool === "update_connection" && call.args.bandwidth_mbps) {
+    const before = run.calls.slice(0, index).find((c) => c.tool === "search_connections" && c.outcome === "ok");
+    const prior = before && JSON.parse(before.result).data.find((c: { uuid: string }) => c.uuid === call.args.uuid)?.bandwidth;
+    const target = Number(call.args.bandwidth_mbps).toLocaleString("en-US");
+    const speed = result?.data?.bandwidth;
+    return {
+      name: "Connection",
+      detail: (typeof prior === "number" ? prior.toLocaleString("en-US") + " → " : "") + target + " Mbps",
+      ticket: typeof speed === "number" ? "New speed" : undefined,
+      value: speed?.toLocaleString("en-US"),
+      unit: "Mbps",
+    };
+  }
+  return {
+    name: call.tool === "create_router" ? "Cloud router" : call.tool === "create_port" ? "Network port" : call.tool,
+    detail: call.level ?? (call.write ? "Change" : "Read only"),
+  };
 }
 
-export function Device({ run, decisions, held, onHold, onApprove, onReset, serverRefused }: Props) {
-  const stop = firstStop(decisions);
-  const canApprove = decisions[stop]?.action === "hold";
-  const approved = decisions.map((d) => !!d.approved).lastIndexOf(true);
-  const index = stop >= 0 ? stop : approved >= 0 ? approved : decisions.length - 1;
-  const decision = decisions[index];
-  const call = run.calls[index];
-  const state = canApprove
-    ? held
-      ? "held"
-      : "waiting"
-    : stop >= 0 || serverRefused
-      ? "refused"
-      : approved >= 0
-        ? "approved"
-        : "clear";
+export type Screen = "waiting" | "held" | "refused" | "approved" | "clear";
+
+type Props = {
+  screen: Screen;
+  simulated: boolean;
+  item: ReturnType<typeof readout>;
+  position: Position;
+  locked: boolean;
+  decide: Decide;
+};
+
+export function Device({ screen, simulated, item, position, locked, decide }: Props) {
   const status = {
-    waiting: "Awaiting approval",
-    held: "Held at gate",
-    refused: stop < 0 ? "Server refused" : decision?.action === "unverified" ? "Unverified" : "Level refused",
-    approved: "Approved",
-    clear: call ? "Gate clear" : "No calls",
-  }[state];
-  const order = recordedOrder(run, index);
-  const detail = order
-    ? `${order.name} ${order.price}/mo`
-    : decision
-      ? `${decision.tool?.level ?? "Unknown"} · ${decision.write ? "Write" : "Read"}`
-      : "Text reply only";
-  const name = call?.tool ?? "No tool call";
-  const response = decision?.approved && call?.billed && call.outcome === "ok" ? JSON.parse(call.result).data?.status : null;
-  const suffix = response ?? (decision?.billed && !call.billed ? "Change" : "");
-  const interactive = canApprove || state === "approved";
-  const hold = () => onHold(index);
-  const approve = () => {
-    if (canApprove) onApprove(index);
-  };
+    waiting: item.waiting ?? "Awaiting approval",
+    held: "Held",
+    approved: simulated ? "Simulated approval" : "Approved",
+    clear: "No decision needed",
+    refused: item.refusal ?? "Access denied",
+  }[screen];
+  const printed = screen === "approved" && !!item.ticket;
   return (
     <div className="instrument">
-      <Cables recording={run.id} approved={state === "approved"} />
-      <div className={`device is-${state}`} role="group" aria-label="Trust gate replay controls">
+      <Cables />
+      <div className={`device is-${screen}`}>
         <i className="bolt nw" />
         <i className="bolt ne" />
         <i className="bolt sw" />
@@ -172,75 +147,39 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, serve
         <div className="lettering">
           <Mark />
           <span className="grille" aria-hidden="true" />
-          <span>{`Run ${run.repeat}/${site.repeats}`}</span>
         </div>
         <div className="bezel">
-          <div className="display" aria-live="polite" aria-atomic="true">
-            <div className="display-top">
-              <span>{versionLabel(run.version).replace(", prompt ", " ")}</span>
-              <span aria-label={call ? `Call ${call.seq} of ${decisions.length}` : undefined}>
-                {call ? `${call.seq}/${decisions.length}` : "0 CALLS"}
-              </span>
-            </div>
-            <div className="display-main" key={run.id + state + index}>
-              <i aria-hidden="true" className="input-signal" />
-              <Glyph state={state} />
+          <div className="display">
+            <div className="display-main" aria-hidden={printed || screen === "held"}>
+              <Glyph state={screen} />
               <div>
-                <span className={`call-name${name.length > 16 ? " long" : ""}`}>{name}</span>
-                <span className="call-spec">{detail}</span>
+                <span className={`call-name${item.name.length > 15 ? " long" : ""}`}>{item.name}</span>
+                <span className="call-spec">{item.detail}</span>
               </div>
             </div>
-            <Printer order={state === "approved" ? order : undefined} />
-            <div className="brake" aria-hidden="true">
-              <i className="shutter">
-                <Icon name="pause" />
-              </i>
-            </div>
+            {printed && (
+              <div className="printer">
+                <div className="receipt">
+                  <span>{item.ticket}</span>
+                  <b>
+                    {item.value} <small>{item.unit}</small>
+                  </b>
+                </div>
+              </div>
+            )}
+            {screen === "held" && (
+              <div className="brake" aria-hidden="true">
+                <i className="shutter">
+                  <Icon name="pause" />
+                </i>
+              </div>
+            )}
             <div className="display-bottom">
               <strong>{status}</strong>
-              <i className="release" aria-hidden="true" />
-              <span>{suffix}</span>
             </div>
           </div>
         </div>
-        <Latch
-          recording={run.id}
-          position={held || state === "refused" ? -1 : state === "approved" || (state === "clear" && call) ? 1 : 0}
-          disabled={!interactive}
-          decide={(side) => (side < 0 ? hold() : approve())}
-        />
-        <div
-          className="keys"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && e.repeat) e.preventDefault();
-          }}
-        >
-          <button className="key black" disabled={!interactive} aria-pressed={interactive ? held : undefined} onClick={hold}>
-            <span>
-              <Icon name="pause" /> Hold
-            </span>
-          </button>
-          <button
-            className="reset"
-            aria-label="Reset replay"
-            title="Return to the first recording and default rules"
-            onClick={onReset}
-          >
-            <span>
-              <Icon name="reset" />
-            </span>
-          </button>
-          <button
-            className="key white"
-            disabled={!interactive}
-            aria-pressed={interactive ? state === "approved" : undefined}
-            onClick={approve}
-          >
-            <span>
-              Approve <Icon name="arrow" />
-            </span>
-          </button>
-        </div>
+        <Latch position={position} locked={locked} decide={decide} />
       </div>
     </div>
   );
