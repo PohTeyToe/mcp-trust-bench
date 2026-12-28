@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createStage, type Stage } from "./stage";
 import type { Reply, Words } from "./play";
 
@@ -18,14 +18,16 @@ export const StageView = forwardRef<
     hud: ReactNode;
     children?: ReactNode;
     crowdLabel: string;
+    size: number;
     className?: string;
     onYes?: () => void;
     onNo?: () => void;
     onTrace?: () => void;
     onClose?: () => void;
     onWords?: () => void;
-    onOver?: (over: boolean) => void;
-    onPoint: (i: number | null) => void;
+    onReach?: () => void;
+    note?: string; // what the lever would do to the open run
+    onPoint: (i: number | null, touch?: boolean) => void;
     onPick: (i: number) => void;
     describe: (i: number) => string;
     press?: boolean;
@@ -39,6 +41,7 @@ export const StageView = forwardRef<
   const [exact, setExact] = useState({ said: false, says: false });
   const drag = useRef(false);
   const cursor = useRef(-1);
+  useEffect(() => { cursor.current = -1; setLabel(""); }, [p.size]);
   const [label, setLabel] = useState("");
 
   useLayoutEffect(() => {
@@ -49,17 +52,17 @@ export const StageView = forwardRef<
     said: (w) => { setExact((e) => (e.said ? { ...e, said: false } : e)); setSaid(w); },
     says: (w) => { setExact((e) => (e.says ? { ...e, says: false } : e)); setSays(w); },
   }), []);
-  useLayoutEffect(() => { if (request) stage.current?.pop("said"); }, [request]);
+  useLayoutEffect(() => { if (request) stage.current?.pop("said", request.calm); }, [request]);
   useLayoutEffect(() => { if (reply) stage.current?.pop("says"); }, [reply]);
   useLayoutEffect(() => { stage.current?.place(); }, [exact]);
 
   const local = (e: React.PointerEvent) => { const b = root.current!.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-  const move = (e: React.PointerEvent) => { const before = stage.current!.hover, i = stage.current!.point(local(e), drag.current && e.pointerType !== "mouse"); if (i !== before) p.onPoint(i); };
+  const move = (e: React.PointerEvent) => { const before = stage.current!.hover, i = stage.current!.point(local(e), drag.current && e.pointerType !== "mouse"); if (i !== before) p.onPoint(i, e.pointerType !== "mouse"); };
   const leave = () => { if (!drag.current) { stage.current!.point(null); p.onPoint(null); } };
   const words = (k: "said" | "says") => { setExact((e) => ({ ...e, [k]: !e[k] })); p.onWords?.(); };
   const wordsButton = (k: "said" | "says") => (
-    <button className="words" onClick={() => words(k)} aria-pressed={exact[k]} aria-label={exact[k] ? "Show it in plain words" : "Show the original words"} title={exact[k] ? "In plain words" : "The original words"}>
-      {exact[k] ? "plain" : "“ ”"}
+    <button className="words" onClick={() => words(k)} aria-pressed={exact[k]}>
+      {exact[k] ? "plain words" : "original words"}
     </button>
   );
   return (
@@ -80,7 +83,7 @@ export const StageView = forwardRef<
         onPointerMove={move}
         onPointerLeave={leave}
         onPointerDown={(e) => { drag.current = true; e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
-        onPointerUp={(e) => { drag.current = false; const i = stage.current!.hover; if (e.pointerType !== "mouse") { stage.current!.point(null); p.onPoint(null); } if (i !== null) p.onPick(i); }}
+        onPointerUp={(e) => { drag.current = false; const i = stage.current!.hover; if (e.pointerType !== "mouse") stage.current!.point(null); if (i !== null) p.onPick(i); else if (e.pointerType !== "mouse") p.onPoint(null); }}
         onPointerCancel={() => { drag.current = false; leave(); }}
         onKeyDown={(e) => {
           const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key];
@@ -95,11 +98,12 @@ export const StageView = forwardRef<
       <div ref={said} className="bubble said" hidden={!request}>
         {request && <Speech text={exact.said ? `“${request.exact}”` : request.plain} button={request.exact ? wordsButton("said") : null} />}
       </div>
-      <div ref={says} className={`bubble says ${reply?.kind ?? ""}`} hidden={!reply} onPointerEnter={(e) => e.pointerType === "mouse" && p.onOver?.(true)} onPointerLeave={() => p.onOver?.(false)}>
+      <div ref={says} className={`bubble says ${reply?.kind ?? ""}`} hidden={!reply} onPointerEnter={(e) => e.pointerType === "mouse" && reply?.kind === "ask" && p.onReach?.()}>
         {reply && (
           <>
             <Speech text={exact.says ? `“${reply.exact}”` : reply.plain} button={reply.exact ? wordsButton("says") : null} />
             {reply.more && <p className="more">{reply.more}</p>}
+            {reply.kind === "case" && p.note && <p className="more rule" aria-hidden="true">{p.note}</p>}
             {reply.kind === "ask" && (
               <div className="keys">
                 <button className={p.press ? "pressed" : ""} onClick={p.onYes}>Yes</button>
@@ -108,8 +112,8 @@ export const StageView = forwardRef<
             )}
             {reply.kind === "case" && (
               <div className="keys">
-                <button onClick={p.onTrace}>Every step</button>
-                <button className="quiet" onClick={p.onClose}>Put it back</button>
+                <button onClick={p.onTrace}>See every step</button>
+                <button className="quiet" onClick={p.onClose}>Close</button>
               </div>
             )}
           </>

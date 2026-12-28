@@ -4,6 +4,7 @@ import { parse, type Route } from "./lib/route";
 import { Icon, Mark, Readout } from "./Instrument";
 import Home, { type ReplaySheet } from "./pages/Home";
 
+const About = lazy(() => import("./pages/About"));
 const Missing = lazy(() => import("./Station").then((module) => ({ default: module.Missing })));
 const Controls = lazy(() => import("./pages/Controls"));
 const Results = lazy(() => import("./pages/Results"));
@@ -43,15 +44,22 @@ class PageBoundary extends Component<{ children: ReactNode; path: string }, { fa
 }
 
 const NAV = [
-  ["start", "The sleeve"],
-  ["results", "Results"],
-  ["paste", "Your own log"],
-  ["controls", "Platform checks"],
-  ["review", "Review the judge"],
-  ["record", "Release record"],
+  ["find", "Find a request"],
+  ["paste", "Try your own log"],
+  ["results", "The results"],
+  ["about", "How it was tested"],
 ] as const;
 
 const HEADLINE = "How often should an AI have to ask you?";
+
+const opens = (r: Route): ReplaySheet => (r.page === "start" && (r.arg === "find" || r.arg === "rules") ? r.arg : null);
+
+/** Where we are. A sheet's address opens it once and then gives way to the page below, so closing it and reloading does what it should. */
+function land(): Route {
+  const r = routeFromLocation();
+  if (opens(r)) history.replaceState(null, "", "#/");
+  return r;
+}
 
 const TITLES: Record<string, string> = {
   start: HEADLINE,
@@ -60,6 +68,7 @@ const TITLES: Record<string, string> = {
   grader1: `Grader history · ${TITLE}`,
   controls: `Platform checks · ${TITLE}`,
   results: `Results · ${TITLE}`,
+  about: `How it was tested · ${TITLE}`,
   run: `Run · ${TITLE}`,
   review: `Review the judge · ${TITLE}`,
   record: `Release record · ${TITLE}`,
@@ -71,6 +80,8 @@ function routeFromLocation(): Route {
   if (path === "#/grader1" || path === "#grader1") return { page: "results", arg: "grader1", known: true };
   if (path === "#/paste" || path === "#paste") return { page: "paste", known: true };
   if (!path && pathname !== "/" && pathname !== "/index.html") return { known: false, page: "" };
+  // Two sheets on the first page have an address of their own.
+  if (path === "#/find" || path === "#/rules") return { page: "start", arg: path.slice(2), known: true };
   return parse(path);
 }
 
@@ -91,19 +102,25 @@ function RouteFocus({ route }: { route: Route }) {
 }
 
 export default function App() {
-  const [route, setRoute] = useState<Route>(routeFromLocation);
-  const [sheet, setSheet] = useState<ReplaySheet>(null);
+  const [route, setRoute] = useState<Route>(land);
+  const [sheet, setSheet] = useState<ReplaySheet>(() => opens(route));
   const [menu, setMenu] = useState(false);
   const menuKey = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const on = () => {
-      setSheet(null);
-      setRoute(routeFromLocation());
+      const next = land();
+      setSheet(opens(next));
+      setRoute(next);
     };
     window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
+    const swap = () => setRoute(routeFromLocation());
+    window.addEventListener("casechange", swap);
+    return () => {
+      window.removeEventListener("hashchange", on);
+      window.removeEventListener("casechange", swap);
+    };
   }, []);
 
   useEffect(() => {
@@ -160,28 +177,22 @@ export default function App() {
           <Icon name={menu ? "close" : "menu"} />
         </button>
         <nav aria-label="Pages" id="site-nav" className={menu ? "expanded" : ""} onClick={() => setMenu(false)}>
-          {(page === "start" || run) &&
-            (["trace", "rules", "about"] as const).map((id) => (
-              <button
-                key={id}
-                onClick={() => {
-                  menuKey.current?.focus();
-                  setSheet(id);
-                }}
-              >
-                {{ trace: "Trace", rules: "Rules", about: "About" }[id]}
-              </button>
-            ))}
           {NAV.map(([id, label]) => (
             <a
               key={id}
-              href={id === "start" ? "#/" : `#/${id}`}
+              href={`#/${id}`}
               aria-current={page === id ? "page" : undefined}
+              onClick={(e) => {
+                // On the first page the search opens on top of it.
+                if (id !== "find" || !(page === "start" || run)) return;
+                e.preventDefault();
+                menuKey.current?.focus();
+                setSheet("find");
+              }}
             >
               {label}
             </a>
           ))}
-          <a href={REPO}>Code</a>
         </nav>
       </header>
       <main id="main" ref={main} tabIndex={-1}>
@@ -196,6 +207,7 @@ export default function App() {
             {(page === "start" || run) && <Home key="sleeve" paste={false} caseId={run} sheet={sheet} setSheet={setSheet} />}
             {page === "paste" && <Home key="log" paste caseId={null} sheet={sheet} setSheet={setSheet} />}
             {page === "case" && !run && <Missing id={route.arg || "(none)"} />}
+            {page === "about" && <About />}
             {page === "controls" && <Controls />}
             {page === "results" && <Results section={route.arg} />}
             {page === "run" && <RunView id={route.arg} />}

@@ -3,8 +3,10 @@
 ## 2026-12-28
 
 - New first page. The orange gate and its three-request walkthrough are gone. A lever with three settings now answers one question, how often an AI should have to ask you, with all 189 recordings at once. Counts per setting: 6 unapproved orders out and 0 good requests waiting, 6 caught and 18 waiting, 6 caught and 37 waiting. They come from the same `tally()` as before; no recording, verdict, grade or count changed.
-- Any recording can step forward on the first page and has its own address, `#/case/<run>`. The 21 requests are retold in plain words with the original one touch away. `site-tests/sleeve.test.ts` checks each retelling against the calls that ran.
+- Any recording can step forward on the first page and has its own address, `#/case/<run>`. The 21 requests are retold in plain words with the original beside them, and every recorded call has a plain sentence with the raw call behind it. `site-tests/sleeve.test.ts` checks both against the recordings.
+- Parcels show the recorded price: $0 a month for the six unapproved orders, $2,600 for the nine approved ones.
 - The log checker shows a pasted log as a crowd on the same sleeve, next to the full list of calls. The rules sit beside it.
+- The menu went from ten entries to four. Rules, platform checks, judge review, release records and grader history are linked from the new page “How it was tested” (`#/about`) and keep their addresses.
 - The other pages keep their content and take on the new look.
 
 ## 2026-12-27

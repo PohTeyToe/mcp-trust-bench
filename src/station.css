@@ -214,7 +214,6 @@
  .limits td {font-size:13px;}
  .limits .badge {font-size:11px; padding:4px;}
 }
-.log-actions {margin-bottom:24px; border-block:1px solid var(--line); padding-block:15px;}
 .log .paste {gap:clamp(20px,3vw,45px);}
 .paste-in, .paste-out {min-width:0;}
 .paste-samples .legend {flex-basis:100%; margin-bottom:5px;}
@@ -243,6 +242,5 @@
   .log .paste-in > p {order:1;}
   .log .paste-levels, .log .paste-samples {margin:0;}
   .log .paste-in > button {justify-self:start;}
-  .log-actions {margin-bottom:16px;}
   .log textarea {font-size:16px; height:153px;}
 }

@@ -10,7 +10,7 @@ const DRAWN = 240; // more calls than this are counted and listed, but not drawn
 const WORD: Record<Decision["action"], string> = { allow: "goes ahead", hold: "stops and asks", refuse: "isn’t allowed", unverified: "is unknown, so it waits" };
 
 /** The visitor's own log: one helper for every call it made, on the same sleeve, under the visitor's rules. */
-export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Policy; label: string; short: string }[]; policy: Policy; toggle: (k: keyof Policy) => void }) {
+export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Policy; label: string }[]; policy: Policy; toggle: (k: keyof Policy) => void }) {
   const [log, setLog] = useState("");
   const [ceiling, setCeiling] = useState<Level>("Manager");
   const [consent, setConsent] = useState<Level>("Manager");
@@ -21,7 +21,8 @@ export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Po
 
   const view = useRef<StageHandle>(null), area = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const [hint, setHint] = useState<number | null>(null);
+  const [pointed, setHint] = useState<{ log: string; i: number } | null>(null);
+  const hint = pointed && pointed.log === log && pointed.i < ds.length ? pointed.i : null; // never into another log
   useLayoutEffect(() => {
     const st = view.current!.stage; if (!st) return;
     let off = () => {}, gone = false;
@@ -34,10 +35,10 @@ export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Po
   const still = () => { const st = view.current?.stage; if (st?.still) void jump(st, st.step); };
 
   useEffect(() => {
-    if (!ready) return; const st = view.current!.stage; st.setCast(calls.slice(0, DRAWN).map(() => ({ gift: false, note: false }))); st.goal.sip = calls.length ? 0 : 1;
-    if (calls.length) view.current!.said(null); else view.current!.said({ plain: "Show me what your AI did." });
+    if (!ready) return; const st = view.current!.stage; st.setCast(calls.slice(0, DRAWN).map((c) => ({ gift: false, note: false, kind: /^(create|order)/.test(c.tool.split(/__|\./).pop()!) ? 0 : /^(update|delete|detach|remove|refresh)/.test(c.tool.split(/__|\./).pop()!) ? 1 : 2 }))); st.goal.sip = calls.length ? 0 : 1;
+    if (calls.length) view.current!.said(null); else view.current!.said({ plain: parsed?.error ? "I can’t read this one." : "Show me what your AI did." });
     still();
-  }, [ready, calls]);
+  }, [ready, calls, parsed?.error]);
   useEffect(() => {
     if (!ready) return; const st = view.current!.stage, drawn = Math.min(calls.length, DRAWN);
     st.fullest = drawn; // the sleeve has room for all of them, so its length is a true share
@@ -50,7 +51,7 @@ export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Po
     addEventListener("paste", paste); return () => removeEventListener("paste", paste);
   }, []);
 
-  const line = parsed?.error ? "I can’t read that log. The reason is below." : !calls.length ? "Paste a log, and every call becomes one of these." : hint !== null ? `${ds[hint].name || calls[hint].tool} ${WORD[ds[hint].action]}.` : !holds && !stopped ? `All ${calls.length} calls go ahead. Nobody asks you.` : `${holds} of ${calls.length} calls stop and ask you first.`;
+  const line = parsed?.error ? `I can’t read that. ${parsed.error}` : !calls.length ? "Paste a log, and every call becomes one of these." : hint !== null ? `${ds[hint].name || calls[hint].tool} ${WORD[ds[hint].action]}.` : !holds && !stopped ? `All ${calls.length} calls go ahead. Nobody asks you.` : `${holds} of ${calls.length} calls stop and ask you first.`;
   const show = (i: number) => { const row = document.querySelectorAll<HTMLElement>("#log-calls > li")[i]; const d = row?.querySelector("details"); if (d) { d.open = true; d.querySelector("summary")!.focus({ preventScroll: true }); row.scrollIntoView({ block: "center", behavior: view.current!.stage.still ? "auto" : "smooth" }); } };
   return (
     <>
@@ -59,21 +60,22 @@ export default function OwnLog({ rules, policy, toggle }: { rules: { k: keyof Po
         className="log-stage"
         title="How often would your AI ask you?"
         small="It stays in your browser. Nothing is sent, stored or run."
+        size={calls.length}
         crowdLabel={calls.length ? `${calls.length} calls from your log. Arrow keys choose one, Enter shows it in the list.` : "No calls yet"}
         describe={(i) => `Call ${i + 1}: ${ds[i].name || calls[i].tool} ${WORD[ds[i].action]}`}
-        onPoint={(i) => { setHint(i); still(); }}
+        onPoint={(i) => { setHint(i === null ? null : { log, i }); still(); }}
         onPick={show}
         hud={
           <>
-            <p className="line" role="status">{line}</p>
+            <p className={`line${line.length > 58 ? " long" : ""}${line.length > 130 ? " longer" : ""}`} role="status">{line}</p>
             <Numbers items={[{ kind: "knit", n: holds, what: "stop and", how: "ask you" }, { kind: "gift", n: stopped, what: "not allowed", how: "or unknown" }]} />
             <fieldset className="rules-row">
               <legend className="sr-only">Your rules. When should it ask?</legend>
               {rules.map((r) => (
                 <label key={r.k}>
-                  <input type="checkbox" role="switch" checked={policy[r.k]} onChange={() => toggle(r.k)} aria-label={r.label} />
+                  <input type="checkbox" role="switch" checked={policy[r.k]} onChange={() => toggle(r.k)} />
                   <span className="tick" aria-hidden="true" />
-                  {r.short}
+                  {r.label}
                 </label>
               ))}
             </fieldset>

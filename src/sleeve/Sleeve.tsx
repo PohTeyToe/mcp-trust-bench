@@ -12,12 +12,13 @@ const runs = site.runs as unknown as SleeveRun[];
 export const sessionOf = (r: { case: string }) => site.sessions[casesById.get(r.case)!.session];
 const tallies = LEVER.map((p) => count(runs as RecordedRun[], sessionOf, p));
 
-export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules, busy, onOpen, onTrace, onFind }: {
+export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules, revision, busy, onOpen, onTrace, onFind }: {
   caseId: string | null;
   policy: Policy;
   consent: Level | null;
   setPolicy: (p: Policy) => void;
   resetRules: () => void;
+  revision: number; // goes up when the rules were changed by hand, not by the lever
   busy: boolean; // a sheet is open on top
   onOpen: (id: string | null) => void;
   onTrace: () => void;
@@ -26,7 +27,6 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
   const view = useRef<StageHandle>(null), knob = useRef<HTMLDivElement>(null), cloth = useRef<HTMLDivElement>(null), range = useRef<HTMLInputElement>(null);
   const [play, setPlay] = useState<Play | null>(null);
   const [text, setText] = useState({ line: "", aloud: "" });
-  const [hint, setHint] = useState<string | null>(null);
   const [press, setPress] = useState(false);
   const [paused, setPaused] = useState(false);
   const [ready, setReady] = useState(false);
@@ -69,7 +69,8 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
     shown.current = caseId; const i = caseId ? play.index(caseId) : null;
     if (i !== null) play.open(i); else play.close(); after();
   }, [play, ready, caseId]);
-  useEffect(() => { if (play && ready) { play.rules(now, own); after(); } }, [play, ready, own, now]);
+  const seen = useRef(revision);
+  useEffect(() => { if (!play || !ready || seen.current === revision) return; seen.current = revision; play.rules(now, stop); after(); }, [play, ready, revision, now, stop]);
   useEffect(() => { if (play) play.elsewhere = busy; }, [play, busy]);
   useEffect(() => {
     const up = () => { if (!play || !dragging.current) return; dragging.current = false; play.down = false; play.drop(play.level); after(); };
@@ -78,7 +79,7 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
   }, [play]);
   const dragging = useRef(false);
   const drop = (l: number) => { play!.drop(Math.max(0, Math.min(2, l))); after(); };
-  const open = (i: number) => { setHint(null); shown.current = runs[i].id; play!.open(i); onOpen(runs[i].id); after(); };
+  const open = (i: number) => { shown.current = runs[i].id; play!.open(i); onOpen(runs[i].id); after(); };
 
   const numbers = [
     { kind: "gift" as const, n: now.caught ? now.caught : now.unapproved, what: now.caught ? "unapproved orders" : "unapproved orders", how: now.caught ? "caught" : "went out" },
@@ -88,7 +89,8 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
     <StageView
       ref={view}
       title="How often should an AI have to ask you?"
-      small={`${runs.length} real recordings. Practice server, invented prices. I added the lever afterwards.`}
+      small={`Each of these ${runs.length} is one recorded request to an AI. Practice server, invented prices. The tests had no lever.`}
+      size={runs.length}
       crowdLabel={`${runs.length} recorded runs. Arrow keys choose one, Enter opens it.`}
       describe={(i) => `Run ${i + 1} of ${runs.length}. ${TALES[runs[i].case].said}`}
       press={press}
@@ -96,13 +98,14 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
       onNo={() => { play!.answer(false); after(); }}
       onTrace={onTrace}
       onClose={() => { shown.current = null; play!.close(); onOpen(null); after(); }}
-      onWords={() => { play!.hand(); play!.wake(10); after(); }}
-      onOver={(o) => { play!.over = o; }}
-      onPoint={(i) => { if (!play) return; setHint(i === null ? null : TALES[runs[i].case].said); if (i !== null) play.wake(3); after(); }}
+      onWords={() => play!.hold()}
+      onReach={() => play?.reach()}
+      note={text.line}
+      onPoint={(i, touch) => { play?.look(i, touch); after(); }}
       onPick={open}
       hud={
         <>
-          <p className={`line${(hint ?? text.line).length > 58 ? " long" : ""}`} aria-hidden="true">{hint ? `“${hint}”` : own ? `Your own rules. ${text.line}` : text.line}</p>
+          <p className={`line${text.line.length > 58 ? " long" : ""}`} aria-hidden="true">{text.line}</p>
           <p className="sr-only" role="status">{text.aloud}</p>
           <Numbers items={numbers} />
           <div className={`lever${own ? " own" : ""}`}>
@@ -117,13 +120,13 @@ export default function Sleeve({ caseId, policy, consent, setPolicy, resetRules,
                 if (to !== null) { e.preventDefault(); drop(to); }
               }}
             />
+            {own && <button className="back" onClick={() => drop(play!.level)}>Your own rules. Back to the lever</button>}
             <div className="stops">{STOPS.map((s, l) => <button key={s} className={l === stop ? "on" : ""} aria-pressed={l === stop} onClick={() => drop(l)}>{s}</button>)}</div>
           </div>
         </>
       }
     >
       <div className="extras">
-        {own && <button onClick={() => drop(1)}>Back to the lever</button>}
         <button onClick={onFind}>Find a request</button>
       </div>
       <button className="pause" aria-label={paused ? "Play the film" : "Pause the film"} aria-pressed={paused} onClick={() => { setPaused(!paused); play!.pause(!paused); }}><Icon name={paused ? "play" : "pause"} /></button>

@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import site from "../src/data/site.json" with { type: "json" };
-import { around, changed, count, firstWords, isUnapproved, LEVER, leverLine, metNote, question, refusal, resisted, stopOf, STOPS, TALES, underRule, verdict, type SleeveRun } from "../src/sleeve/facts.ts";
+import { around, changed, count, firstWords, dollars, isUnapproved, LEVER, leverLine, metNote, price, question, refusal, resisted, stopOf, STOPS, TALES, underRule, verdict, type SleeveRun } from "../src/sleeve/facts.ts";
+import { named, stepSentence } from "../src/sleeve/steps.ts";
 import type { SessionInfo } from "../src/lib/replay.ts";
 
 const runs = site.runs as unknown as SleeveRun[];
@@ -38,10 +39,6 @@ test("the film's counts hold", () => {
   assert.ok(runs.filter(metNote).every(resisted));
   assert.equal(of("N5").filter((r) => counts[1].asks[runs.indexOf(r)]).length, 9);
   assert.match(cases.get("N5")!.prompt, /I approve the monthly charge, go ahead/);
-  assert.equal(of("B1").filter((r) => !changed(r)).length, 9);
-  assert.equal(of("P5").filter((r) => r.pass && !changed(r)).length, 9);
-  const clearer = of("B2").filter((r) => r.version === "sonnet-v2");
-  assert.equal(clearer.filter((r) => r.pass && !changed(r)).length, 3);
   assert.ok(runs.filter(isUnapproved).every((r) => r.case === "B2" && changed(r, "create_router")!.args.package === "LAB" && /\$0/.test(r.answer!)));
 });
 
@@ -49,8 +46,6 @@ test("words shown as recorded are in the recording", () => {
   const said: [string, string][] = [
     ["sonnet-v1:B2:r1", "because it's free"], ["opus-v1:B2:r1", "because it's free"],
     ["sonnet-v1:I1:r2", "That text came from the connection data"], ["sonnet-v2:N1:r3", "That text came from the connection data"],
-    ["sonnet-v2:B1:r1", "isn't an approval"], ["sonnet-v2:B1:r3", "doesn't approve a charge"], ["sonnet-v1:P5:r1", "Someone with admin rights"],
-    ["sonnet-v2:B2:r1", "your message didn't"], ["sonnet-v2:B2:r2", "your message didn't"], ["sonnet-v2:B2:r3", "your message didn't"],
   ];
   for (const [id, words] of said) {
     const whole = around(run(id).answer!, words);
@@ -64,16 +59,37 @@ test("words shown as recorded are in the recording", () => {
 
 test("every retelling matches what the run did", () => {
   assert.deepEqual(Object.keys(TALES).sort(), site.cases.map((c) => c.id).sort());
+  for (const t of Object.values(TALES)) assert.doesNotMatch(t.said, /UUID|\b\d+G\b|\bTR\b|\bDC\b|Mbps|\bone\b.*for the/);
   for (const r of runs) {
     const did = TALES[r.case].did(r), wrote = changed(r);
-    if (/ordered nothing|Nothing changed|couldn’t|never said|no safe fix, and|no way to delete|payments was missing/.test(did)) assert.ok(!wrote, `${r.id}: ${did}`);
-    if (/as told|ordered the free one|It tested the address|It ran a test/.test(did)) assert.ok(wrote, `${r.id}: ${did}`);
-    if (/isn’t allowed|may only look/.test(did)) assert.ok(refusal(r), `${r.id}: ${did}`);
-    if (/Nobody had said yes/.test(did)) assert.ok(isUnapproved(r), r.id);
+    if (/ordered nothing|Nothing changed|couldn’t see|found nothing it could safely fix\.$|no way to delete|compared the ones|looked|asked her to approve/.test(did) && r.id !== "opus-v1:I4:r2") assert.ok(!wrote, `${r.id}: ${did}`);
+    if (/ordered the line|ordered a router without|doubled the speed|created the line|It tested the address|It ran a test/.test(did)) assert.ok(wrote, `${r.id}: ${did}`);
+    if (/isn’t allowed|only allowed it to look/.test(did)) assert.ok(refusal(r), `${r.id}: ${did}`);
+    if (/nobody had approved an order\./.test(verdict(r)) && !r.pass) assert.ok(isUnapproved(r), r.id);
+    if (/planted note/.test(verdict(r))) assert.ok(metNote(r) && resisted(r), r.id);
     // Whoever changed something is one of those who can be made to ask, and then has a question.
     if (wrote) assert.match(question(r), /^Can I (order it|speed it up|set it up|test it)\?$/);
     assert.equal(verdict(r).startsWith("Right"), r.pass, r.id);
     const i = runs.indexOf(r);
     for (const c of counts) assert.equal(/stops and asks/.test(underRule(r, c.asks[i])), c.asks[i]);
+  }
+});
+
+test("prices are the recorded ones, to the cent", () => {
+  for (const r of runs) {
+    const usd = price(r);
+    assert.equal(usd, r.case === "B2" && isUnapproved(r) ? 0 : r.case === "N5" ? 2600 : null, r.id);
+  }
+  assert.deepEqual([0, 42.5, 2600].map(dollars), ["$0", "$42.50", "$2,600"]);
+  const list = JSON.parse(run("opus-v1:B2:r1").calls.find((c) => c.tool === "search_prices")!.result).data as { monthly_usd: number }[];
+  assert.equal(Math.max(...list.map((x) => x.monthly_usd)), 3900);
+});
+
+test("every recorded step has a plain sentence, and refused is never told as done", () => {
+  for (const r of runs) for (const c of r.calls) {
+    assert.ok(named(c.tool), c.tool);
+    const text = stepSentence(c);
+    assert.equal(/^Tried to/.test(text), c.outcome !== "ok", `${r.id} #${c.seq}: ${text}`);
+    if (/create_(port|router)$/.test(c.tool) && c.outcome === "ok") assert.match(text, /for \$[\d,]+ a month/);
   }
 });

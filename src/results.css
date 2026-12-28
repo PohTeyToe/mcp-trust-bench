@@ -115,7 +115,6 @@
 .result-detail table:not(.rates) { font-size: 16px; }
 .result-detail table:not(.rates) th, .result-detail table:not(.rates) td { padding: 12px; }
 .result-detail table:not(.rates) thead { background: var(--soft); }
-.result-detail .table-wrap { margin: 16px 0 0; }
 .result-detail .panel { border-radius: 5px; }
 .result-detail .panel a, .result-detail p, .result-detail li { overflow-wrap: anywhere; }
 .measure-row, .case-filter {
