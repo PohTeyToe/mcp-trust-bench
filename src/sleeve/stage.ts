@@ -1,5 +1,5 @@
 // The picture and everything that moves in it. It knows nothing about the recordings: it gets a crowd,
-// and is told who hangs on the sleeve. Four canvases, because painting pixels is the expensive part:
+// and is told who hangs on the sleeve. Several canvases, because painting pixels is the expensive part:
 // the crowd is drawn when it changes, the sky above it only while somebody crosses it, and her and the
 // strip in front only while something there moves.
 import { bareArm, clamp, CUFF, helper, lerp, limpPoints, paper, parcel, person, seat, SHADE, shoulderAt, sleeve, sleevePoints, sofa, stranger, tool, type Arms, type C, type Her, type Pt } from "./draw.ts";
@@ -7,7 +7,7 @@ import { bareArm, clamp, CUFF, helper, lerp, limpPoints, paper, parcel, person, 
 /** kind: 0 orders, 1 changes, 2 checks, 3 somebody else's things. */
 export interface Member { gift: boolean; note: boolean; kind: number }
 export interface Box { tag: string; approved: boolean }
-export interface Els { root: HTMLElement; crowd: HTMLCanvasElement; seat: HTMLCanvasElement; sky: HTMLCanvasElement; her: HTMLCanvasElement; band: HTMLCanvasElement; said: HTMLElement; says: HTMLElement; field: HTMLElement; hud: HTMLElement }
+export interface Els { root: HTMLElement; crowd: HTMLCanvasElement; seat: HTMLCanvasElement; sky: HTMLCanvasElement; her: HTMLCanvasElement; hero: HTMLCanvasElement; band: HTMLCanvasElement; said: HTMLElement; says: HTMLElement; field: HTMLElement; hud: HTMLElement }
 
 type Mode = "home" | "go" | "tug" | "hero" | "heap" | "sit";
 interface Agent { i: number; mode: Mode; next: Mode; x: number; y: number; h: number; hx: number; hy: number; box: number; run: number; face: number; spin: number; off: number; t0: number; d: number; x0: number; y0: number; h0: number; arc: number; sx: number; fresh: boolean; size: number }
@@ -24,7 +24,7 @@ export function createStage(els: Els, still: boolean) {
   let W = 0, H = 0, D = 1, slow = false, lag = 0, clock = 0, seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const view = (cv: HTMLCanvasElement): View => ({ cv, c: cv.getContext("2d")!, x: 0, y: 0, w: 0, h: 0, blank: true, sig: "" });
-  const crowdV = view(els.crowd), sky = view(els.sky), seatV = view(els.seat), herV = view(els.her), bandV = view(els.band);
+  const crowdV = view(els.crowd), sky = view(els.sky), seatV = view(els.seat), herV = view(els.her), heroV = view(els.hero), bandV = view(els.band);
   let members: Member[] = [], A: Agent[] = [], cols = 21, rows = 9, cellAt: number[] = [], cellOf: number[] = [], byDepth: number[] = [];
   let line: number[] = [], len = 0, vel = 0, hero: Hero | null = null, giftsOut = false, notesAt = 0, crowdDirty = true, crowdTick = 0;
   let torn = 0, sewn = false, strain = 0, loose: { a: Pt; b: Pt; t: number; back: boolean; a0: Pt; b0: Pt } | null = null;
@@ -76,6 +76,9 @@ export function createStage(els: Els, still: boolean) {
     els.root.style.setProperty("--s", String(wide ? Math.max(0.72, L.s) : 0.74)); els.root.dataset.wide = String(wide); els.root.style.setProperty("--crowd", Math.round(L.fx) + "px");
     els.said.style.maxWidth = L.saidW + "px";
     if (hero) { hero.tw = null; hero.x = L.tx; hero.y = L.gy; hero.h = L.hh; }
+    // whoever steps forward has a small canvas of its own, which is moved instead of repainting the big ones
+    const hw = Math.ceil(L.hh * 2.5), hh = Math.ceil(L.hh * 2.45); Object.assign(heroV, { w: hw, h: hh, blank: false }); heroV.cv.width = hw * D; heroV.cv.height = hh * D; Object.assign(heroV.cv.style, { left: "0", top: "0", width: hw + "px", height: hh + "px" });
+    packs.clear(); for (const b of boxes) priced(b);
     sprites(); crowdDirty = true; drawnAt = 0; place();
   }
   /** On a narrow screen the sleeve goes to the edge, round, back and round again. One point every 4 pixels: x, y, which way. */
@@ -117,6 +120,13 @@ export function createStage(els: Els, still: boolean) {
     const pack = small((k, x, y, s) => parcel(k, x, y - 1, s), L.ask * 0.8 * D);
     S = { sheets, pack, tug, dash, tw, th, box: small((k, x, y, s) => parcel(k, x, y - 1, s), L.fh * 1.35 * D), note: small((k, x, y, s) => paper(k, x, y / 2, s, 0.12), L.fh * 0.8 * D) };
   }
+  /** A parcel with its price, painted once before the film needs it: lettering is slow the first time. */
+  const packs = new Map<string, ImageBitmap>();
+  function priced(b: Box) {
+    const key = b.tag + b.approved, had = packs.get(key); if (had) return had;
+    const w = L.hh * 0.86, o = new OffscreenCanvas(Math.ceil(w * 1.3 * D), Math.ceil(w * 1.1 * D)), k = o.getContext("2d")!; k.scale(D, D); parcel(k, w * 0.65, w * 1.08, w, b.tag, b.approved);
+    const made = o.transferToImageBitmap(); packs.set(key, made); return made;
+  }
   /** Bubbles sit beside whoever is speaking. */
   const pop = { said: 1, says: 1 }; const at = { said: [0, 0], says: [0, 0] };
   function place() {
@@ -138,7 +148,7 @@ export function createStage(els: Els, still: boolean) {
   }
 
   // ---- moving ------------------------------------------------------------------------------------------
-  let fullest = 43;
+  let fullest = 43, boxes: Box[] = [];
   function travel(a: Agent, next: Mode, d: number, arc = 0, delay = 0) { if (a.mode === "home" || next === "home") crowdDirty = true; Object.assign(a, { mode: "go", next, x0: a.x, y0: a.y, h0: a.h, t0: clock + delay, d: still ? 0 : d, arc, spin: 0 }); }
   function tugSpot(a: Agent) {
     const n = line.length, j = line.indexOf(a.i), back = j % 2;
@@ -265,7 +275,7 @@ export function createStage(els: Els, still: boolean) {
     const h = hero!; const to = h.look === "her" ? { x: 200 * L.s + L.px, y: L.py + 100 * L.s } : h.look === "you" ? { x: h.x, y: h.y - h.h * 0.6 } : h.look === "note" ? { x: h.x + Math.sin(clock * 7) * 40, y: h.y + 30 } : h.look === "no" ? { x: h.x + Math.sin(clock * 13) * 400, y: h.y - h.h * 0.6 } : { x: W * 2, y: h.y - h.h * 0.6 };
     const dx = to.x - h.x, dy = to.y - (h.y - h.h * 0.66), m = Math.max(h.h * 0.7, Math.hypot(dx, dy)), hop = h.joy ? Math.abs(Math.sin((clock - h.joy) * 11)) * h.h * 0.2 : 0;
     helper(c, h.x, h.y - hop, h.h, { big: true, t: still ? 0 : clock, run: h.moving ? h.run : null, arms: h.arms === "pull" && !L.wide ? "reach" : h.arms, lean: h.arms === "pull" ? (L.wide ? 0.24 : 0.1) + (still ? 0 : Math.sin(clock * 13) * (L.wide ? 0.09 : 0.05)) : h.lean, face: h.arms === "pull" ? 1 : h.face, lx: dx / m, ly: dy / m, sx: h.sx, sy: h.sy, mood: h.mood, blink: !still && clock % 2.9 < 0.11 ? 1 : 0, sit: h.sit });
-    if (h.box !== null) parcel(c, h.x, h.y - hop - h.h - (h.moving ? Math.abs(Math.sin(h.run)) * h.h * 0.06 : 0), h.h * 0.86, h.box.tag, h.box.approved);
+    if (h.box !== null) { const p = priced(h.box), w = (p.width / D) * (h.h / L.hh), hh = (p.height / D) * (h.h / L.hh), y = h.y - hop - h.h - (h.moving ? Math.abs(Math.sin(h.run)) * h.h * 0.06 : 0); c.drawImage(p, h.x - w / 2, y - (hh * 1.08) / 1.1, w, hh); }
     if (h.paper) paper(c, h.x + (h.arms === "read" ? 0 : h.h * 0.36 * h.face), h.y - h.h * (h.arms === "read" ? 0.3 : 1.06), h.h * 0.42, h.arms === "read" ? 0.05 : 0.2);
   }
   function draw() {
@@ -294,24 +304,26 @@ export function createStage(els: Els, still: boolean) {
       for (const a of front) if (inside(a)) small(c, v, a);
       for (const a of flying) if (inside(a)) small(c, v, a);
       if (scraps && v === bandV) for (const d of [-1, 1]) { const u = clock - scraps.t; paper(c, scraps.x + d * u * 90 * L.s, Math.min(L.gy - 6 * L.s, scraps.y - u * 120 * L.s + u * u * 420 * L.s), 78 * L.s, d * Math.min(1.4, u * 2.4), d); }
-      if (hero && inside(hero)) drawHero(c);
     };
     const q = (n: number) => n.toFixed(2);
     // her: repaint only when she, the arm, or somebody passing in front of her has moved
-    const near = (hero && hero.x - hero.h * 1.2 < herV.x + herV.w) || flying.some((a) => a.x - a.h < herV.w && a.y > herV.y) || (loose && (loose.back || clock - loose.t < 0.6));
+    const near = flying.some((a) => a.x - a.h < herV.w && a.y > herV.y) || (loose && (loose.back || clock - loose.t < 0.6));
     const sig = Object.values(her).map(q).join() + q(len) + torn + q(strain) + sewn + kept + (hung ? Math.floor(clock * 30) : "") + (near ? (L.wide ? Math.floor(clock * 30) : clock) : "");
     // when a whole crowd is on the move, she with her sleeve and the sky above take turns
     const mass = !still && flying.length > 6; turn = 1 - turn;
     // On a big screen she moves 30 times a second while her sleeve hangs still, and so do the ones pulling: half the paint, same picture.
     const half = Math.floor(clock * 30), slow30 = L.wide && !still && half === halfAt, quiet = hung === 0 && Math.abs(vel) < 2 && !loose, pulling = hung > 8 && !flying.length && !hero?.moving; halfAt = half;
     if (sig !== herV.sig && !(mass && turn) && !(slow30 && quiet)) { herV.sig = sig; scene(herV, { back: true, her: true }); }
-    const busy = back.length + front.length + flying.length > 0 || hero || arm || loose || scraps || Math.abs(vel) > 1 || len > 1;
+    const busy = back.length + front.length + flying.length > 0 || arm || loose || scraps || Math.abs(vel) > 1 || len > 1;
     if ((busy || !bandV.blank || !bandV.sig) && !(mass && turn) && !(slow30 && pulling)) { scene(bandV, { back: true }); bandV.blank = !busy; bandV.sig = "drawn"; }
-    const above = flying.some((a) => a.y - a.h * 2 < sky.y + sky.h && a.y > sky.y) || (hero && hero.y - hero.h * 2.1 < sky.y + sky.h && hero.y + hero.h * 0.2 > sky.y) || hover !== null;
+    const above = flying.some((a) => a.y - a.h * 2 < sky.y + sky.h && a.y > sky.y) || hover !== null;
     if ((above || !sky.blank) && !(mass && !turn)) {
       if (above) scene(sky, { back: L.wide }); else begin(sky); sky.blank = !above;
       if (hover !== null && A[hover]?.mode === "home") { const a = A[hover], z = dragging && !L.wide ? L.fh * 4 : L.fh * (L.wide ? 2 : 2.6), y = Math.max(sky.y + z * 1.12, dragging && !L.wide ? a.y - 26 : a.y + 3); helper(sky.c, a.x, y, z, { big: true, t: still ? 0 : clock, arms: "up", mood: 1, ly: -0.1 }); if (a.box > 0.5) parcel(sky.c, a.x, y - z, z * 0.72); }
     }
+    if (hero) {
+      heroV.x = Math.round(hero.x - heroV.w / 2); heroV.y = Math.round(hero.y - heroV.h + L.hh * 0.16); begin(heroV); drawHero(heroV.c); heroV.blank = false; heroV.cv.style.transform = `translate(${heroV.x}px,${heroV.y}px)`;
+    } else if (!heroV.blank) { begin(heroV); heroV.blank = true; }
     // the crowd: a few times a second it may blink and look round
     if (!still && !flying.length && !focus && clock - crowdTick > (clock - yawn.t < 1.5 ? 0.15 : 0.25)) { crowdTick = clock; crowdDirty = true; }
     if (crowdDirty && !(mass && !turn) && (still || !drawnAt || clock - drawnAt > (flying.length || (nerves && !notesAt) ? 0.11 : notesAt ? 0.03 : 0.1))) { crowdDirty = false; for (const a of A) a.fresh = false; drawnAt = clock || 0.001; drawCrowd(); }
@@ -320,7 +332,8 @@ export function createStage(els: Els, still: boolean) {
   function late(gap: number) { if (!slow && D > 1.5 && (lag = lag * 0.95 + (gap > 26 ? 0.05 : 0)) > 0.6) { slow = true; layout(); } }
 
   return {
-    setCast(m: Member[]) {
+    setCast(m: Member[], prices: Box[] = []) {
+      boxes = prices;
       members = m; hero = null; line = []; len = vel = 0; torn = 0; loose = null; yes.clear(); no.clear(); feet = []; kept = 0; hover = null;
       A = m.map((_, i) => ({ i, mode: "home", next: "home", x: 0, y: 0, h: 0, hx: 0, hy: 0, box: 0, run: 0, face: 1, spin: 0, off: rnd(), t0: 0, d: 0, x0: 0, y0: 0, h0: 0, arc: 0, sx: 0, fresh: false, size: SIZES[Math.floor(rnd() * 3)] })); layout();
     },

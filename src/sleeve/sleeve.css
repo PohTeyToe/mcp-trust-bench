@@ -6,6 +6,7 @@
 .stage h1:focus-visible { outline: none; }
 .stage button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
 .stage :is(button, .crowd-field):focus-visible, .stage input:focus-visible ~ .stops { outline: 4px solid var(--ink); outline-offset: 3px; border-radius: 12px; }
+.hero-canvas { will-change: transform; }
 .stage canvas:first-of-type { transition: opacity .22s; }
 .stage[data-focus] canvas:first-of-type { opacity: .2; }
 .crowd-field { position: absolute; z-index: 1; cursor: pointer; touch-action: none; border-radius: 12px; }

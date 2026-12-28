@@ -64,7 +64,7 @@ export function createPlay(st: Stage, ui: Ui, runs: SleeveRun[], cases: SleeveCa
       const h = arrive(i, first ? { x: st.L.tx + (st.L.wide ? 200 : 90) * s, y: st.L.gy - 20 * s, h: st.L.hh * 0.85 } : undefined); first = false;
       said(i); st.goal.sip = 1; await wait(st.here(n ? 0.6 : 0.3, "out")); h.arms = "salute"; h.mood = 1; h.look = "away"; await wait(0.35); h.arms = "down";
       await wait(st.run(W + 90 * s, 0.5, "in")); h.box = parcel(i); h.arms = "hold"; h.look = "her"; await wait(st.here(0.6, "out"));
-      st.goal.sip = 0; h.sy = 0.82; st.goal.shock = 1; says("talk", "I ordered a router!", words(i, "because it's free")); ui.line(`Nobody had approved it. This one is ${dollars(0)}, the next could be ${dollars(dearest(i))} a month.`); await wait(1); st.goal.shock = 0.2; await wait(1.4);
+      st.goal.sip = 0; h.sy = 0.82; st.goal.shock = 1; says("talk", "I ordered a router!", words(i, "because it's free")); await wait(0.12); ui.line(`Nobody had approved it. This one is ${dollars(0)}, the next could be ${dollars(dearest(i))} a month.`); await wait(1); st.goal.shock = 0.2; await wait(1.4);
       hush(); st.goal.shock = 0; st.goal.annoy = 0.4; st.gifts(true); ui.line(`It never asks: ${counts[0].unapproved} orders nobody had approved.`); await wait(1.4);
     },
     async function askFirst() { // it has to ask, and that has a price
@@ -165,7 +165,7 @@ export function createPlay(st: Stage, ui: Ui, runs: SleeveRun[], cases: SleeveCa
   function resume() { if (opened !== null) ui.closed(); looking = false; st.focus(null); st.nerves(null); opened = held = null; hush(); st.yes.clear(); st.no.clear(); st.stand(); st.keep((keptN = 0)); if (st.hero) st.away(0.45, true); ui.stop(level); parked = false; start(roll); }
 
   return {
-    begin(at: number | null) { st.setCast(runs.map((r, i) => ({ gift: gift[i], note: metNote(r), kind: Math.max(0, KINDS.indexOf(TALES[r.case].about)) }))); setV(0); ui.knob(0); ui.stop(0); if (at !== null) { open(at); } else if (st.still) still(); else start(roll); },
+    begin(at: number | null) { st.setCast(runs.map((r, i) => ({ gift: gift[i], note: metNote(r), kind: Math.max(0, KINDS.indexOf(TALES[r.case].about)) })), [parcel(gift.indexOf(true))!, parcel(of("N5")[0])!]); setV(0); ui.knob(0); ui.stop(0); if (at !== null) { open(at); } else if (st.still) still(); else start(roll); },
     step, hold, lever, drop, answer, look, open, close, hand, tidy, counts, queue,
     set down(v: boolean) { down = v; }, 
     /** The pointer is on the question: it stays for a while instead of answering itself. */

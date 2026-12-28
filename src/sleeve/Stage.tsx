@@ -33,7 +33,7 @@ export const StageView = forwardRef<
     press?: boolean;
   }
 >(function StageView(p, ref) {
-  const root = useRef<HTMLDivElement>(null), crowd = useRef<HTMLCanvasElement>(null), sky = useRef<HTMLCanvasElement>(null), seat = useRef<HTMLCanvasElement>(null), her = useRef<HTMLCanvasElement>(null), band = useRef<HTMLCanvasElement>(null);
+  const root = useRef<HTMLDivElement>(null), crowd = useRef<HTMLCanvasElement>(null), sky = useRef<HTMLCanvasElement>(null), seat = useRef<HTMLCanvasElement>(null), her = useRef<HTMLCanvasElement>(null), hero = useRef<HTMLCanvasElement>(null), band = useRef<HTMLCanvasElement>(null);
   const said = useRef<HTMLDivElement>(null), says = useRef<HTMLDivElement>(null), field = useRef<HTMLDivElement>(null), hud = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
   const [request, setSaid] = useState<Words | null>(null);
@@ -45,7 +45,7 @@ export const StageView = forwardRef<
   const [label, setLabel] = useState("");
 
   useLayoutEffect(() => {
-    stage.current = createStage({ root: root.current!, crowd: crowd.current!, sky: sky.current!, seat: seat.current!, her: her.current!, band: band.current!, said: said.current!, says: says.current!, field: field.current!, hud: hud.current! }, stillMedia().matches);
+    stage.current = createStage({ root: root.current!, crowd: crowd.current!, sky: sky.current!, seat: seat.current!, her: her.current!, hero: hero.current!, band: band.current!, said: said.current!, says: says.current!, field: field.current!, hud: hud.current! }, stillMedia().matches);
   }, []);
   useImperativeHandle(ref, () => ({
     get stage() { return stage.current!; },
@@ -73,6 +73,7 @@ export const StageView = forwardRef<
       <canvas ref={her} aria-hidden="true" />
       <canvas ref={band} aria-hidden="true" />
       <canvas ref={sky} aria-hidden="true" />
+      <canvas ref={hero} aria-hidden="true" className="hero-canvas" />
       <div
         ref={field}
         className="crowd-field"
