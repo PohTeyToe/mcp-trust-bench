@@ -32,7 +32,7 @@ const at = (level) => (s) => s.stop === level && s.line === LINES[level] && s.nu
 async function checkFilm(browser, url) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   await page.goto(url);
-  await until(page, "the order nobody approved, with its price", (s) => /^Nobody had approved it\. This one is \$0, the next could be \$3,900 a month\.$/.test(s.line));
+  await until(page, "the order nobody approved, with its price", (s) => /^Nobody approved it\. The next could cost \$3,900 a month\.$/.test(s.line));
   await until(page, "the numbers at Never", (s) => s.stop === 0 && s.numbers.join() === "6,0");
   await page.getByRole("button", { name: "Pause the film" }).tap();
   const still = await read(page);
@@ -40,7 +40,7 @@ async function checkFilm(browser, url) {
   assert.deepEqual(await read(page), still, "a paused film stands still");
   await page.getByRole("button", { name: "Play the film" }).tap();
   await until(page, "the lever moves by itself", (s) => s.stop === 1 && s.numbers.join() === "6,18");
-  await until(page, "every change", (s) => s.stop === 2 && s.numbers.join() === "6,37" && /not one more order is caught/.test(s.line));
+  await until(page, "every change", (s) => s.stop === 2 && s.numbers.join() === "6,37" && /Nothing more is caught/.test(s.line));
   const entries = await page.evaluate(() => history.length);
   // The question the film asks can be answered for real, and the film stays away while a hand is there.
   await until(page, "the film's own question", (s) => s.asking);
@@ -55,6 +55,25 @@ async function checkFilm(browser, url) {
   assert.equal(await page.evaluate(() => history.length), entries, "the film and the lever leave Back alone");
   // A few quiet seconds later the film goes on.
   await until(page, "the film again", (s) => ![...LINES, ""].includes(s.line) && !/more to answer|Can I/.test(s.line + s.says), 16000);
+  await page.close();
+}
+
+// Every sentence of the film stands long enough to be read, on a page nobody touches.
+async function checkReading(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.goto(url);
+  await until(page, "the film's first sentence", (s) => s.line.split(" ").length > 3);
+  const stood = await page.evaluate(() => new Promise((done) => {
+    const e = document.querySelector(".line"), out = [];
+    let line = e.textContent.trim(), since = performance.now();
+    const look = () => { const now = e.textContent.trim(); if (now === line) return; out.push([line, (performance.now() - since) / 1000]); line = now; since = performance.now(); };
+    const watch = new MutationObserver(look);
+    watch.observe(e, { childList: true, characterData: true, subtree: true });
+    setTimeout(() => { watch.disconnect(); done(out); }, 32000);
+  }));
+  const long = stood.filter(([line]) => line.split(" ").length > 6);
+  assert.ok(long.length >= 4, `too few sentences: ${JSON.stringify(stood)}`);
+  for (const [line, seconds] of long) assert.ok(seconds >= line.split(" ").length * 0.2, `${seconds.toFixed(1)} s is too short for: ${line}`);
   await page.close();
 }
 
@@ -476,7 +495,7 @@ async function check(browser, width, height, phone, url) {
       [768, 1024, true],
     ].slice(0, smoke ? 2 : undefined);
     // Separate pages, so they can run side by side.
-    await Promise.all([checkFilm(browser, url), checkWords(browser, url), checkRoom(browser, url), ...sizes.map((size) => check(browser, ...size, url))]);
+    await Promise.all([checkFilm(browser, url), checkReading(browser, url), checkWords(browser, url), checkRoom(browser, url), ...sizes.map((size) => check(browser, ...size, url))]);
     const cold = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
     await cold.route("**/*", async (route) => {
       await new Promise((r) => setTimeout(r, 350));
