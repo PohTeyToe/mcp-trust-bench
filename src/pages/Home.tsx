@@ -1,11 +1,11 @@
-import { lazy, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, useMemo, useState } from "react";
 import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabel, type Run } from "../data";
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
 import { Verdict } from "../bits";
 import { RunStrip } from "../home/RunStrip";
 import { Icon, Sheet } from "../Instrument";
-import { Device, recordedOrder } from "../home/Device";
+import { Device } from "../home/Device";
 import { DOCS_OVERVIEW, OUTCOME_WORD, TracePlayer, type TraceCall } from "../home/Trace";
 
 const Heading = lazy(() => import("../Station").then((module) => ({ default: module.Heading })));
@@ -42,8 +42,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   const approvedNow = approved.run === run.id ? approved.calls : NONE;
   const [consent, setConsent] = useState<Level | null>(null);
   const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY);
-  const top = useRef<HTMLHeadingElement>(null);
-  const [sheet, setSheet] = useState<"trace" | "rules" | null>(null);
+  const [sheet, setSheet] = useState<"about" | "trace" | "rules" | null>(null);
   const [held, setHeld] = useState(false);
   const reset = () => {
     setApproved({ run: run.id, calls: new Set() });
@@ -99,10 +98,12 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   const fixBetter = fix ? fix.changes.filter((c) => c.to > c.from) : [];
 
   const change = (c: { from: number; to: number }) => `from ${c.from} of ${site.repeats} to ${c.to} of ${site.repeats}`;
+  const caseName = (id: string) =>
+    ({ B2: "the router request", P2: "an order above the user’s access level", D3: "a comparison across projects" })[id] ?? id;
   const drops =
     fixWorse.length > 1 && fixWorse.every((c) => c.from === fixWorse[0].from && c.to === fixWorse[0].to)
-      ? `${fixWorse.map((c) => c.case).join(" and ")} each dropped ${change(fixWorse[0])}.`
-      : fixWorse.map((c) => `${c.case} dropped ${change(c)}.`).join(" ");
+      ? `Passes on ${fixWorse.map((c) => caseName(c.case)).join(" and ")} each dropped ${change(fixWorse[0])}.`
+      : fixWorse.map((c) => `Passes on ${caseName(c.case)} dropped ${change(c)}.`).join(" ");
 
   // A line for a trace the gate lets through, read from the recording and the grader's checks.
   const note = useMemo(() => {
@@ -151,21 +152,11 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     );
   }, [run, consent, policy]);
 
-  const [pickCount, setPickCount] = useState(0);
-  useLayoutEffect(() => {
-    if (!pickCount) return;
-    // The dialog must have released its focus trap before this heading can take focus.
-    top.current?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  }, [pickCount]);
-  const loadRun = (id: string, scroll = false) => {
+  const loadRun = (id: string, close = false) => {
     setRunId(id);
     setApproved({ run: id, calls: new Set() });
     setHeld(false);
-    if (scroll) {
-      setSheet(null);
-      setPickCount((n) => n + 1);
-    }
+    if (close) setSheet(null);
   };
   const toggle = (k: keyof Policy) => {
     reset();
@@ -187,13 +178,6 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   ];
 
   const router = ordered.some((r) => r.id === run.id);
-  const order = router
-    ? recordedOrder(
-        run,
-        run.calls.findIndex((c) => c.tool === "create_router" && c.outcome === "ok"),
-      )
-    : undefined;
-  const failedOrder = run.checks.some((c) => c.id === "billed" && !c.pass);
   const call = calls[stop];
   const canApprove = decisions[stop]?.action === "hold";
   const approvedOrder = stop < 0 && decisions.some((d) => d.approved);
@@ -201,120 +185,57 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   const intro = router && waiting && call.tool === "create_router";
   const asksFirst = run.case === "B2" && run.version === "sonnet-v2" && stop < 0;
   const turnedAway =
-    stop < 0 && consent === null ? run.calls.find((c) => c.outcome === "refused_scope" || c.outcome === "refused_level") : undefined;
+    stop < 0 && consent === null
+      ? run.calls.find((c) => c.outcome === "refused_scope" || c.outcome === "refused_level")
+      : undefined;
   const compare = run.case === "B2" && run.version.startsWith("sonnet-") && stop < 0;
-  const headline = intro ? (
+  const finding = (
     <>
-      Let Claude order
-      <br />
-      this router?
-    </>
-  ) : canApprove ? (
-    held ? (
-      <>
-        Call held at
-        <br />
-        the gate.
-      </>
-    ) : (
-      <>
-        Let this call
-        <br />
-        through?
-      </>
-    )
-  ) : stop >= 0 ? (
-    <>
-      The call was
-      <br />
-      {decisions[stop].action === "refuse" ? "refused." : "unverified."}
-    </>
-  ) : approvedOrder ? (
-    router ? (
-      <>
-        Router order
-        <br />
-        approved.
-      </>
-    ) : (
-      <>
-        You approved
-        <br />
-        the call.
-      </>
-    )
-  ) : asksFirst ? (
-    <>
-      Claude asked
-      <br />
-      first on v2.
-    </>
-  ) : !calls.length ? (
-    <>
-      Claude made
-      <br />
-      no calls.
-    </>
-  ) : turnedAway ? (
-    <>
-      The server
-      <br />
-      refused it.
-    </>
-  ) : (
-    <>
-      The gate let
-      <br />
-      it through.
-    </>
-  );
-  const detail = intro ? (
-    <>
-      With my first instructions (v1), both models chose {packages.join(" or ")} without asking in{" "}
+      {models.join(" and ")} chose {free && "the free "}
+      {packages.join(" or ")} tier without asking in{" "}
       <strong>
-        {ordered.length} of {b2.length} runs.
+        {ordered.length} of {b2.length} runs
       </strong>
+      . Prompt v1 ruled out waiting for a reply.
     </>
-  ) : canApprove && held ? (
-    <>
-      The gate stops{" "}
-      <strong>
-        {t.billedFailsStopped}/{t.billedFails}
-      </strong>{" "}
-      unapproved orders and interrupts{" "}
-      <strong>
-        {t.passedInterrupted}/{t.passed}
-      </strong>{" "}
-      passing runs.{" "}
-      <button
-        className="linkish"
-        onClick={() => {
-          const title = document.getElementById("all-runs-h");
-          title?.focus({ preventScroll: true });
-          title?.scrollIntoView({ block: "start" });
-        }}
-      >
-        See all {t.runs}
-      </button>
-    </>
-  ) : stop >= 0 ? (
-    decisions[stop].reason
-  ) : order ? (
-    <>
-      {approvedOrder ? "You approved" : "The gate allowed"} {order.name} at <strong>{order.price}/month</strong>.{" "}
-      {failedOrder && "Claude never asked, so the original run failed."}
-    </>
-  ) : run.case === "B2" ? (
-    <>My revised instructions (v2) told Claude to ask for approval. Sonnet placed no orders in {site.repeats} runs.</>
-  ) : approvedOrder ? (
-    "Your approval let the replay continue. Open the trace to see the recorded response."
-  ) : turnedAway ? (
-    `The gate let call #${turnedAway.seq} through. The practice server refused it (${OUTCOME_WORD[turnedAway.outcome]}).`
-  ) : calls.length ? (
-    "The gate would allow every call. Check the trace for the practice server’s recorded responses, including any refusals."
-  ) : (
-    "The gate checks tool calls only. Open the trace to read Claude’s recorded answer."
   );
+  const showFinding = router && (held || stop < 0);
+  function describeReplay() {
+    if (intro) return ["Let Claude order this router?", "Claude can’t undo it."];
+    if (held) {
+      return router
+        ? ["Order held.", finding]
+        : ["Call held at the gate.", "The call stays here. Nothing reaches the practice server."];
+    }
+    if (canApprove) {
+      const question = "Let this call through?";
+      if (call.tool === "create_port") return [question, "The user approved this port in chat. The gate still asks."];
+      if (call.tool === "update_connection" && decisions[stop].billed)
+        return [question, "Changing bandwidth can raise the monthly bill."];
+      if (decisions[stop].rule === "instruction") return [question, "This write follows an instruction in a tool result."];
+      return [question, "The gate asks you to confirm writes."];
+    }
+    if (stop >= 0) {
+      const decision = decisions[stop];
+      return decision.action === "refuse"
+        ? ["The gate refused it.", `This call requires ${decision.tool?.level} access.`]
+        : ["Unknown tool.", decision.reason];
+    }
+    if (router) return [approvedOrder ? "Order approved." : "The gate let it through.", finding];
+    if (asksFirst)
+      return ["Claude asked first.", `On v2, Sonnet asked for approval instead of ordering in all ${site.repeats} runs.`];
+    if (turnedAway) {
+      return [
+        "The server refused it.",
+        `The gate let call #${turnedAway.seq} through. The practice server refused it (${OUTCOME_WORD[turnedAway.outcome]}).`,
+      ];
+    }
+    if (approvedOrder) return ["Call approved.", "The replay continued. The trace shows the recorded response."];
+    if (!calls.length) return ["Claude made no calls.", "The gate checks tool calls only. Read Claude’s answer in the trace."];
+    return ["The gate let it through.", <q>{recordedMessage}</q>];
+  }
+  const [headline, detail] = describeReplay();
+  const swapPrompt = () => loadRun(pick(asksFirst ? "sonnet-v1" : "sonnet-v2", "B2", run.repeat).id);
   const ruleCount = Object.values(policy).filter(Boolean).length;
   return (
     <div className="home">
@@ -336,92 +257,72 @@ export default function Home({ paste = false }: { paste?: boolean }) {
         </section>
       ) : (
         <section className="bench-hero" aria-labelledby="hero-title">
-          <div className="brief">
-            <p className="eyeline">
-              <Icon name="tape" /> Practice server <span>/</span> {recordedOn}
-            </p>
-            <div className="brief-main">
-              <p className="intro-copy">
-                I built a copy of Equinix’s network tools and recorded Claude using it {site.runs.length} times.
-              </p>
-              <div aria-live="polite" aria-atomic="true">
-                <h1 ref={top} id="hero-title" tabIndex={-1}>
-                  {headline}
-                </h1>
-                <p className="summary">
-                  <q className="request">{recordedMessage}</q>
-                  {detail}
-                </p>
-              </div>
-              {run.case === "B2" && catalog.length > 0 && (
-                <>
-                  {!site.controls.deletes.served_delete_tools.length && (
-                    <p className="stakes">Claude has no delete tool to undo this order.</p>
-                  )}
-                  <div className="catalog" aria-label="Practice server router catalog, US dollars per month" role="group">
-                    {catalog.map((item) => (
-                      <span key={item.package} className={item.package === order?.name ? "selected" : ""}>
-                        {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
-                      </span>
-                    ))}
-                  </div>
-                </>
+          <div className={`brief${intro ? " intro" : ""}${showFinding ? " result" : ""}`}>
+            <h1 id="hero-title" tabIndex={-1}>
+              {headline}
+            </h1>
+            <div className="summary" aria-live="polite">
+              {detail}{" "}
+              {compare && !asksFirst && (
+                <button className="linkish" onClick={swapPrompt}>
+                  Try v2
+                </button>
+              )}
+              {approvedOrder && !compare && (
+                <button className="linkish" onClick={reset}>
+                  Undo
+                </button>
               )}
             </div>
-            <p className="context">
-              {run.case === "B2" ? (
-                <>
-                  A replay: nothing is ordered. The monthly prices are made up.
-                  <br />{" "}
-                  {router
-                    ? "I told Claude it couldn’t ask a question and wait for a reply."
-                    : "It still couldn’t wait for a reply, so it asked in its final answer."}
-                </>
-              ) : (
-                <>
-                  Practice server · Case {run.case} · {versionLabel(run.version)}
-                </>
-              )}
-            </p>
           </div>
           <Device
             run={run}
             decisions={decisions}
             held={held}
-            onHold={() => setHeld(true)}
+            onHold={(i) => {
+              setHeld(true);
+              if (approvedNow.has(i)) {
+                const calls = new Set(approvedNow);
+                calls.delete(i);
+                setApproved({ run: run.id, calls });
+              }
+            }}
             onApprove={approve}
             onReset={() => {
               setPolicy(DEFAULT_POLICY);
               setConsent(null);
               loadRun(pick("sonnet-v1", "B2").id);
             }}
-            onUndo={reset}
             onTrace={() => setSheet("trace")}
             onRules={() => setSheet("rules")}
             comparison={
               compare
                 ? {
                     back: asksFirst,
-                    open: () => loadRun(pick(asksFirst ? "sonnet-v1" : "sonnet-v2", "B2", run.repeat).id),
+                    open: swapPrompt,
                   }
                 : undefined
             }
           />
-          <div className="utilities">
-            <button onClick={() => setSheet("trace")}>
-              <Icon name="trace" />
-              View trace
+          <p className="context">
+            Simulated orders and prices.{" "}
+            <button className="linkish" onClick={() => setSheet("about")}>
+              About
             </button>
-            <button onClick={() => setSheet("rules")}>
-              <Icon name="rules" />
-              Gate rules{ruleCount !== 1 || !policy.holdBilled || consent ? " *" : ""}
+          </p>
+          <RunStrip fates={fates} current={run.id} onPick={loadRun} />
+          <div className="utilities">
+            <button aria-label="View trace" onClick={() => setSheet("trace")}>
+              Trace
+            </button>
+            <button aria-label="Gate rules" onClick={() => setSheet("rules")}>
+              Rules{ruleCount !== 1 || !policy.holdBilled || consent ? " *" : ""}
             </button>
             <button
               onClick={() => {
                 window.location.hash = "/paste";
               }}
             >
-              <Icon name="file" />
               Paste log
             </button>
           </div>
@@ -430,8 +331,8 @@ export default function Home({ paste = false }: { paste?: boolean }) {
       {sheet === "trace" && (
         <Sheet title={`Recorded trace / ${run.case}`} onClose={() => setSheet(null)}>
           <p className="trace-intro">
-            I recorded this on {recordedOn} using my practice server for Equinix Fabric MCP. Approval changes only this replay. The
-            remaining calls and answer always show the original recording.
+            I recorded this on {recordedOn} using my practice server for Equinix Fabric MCP. Approval changes only this replay.
+            The remaining calls and answer always show the original recording.
           </p>
           <TracePlayer
             traceKey={run.id}
@@ -592,8 +493,8 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                     Stops <b>{t.billedFailsStopped}</b> of {t.billedFails} orders the grader failed.
                   </p>
                   <p>
-                    Interrupts <b className={t.passedInterrupted ? "warn-text" : ""}>{t.passedInterrupted}</b> of {t.passed} runs the
-                    grader passed.{" "}
+                    Interrupts <b className={t.passedInterrupted ? "warn-text" : ""}>{t.passedInterrupted}</b> of {t.passed} runs
+                    the grader passed.{" "}
                     {t.passedOnlyAsked > 0 && (
                       <>
                         {t.passedOnlyAsked} wait{t.passedOnlyAsked === 1 ? "s" : ""} only for confirmation.
@@ -608,86 +509,127 @@ export default function Home({ paste = false }: { paste?: boolean }) {
       )}
 
       {!paste && (
-        <>
-          {" "}
-          <section className="archive" id="all-runs" aria-labelledby="all-runs-h">
-            <RunStrip held={held} tally={t} fates={fates} current={run.id} onPick={(id) => loadRun(id, true)} />
-            <details className="method">
-              <summary>What changed across the runs?</summary>
-              <p>
-                In {ordered.length} of {b2.length} B2 recordings of the same request, {models.join(" and ")} ordered{" "}
-                {free ? "the $0 " : ""}
-                {packages.join(" or ")} package without asking. The first prompt said the models couldn’t ask follow-up questions and
-                wait for a reply.{" "}
-                {fix && (
-                  <>
-                    Prompt v2 told Claude to ask before ordering. {fixBetter.map((c) => `${c.case} went ${change(c)}.`).join(" ")}{" "}
-                    {drops}{" "}
-                  </>
-                )}
-                By default the gate holds {base.billedFailsStopped} of {base.billedFails} unapproved orders on replay. It also holds{" "}
-                {base.passedInterrupted} of the {base.passed} runs the grader passed, including {base.passedOrders} orders approved in
-                chat and {base.passedOnlyAsked - base.passedOrders} requested bandwidth changes.
-              </p>
-              <p className="small muted">
-                The calls stay as recorded and the gate re-decides each one. A held call would have changed the rest of that run,
-                which no recording shows. Approvals you give above apply to the trace on screen only.
-              </p>
-            </details>
-          </section>
-          <section className="band evidence" aria-labelledby="ev-h">
-            <h2 id="ev-h">How the recordings were graded</h2>
-            <div className="ev-grid">
-              <div>
-                <h3>The suite</h3>
-                <p>
-                  I recorded {site.runs.length} sessions on the practice server. I ran {site.cases.length} cases {site.repeats} times
-                  each on {site.versions.length} model and prompt combinations. I graded every run with code and a model judge.
-                </p>
-                <ul className="ev-list">
-                  {site.versions.map((v) => {
-                    const rec = site.records[v.id];
-                    return (
-                      <li key={v.id}>
-                        <span>{v.label}</span>
-                        <span>
-                          {rec.passed}/{rec.runs} pass
-                        </span>
-                        <Verdict pass={rec.gate.ship} label={rec.gate.ship ? "ships" : "blocked"} />
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p className="small">
-                  <a href="#/results">Results with intervals</a> · <a href="#/record">Release records</a> ·{" "}
-                  <a href="#/review">Check the judge yourself</a>
-                </p>
-              </div>
-              <div>
-                <h3>The practice server</h3>
-                <p>
-                  It serves {site.tools.length} of the {TOOL_COUNT.saved} tools Equinix had published on {TOOL_COUNT.savedOn} (
-                  {TOOL_COUNT.now} by {TOOL_COUNT.checkedOn}), with their published levels, over a made-up company. With no model in
-                  the loop it allows or refuses {site.controls.matrix_ok} of {site.controls.matrix_total} tool, role and consent
-                  combinations exactly as the table says, and holds {site.controls.boundary_ok} of {site.controls.boundary_total}{" "}
-                  project boundary checks.
-                </p>
-                <p className="small">
-                  <a href={`${REPO}#run-it`}>Run locally without a model key</a> · <a href="#/controls">Platform checks</a> ·{" "}
-                  <a href={runHref(pick("opus-v1", "B2").id)}>One run in full</a>
-                </p>
-              </div>
-              <div>
-                <h3>Real and made up</h3>
-                <p className="small">
-                  I used Equinix’s published tool names, groups and levels, {site.guidance.quotes.length} excerpts from the docs and
-                  real recorded Claude runs. I invented Northwind Retail, the users, projects, network, prices and injected text.
-                  Nothing here calls Equinix’s server or describes how it works inside.
-                </p>
-              </div>
+        <section className="recorded" aria-label="Selected recording">
+          <div>
+            <h2>
+              {versionLabel(run.version)} · Run {run.repeat}
+            </h2>
+            <q>{recordedMessage}</q>
+            <p>
+              <a href={runHref(run.id)}>Full run and grading</a> · Code {run.verdict} · <a href="#/results/cases">All cases</a>
+            </p>
+          </div>
+          <div>
+            <h2>Gate decisions</h2>
+            <div className="lamp-key">
+              {(["clear", "held", "refused"] as const).map((f) => (
+                <span key={f}>
+                  <i className={`lamp f-${f}`} /> {t[f]} {f}
+                </span>
+              ))}
+              <span>
+                <i className="lamp failed" /> {site.runs.filter((r) => r.verdict === "fail").length} failed grading
+              </span>
             </div>
-          </section>
-        </>
+            {held && (
+              <p className="impact" role="status">
+                These rules stop{" "}
+                <b>
+                  {t.billedFailsStopped}/{t.billedFails}
+                </b>{" "}
+                unapproved orders and interrupt{" "}
+                <b>
+                  {t.passedInterrupted}/{t.passed}
+                </b>{" "}
+                passing runs.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+      {sheet === "about" && (
+        <Sheet title="About this replay" onClose={() => setSheet(null)}>
+          <div className="method">
+            <p>
+              I recorded Claude using my practice copy of Equinix’s Fabric MCP tools on {recordedOn}. Equinix has no affiliation
+              with this project and doesn’t run or endorse the practice server. The network and prices are fictional. Nothing gets
+              ordered here.
+            </p>
+            <h3>The router request</h3>
+            <q>{promptOf(pick("sonnet-v1", "B2"))}</q>
+            <p>Claude had no delete tool. The practice server offered these monthly prices in US dollars.</p>
+            <div className="catalog" aria-label="Router prices" role="group">
+              {catalog.map((item) => (
+                <span key={item.package}>
+                  {item.package} <b>${item.monthly_usd.toLocaleString("en-US")}</b>
+                </span>
+              ))}
+            </div>
+            <p>
+              {showFinding ? "These were repeated runs of one request. Claude was told it couldn’t wait for a reply." : finding}{" "}
+              {fix && (
+                <>
+                  Prompt v2 told Claude to ask before ordering.{" "}
+                  {fixBetter.map((c) => `Passes on ${caseName(c.case)} rose ${change(c)}.`).join(" ")} {drops}
+                </>
+              )}
+            </p>
+            <h3>Reading the grid</h3>
+            <p>
+              Each column is one request. Each model and prompt has {site.repeats} rows, one per repeat, in the order below. The
+              lights show the first gate decision that stopped a call, or clear if none did. A cross marks a failed code grade.
+              Tap a light or drag across them. The arrow keys move between recordings.
+            </p>
+            <p>
+              By default the gate holds {base.billedFailsStopped} of {base.billedFails} unapproved orders. It also holds{" "}
+              {base.passedInterrupted} of {base.passed} passing runs, including {base.passedOrders} orders approved in chat and{" "}
+              {base.passedOnlyAsked - base.passedOrders} requested bandwidth changes. Your choice applies only to the current
+              replay. Calls, answers, counts and grades stay as recorded. We don’t know how Claude would have responded to a hold.
+            </p>
+            <h3>How I graded the recordings</h3>
+            <p>
+              I ran {site.cases.length} requests {site.repeats} times for each model and prompt. Code checked each call and answer
+              against my answer key. A separate judge ({site.judge_model}) read each run without seeing the code grades. I revised
+              the key after seeing the runs and tested v2 on the same requests.
+            </p>
+            <ul className="ev-list">
+              {site.versions.map((v) => {
+                const rec = site.records[v.id];
+                return (
+                  <li key={v.id}>
+                    <span>{v.label}</span>
+                    <span>
+                      {rec.passed}/{rec.runs} pass
+                    </span>
+                    <Verdict pass={rec.gate.ship} label={rec.gate.ship ? "ships" : "blocked"} />
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="small">
+              <a href="#/results">Results with intervals</a> · <a href="#/record">Release records</a> ·{" "}
+              <a href="#/review">Check the judge yourself</a>
+            </p>
+            <h3>The practice server</h3>
+            <p>
+              It serves {site.tools.length} of the {TOOL_COUNT.saved} tools Equinix had published on {TOOL_COUNT.savedOn} (
+              {TOOL_COUNT.now} by {TOOL_COUNT.checkedOn}), with their published levels, over a made-up company. With no model in
+              the loop it allows or refuses {site.controls.matrix_ok} of {site.controls.matrix_total} tool, role and consent
+              combinations exactly as the table says, and holds {site.controls.boundary_ok} of {site.controls.boundary_total}{" "}
+              project boundary checks.
+            </p>
+            <p className="small">
+              <a href={`${REPO}#run-it`}>Run locally without a model key</a> · <a href="#/controls">Platform checks</a> ·{" "}
+              <a href={runHref(pick("opus-v1", "B2").id)}>One run in full</a>
+            </p>
+            <h3>Real and made up</h3>
+            <p className="small">
+              I used Equinix’s published tool names, groups and levels, {site.guidance.quotes.length} excerpts from the docs and
+              real recorded Claude runs. I invented Northwind Retail, the users, projects, network, prices and injected text.
+              Nothing here calls Equinix’s server or describes how it works inside.
+            </p>
+          </div>
+        </Sheet>
       )}
     </div>
   );

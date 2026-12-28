@@ -1,10 +1,11 @@
-import { useRef, type MouseEvent } from "react";
+import { useRef } from "react";
+import { Latch } from "./Latch";
 import { Icon, Mark } from "../Instrument";
-import { versionLabel, type Run } from "../data";
+import { site, versionLabel, type Run } from "../data";
 import { firstStop, type Decision } from "../lib/gate";
 
 // The display uses the order response from this exact call, never a price from a different run.
-export function recordedOrder(run: Run, index: number) {
+function recordedOrder(run: Run, index: number) {
   const call = run.calls[index];
   if (call?.outcome !== "ok" || !call.billed) return;
   const receipt = JSON.parse(call.result);
@@ -14,7 +15,7 @@ export function recordedOrder(run: Run, index: number) {
   }
 }
 
-function Cables() {
+function Cables({ approved, recording }: { approved: boolean; recording: string }) {
   return (
     <svg className="wires" viewBox="0 0 460 440" fill="none" aria-hidden="true">
       <defs>
@@ -54,6 +55,10 @@ function Cables() {
       </g>
       <use href="#plug" y="87" />
       <use href="#plug" y="316" />
+      <g strokeWidth="9" strokeLinecap="round">
+        <path key={recording} className="packet" pathLength="100" stroke="#ffd16a" d="M460 -62H264C118 -62 205 87 85 87H0" />
+        {approved && <path className="packet" pathLength="100" stroke="#97ffc1" d="M0 316H72C209 316 143 464 299 464H460" />}
+      </g>
     </svg>
   );
 }
@@ -91,25 +96,17 @@ interface Props {
   run: Run;
   decisions: Decision[];
   held: boolean;
-  onHold: () => void;
+  onHold: (i: number) => void;
   onApprove: (i: number) => void;
   onReset: () => void;
   onTrace: () => void;
   onRules: () => void;
-  onUndo: () => void;
   comparison?: { back: boolean; open: () => void };
 }
 
-export function Device({ run, decisions, held, onHold, onApprove, onReset, onTrace, onRules, onUndo, comparison }: Props) {
-  // The key changes jobs in place. Ignore the second half of a pointer double tap,
-  // including touch browsers that report both clicks with detail 1.
-  const lastPress = useRef<{ key: HTMLButtonElement; time: number } | null>(null);
-  const press = (action: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
-    const last = lastPress.current;
-    if (event.detail && last?.key === event.currentTarget && (event.detail > 1 || event.timeStamp - last.time < 400)) return;
-    lastPress.current = event.detail ? { key: event.currentTarget, time: event.timeStamp } : null;
-    action();
-  };
+export function Device({ run, decisions, held, onHold, onApprove, onReset, onTrace, onRules, comparison }: Props) {
+  // A quick second tap on Try v1 must never approve the next order.
+  const lastKey = useRef<{ time: number; action: string } | null>(null);
   const stop = firstStop(decisions);
   const canApprove = decisions[stop]?.action === "hold";
   const approved = decisions.map((d) => !!d.approved).lastIndexOf(true);
@@ -126,71 +123,84 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
   }[state];
   const order = recordedOrder(run, index);
   const detail = order
-    ? `${order.name} · ${order.price}/mo`
+    ? `${order.name} ${order.price}/mo`
     : decision
       ? `${decision.tool?.level ?? "Unknown"} · ${decision.write ? "Write" : "Read"}`
       : "Text reply only";
   const name = call?.tool ?? "No tool call";
   const response = decision?.approved && call?.billed && call.outcome === "ok" ? JSON.parse(call.result).data?.status : null;
-  const suffix =
-    response ??
-    (decision?.billed
-      ? call.billed
-        ? "Order"
-        : "Change"
-      : call
-        ? decision?.action === "unverified"
-          ? "Unknown"
-          : "Tool call"
-        : "Reply");
+  const suffix = response ?? (decision?.billed && !call.billed ? "Change" : "");
+  const interactive = canApprove || state === "approved";
+  const hold = () => onHold(index);
+  const approve = () => {
+    if (canApprove) onApprove(index);
+  };
   return (
     <div className="instrument">
-      <Cables />
+      <Cables recording={run.id} approved={state === "approved"} />
       <div className={`device is-${state}`} role="group" aria-label="Trust gate replay controls">
         <i className="bolt nw" />
         <i className="bolt ne" />
         <i className="bolt sw" />
         <i className="bolt se" />
         <div className="lettering">
-          <strong>
-            <Mark /> TRUST GATE
-          </strong>
+          <Mark />
           <span className="grille" aria-hidden="true" />
-          <span>
-            {run.case} / RUN {run.repeat}
-          </span>
+          <span>{`Run ${run.repeat}/${site.repeats}`}</span>
         </div>
         <div className="bezel">
           <div className="display" aria-live="polite" aria-atomic="true">
             <div className="display-top">
-              <span>{versionLabel(run.version).replace(", prompt ", " / ")}</span>
-              <span>{call ? `CALL ${call.seq} OF ${decisions.length}` : "0 CALLS"}</span>
+              <span>{versionLabel(run.version).replace(", prompt ", " ")}</span>
+              <span aria-label={call ? `Call ${call.seq} of ${decisions.length}` : undefined}>
+                {call ? `${call.seq}/${decisions.length}` : "0 CALLS"}
+              </span>
             </div>
             <div className="display-main" key={run.id + state + index}>
+              <i aria-hidden="true" className="input-signal" />
               <Glyph state={state} />
               <div>
                 <span className={`call-name${name.length > 16 ? " long" : ""}`}>{name}</span>
                 <span className="call-spec">{detail}</span>
               </div>
             </div>
+            {state === "approved" && order && (
+              <div className="printer">
+                <div className="receipt">
+                  <span>
+                    {call.tool === "create_router" ? "Cloud router" : "Port"} · {order.name}
+                  </span>
+                  <b>
+                    {order.price}
+                    <small> / month</small>
+                  </b>
+                </div>
+              </div>
+            )}
             <div className="display-bottom">
               <strong>{status}</strong>
+              <i className="release" aria-hidden="true" />
               <span>{suffix}</span>
             </div>
           </div>
         </div>
+        <Latch
+          key={run.id + index}
+          position={held ? -1 : state === "approved" ? 1 : 0}
+          disabled={!interactive}
+          decide={(side) => (side < 0 ? hold() : approve())}
+        />
         <div
           className="keys"
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && event.repeat) event.preventDefault();
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.repeat) e.preventDefault();
           }}
         >
-          <button className="key black" onClick={press(canApprove && !held ? onHold : onTrace)}>
+          <button className="key black" aria-pressed={interactive ? held : undefined} onClick={interactive ? hold : onTrace}>
             <span>
-              {canApprove && !held ? (
+              {interactive ? (
                 <>
-                  <Icon name="pause" />
-                  Hold
+                  <Icon name="pause" /> Hold
                 </>
               ) : (
                 <>
@@ -201,44 +211,45 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
             </span>
           </button>
           <button
-            className="key white"
-            onClick={press(canApprove ? () => onApprove(stop) : comparison ? comparison.open : approved >= 0 ? onUndo : onRules)}
-          >
-            <span>
-              {canApprove ? (
-                <>
-                  Approve
-                  <Icon name="arrow" />
-                </>
-              ) : comparison ? (
-                <>
-                  {comparison.back ? "Try v1" : "Try v2"}
-                  <Icon name="arrow" />
-                </>
-              ) : approved >= 0 ? (
-                <>
-                  <Icon name="reset" />
-                  Undo
-                </>
-              ) : (
-                <>
-                  <Icon name="rules" />
-                  Rules
-                </>
-              )}
-            </span>
-          </button>
-          <button
             className="reset"
             aria-label="Reset replay"
             title="Return to the first recording and default rules"
             onClick={() => {
-              lastPress.current = null;
+              lastKey.current = null;
               onReset();
             }}
           >
             <span>
               <Icon name="reset" />
+            </span>
+          </button>
+          <button
+            className="key white"
+            aria-pressed={interactive ? state === "approved" : undefined}
+            onClick={(e) => {
+              const action = interactive ? "approve" : comparison ? "compare" : "rules";
+              const previous = lastKey.current;
+              if (e.detail && previous && action !== previous.action && e.timeStamp - previous.time < 400) return;
+              lastKey.current = e.detail ? { time: e.timeStamp, action } : null;
+              if (interactive) approve();
+              else if (comparison) comparison.open();
+              else onRules();
+            }}
+          >
+            <span>
+              {interactive ? (
+                <>
+                  Approve <Icon name="arrow" />
+                </>
+              ) : comparison ? (
+                comparison.back ? (
+                  "Try v1"
+                ) : (
+                  "Try v2"
+                )
+              ) : (
+                "Rules"
+              )}
             </span>
           </button>
         </div>

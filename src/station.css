@@ -11,11 +11,11 @@
 .station .eyeline {margin:0;}
 .station-grid {display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:clamp(24px,4vw,64px); align-items:start;}
 .station-grid > * { min-width:0; }
-.station-grid > aside {border-left:1px solid var(--line); padding-left:clamp(24px,3vw,46px);}
+.station-grid > .station-side {border-left:1px solid var(--line); padding-left:clamp(24px,3vw,46px);}
 .station .station-grid > * > :first-child { margin-top:0; }
-.legend,.rack-title {font:500 13px/1.4 var(--mono); letter-spacing:.04em; color:var(--muted); text-transform:uppercase;}
+.legend,.rack-title {font:500 13px/1.4 var(--sans); color:var(--muted); }
 .question {display:block; font-size:clamp(23px,2.15vw,33px); font-weight:565; letter-spacing:-.025em; line-height:1.24; margin-bottom:20px; text-wrap:pretty;}
-.station .badge {border-radius:4px; padding:3px 8px; font:500 13px/1.3 var(--mono); text-transform:uppercase; }
+.station .badge {border-radius:4px; padding:3px 8px; font:500 13px/1.3 var(--sans);  }
 .station .badge.ok {background:#d9dfd5; color:#293829;}
 .grade-title:not(:first-child) {margin-top:28px;}
 .grade-title {margin-bottom:15px;}
@@ -30,7 +30,7 @@
 .fold p.small {font-size:14px;}
 .fold summary::marker {color:var(--muted);}
 .fold summary:hover {text-decoration:underline; text-underline-offset:4px;}
-.notice {border-left:4px solid var(--orange); padding:10px 15px; background:#fdfbf6;}
+.notice {border-left:4px solid var(--orange); padding:10px 15px; background:#f9fcff;}
 .rack {
   padding:clamp(18px,2vw,30px);
   border-radius:14px;
@@ -53,7 +53,7 @@
 .sequence button:hover, .grading .sequence label:hover {border-color:#fff;}
 .sequence [aria-pressed=true] {background:linear-gradient(#ff8851,#ff591f); color:#171612; box-shadow:inset 0 1px #ffbf9e,0 2px #080907;}
 .call-window {background:#181915; border-radius:7px; padding:18px; box-shadow:inset 0 3px 6px #0007,0 1px #ffffff36;}
-.call-window h3 {font-size:25px; margin:0; color:#ffd387; line-height:1.15;}
+.station .call-window h2 {font-size:25px; margin:0; color:#ffd387; line-height:1.15;}
 .call-window .tools {margin:10px 0; color:#d0d1c8; font-size:14px;}
 .call-window pre, .record pre {max-height:43vh; overflow:auto; tab-size:2; font-size:14px; line-height:1.5;}
 .call-window details {margin-top:14px; border-top:1px dashed #ffffff52;}
@@ -66,13 +66,13 @@
 .station button:disabled {opacity:.5; cursor:default;}
 @media(max-width:940px){
   .station-grid {grid-template-columns:minmax(0,1fr); gap:32px;}
-  .station-grid > aside {border:0; padding:0;}
+  .station-grid > .station-side {border:0; padding:0;}
   .station-head > p {max-width:68ch;}
   .station-title > .badge {display:inline-flex; gap:4px; white-space:nowrap;}
   .recording .station-title {align-items:center; flex-wrap:nowrap;}
   .recording .station-title h1 {flex:1;}
   .recording .station-title .badge {margin-top:12px;}
-  .recording aside > .grade-title:first-child > .badge {display:none;}
+  .recording .station-side > .grade-title:first-child > .badge {display:none;}
 }
 @media(max-width:540px){
   .station {font-size:16px;}
@@ -91,7 +91,7 @@
   .station-head .eyeline {font-size:11px; letter-spacing:.015em;}
 }
 .platform .station-grid {grid-template-columns: minmax(0,1.13fr) minmax(0,1fr);}
-.rack.permissions select {margin:16px 0 5px; color:var(--ink); width:100%; font:500 16px/1.35 var(--mono); padding:13px 9px;}
+.rack.permissions select {margin:16px 0 5px; color:var(--ink); width:100%; font:500 16px/1.35 var(--sans); padding:13px 9px;}
 .permissions .small {color:#dadad4;}
 .axes {display:flex; justify-content:space-between; padding:20px 0 0; border-top:1px dashed #ffffff65; font-size:15px;}
 .permission-table {width:100%; table-layout:fixed; border-collapse:separate; border-spacing:5px; margin:0; font-size:16px;}
@@ -100,7 +100,7 @@
 .permission-table button {
   padding:17px 0;
   border-radius:6px;
-  font:500 18px/1.2 var(--mono);
+  font:500 18px/1.2 var(--sans);
   background:repeating-linear-gradient(-45deg, #353631 0 5px, #30312d 5px 10px);
   width:100%;
   border:1px solid #656660;
@@ -111,7 +111,7 @@
 .permission-table [aria-pressed=true] {border-color:#ffb58a; box-shadow:0 0 0 2px var(--orange);}
 .permission-table button:focus-visible {outline:2px dashed white; outline-offset:2px;}
 .explain {margin-top:22px; padding:15px; background:#191a16; color:#ffd387; border-radius:6px;}
-.explain b {display:block; font:500 21px/1.5 var(--mono); margin-bottom:4px;}
+.explain b {display:block; font:500 21px/1.5 var(--sans); margin-bottom:4px;}
 .counter-line {display:flex; gap:22px; align-items:center; padding:12px 0; border-block:1px solid var(--line);}
 .counter-line + .counter-line {border-top:0;}
 .counter-line strong {font-weight:650; font-size:40px; line-height:1.1; letter-spacing:-.04em; min-width:130px;}
@@ -165,9 +165,9 @@
 .review .save-error {background:#fcdfe8; color:var(--ink); padding:12px; border-radius:5px;}
 .save-error button {padding:4px 8px; border:1px solid var(--line); border-radius:4px;}
 .agreement p {border-bottom:1px solid var(--line); padding-block:5px;}
-.agreement b {margin-left:6px; font-family:var(--mono);}
+.agreement b {margin-left:6px; font-family:var(--sans);}
 .review .erase {margin-block:12px;}
-.review aside > .small {margin-block:22px;}
+.review .station-side > .small {margin-block:22px;}
 @media(max-width:700px){
   .review-picker {gap:14px 6px; flex-wrap:wrap; margin-bottom:20px;}
   .review-picker strong {font-size:14px;}
@@ -177,7 +177,7 @@
 }
 .version-tabs {display:flex; gap:10px; border-bottom:1px solid var(--line); margin-bottom:27px;}
 .version-tabs a {padding:11px 22px; position:relative; text-align:center; color:var(--muted); font-weight:600; text-decoration:none;}
-.version-tabs a span {font:500 14px/1 var(--mono); margin-left:8px;}
+.version-tabs a span {font:500 14px/1 var(--sans); margin-left:8px;}
 .version-tabs [aria-current] {color:var(--ink);}
 .version-tabs [aria-current]::after {content:""; position:absolute; inset:auto 0 -1px; height:4px; background:var(--orange);}
 .version-tabs a:hover {background:#ffffff8a;}
@@ -201,7 +201,7 @@
 .limits tr > :first-child {text-align:left; padding-left:0; white-space:normal;}
 .limits tr > :last-child {padding-right:0;}
 .limits thead th {color:var(--muted);}
-.limits td {font:500 14px/1.4 var(--mono); white-space:nowrap;}
+.limits td {font:500 14px/1.4 var(--sans); white-space:nowrap;}
 .record .entry ul {padding-left:19px;}
 .record .grade-title {margin:0 0 9px;}
 .record .dot {width:36px; height:36px; font-size:23px; border-radius:4px;}

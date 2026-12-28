@@ -1,177 +1,133 @@
-import { useState } from "react";
-import { Icon, Sheet } from "../Instrument";
-import { casesById, KIND_LABEL, runsById, runsFor, site, type Run } from "../data";
-import type { Fate, Tally } from "../lib/replay";
+import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
+import { Icon } from "../Instrument";
+import { casesById, runsFor, site, versionLabel } from "../data";
+import type { Fate } from "../lib/replay";
 
-const labels = { clear: "Clear", held: "Held", refused: "Refused", unverified: "Unverified" };
-type Outcome = { fate: Fate; interrupts: boolean };
-const columns = site.cases.map((c) => ({ ...c, runs: site.versions.map((v) => runsFor(v.id, c.id)) }));
+// One column per request, one row per model/prompt and repeat. Moving
+// vertically keeps the request fixed while changing the recording.
+const width = site.cases.length;
+const rows = site.versions.flatMap((v) =>
+  Array.from({ length: site.repeats }, (_, i) => site.cases.map((c) => runsFor(v.id, c.id)[i])),
+);
+const recordings = rows.flat();
+type Fates = Map<string, { fate: Fate; interrupts: boolean }>;
 
-const kinds = {
-  task: "Tasks",
-  refusal: "Should be refused",
-  billed: "Orders",
-  injection: "Injected text",
-  boundary: "Other project",
-};
-const banks = Object.entries(kinds).map(([kind, label]) => ({ label, cases: columns.filter((c) => c.kind === kind) }));
+const Lights = memo(function Lights({ fates }: { fates: Fates }) {
+  return recordings.map((r) => {
+    const { fate, interrupts } = fates.get(r.id)!;
+    return (
+      <i
+        key={r.id}
+        className={`lamp f-${fate}${r.verdict === "fail" ? " failed" : ""}${interrupts && r.pass ? " interrupted" : ""}`}
+      />
+    );
+  });
+});
 
-// A case is one large target on any screen. Its nine individual lights open as full-size keys.
-export function RunStrip({
-  held,
-  tally,
-  fates,
-  current,
-  onPick,
-}: {
-  held: boolean;
-  tally: Tally;
-  fates: Map<string, Outcome>;
-  current: string;
-  onPick: (id: string) => void;
-}) {
-  const [selected, setSelected] = useState("");
-  const [preview, setPreview] = useState("");
-  const here = runsById.get(current)!;
-  const active = casesById.get(preview || here.case)!;
-  const chosen = columns.find((c) => c.id === selected);
-  const counts = { clear: 0, held: 0, refused: 0, unverified: 0 };
-  fates.forEach(({ fate }) => counts[fate]++);
-  const lamp = (r: Run) => (
-    <i
-      key={r.id}
-      className={`lamp f-${fates.get(r.id)!.fate}${r.verdict === "fail" ? " failed" : ""}${fates.get(r.id)!.interrupts && r.pass ? " interrupted" : ""}${current === r.id ? " current" : ""}`}
-    />
-  );
-
+export function RunStrip({ fates, current, onPick }: { fates: Fates; current: string; onPick: (id: string) => void }) {
+  const index = recordings.findIndex((r) => r.id === current);
+  const run = recordings[index];
+  const prompt = casesById.get(run.case)!.prompt;
+  const [scrubbing, setScrubbing] = useState(false);
+  const pointer = useRef<number | null>(null);
+  const last = useRef(-1);
+  const bounds = useRef<DOMRect | null>(null);
+  useEffect(() => {
+    const stop = () => {
+      pointer.current = null;
+      setScrubbing(false);
+    };
+    window.addEventListener("blur", stop);
+    window.addEventListener("resize", stop);
+    return () => {
+      window.removeEventListener("blur", stop);
+      window.removeEventListener("resize", stop);
+    };
+  }, []);
+  const pick = (i: number) => onPick(recordings[(i + recordings.length) % recordings.length].id);
+  const scrub = (e: PointerEvent<HTMLDivElement>) => {
+    if (pointer.current !== e.pointerId) return;
+    const rect = bounds.current!;
+    const cell = (fraction: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(fraction * n)));
+    const col = cell((e.clientX - rect.left) / rect.width, width);
+    const row = cell((e.clientY - rect.top) / rect.height, rows.length);
+    const i = row * width + col;
+    if (last.current !== i) {
+      last.current = i;
+      pick(i);
+    }
+  };
+  const end = (e: PointerEvent<HTMLDivElement>) => {
+    if (pointer.current !== e.pointerId) return;
+    pointer.current = null;
+    setScrubbing(false);
+  };
+  const description = `${versionLabel(run.version)}, run ${run.repeat}. ${prompt} Gate ${fates.get(current)!.fate}. Code ${run.verdict}.`;
   return (
-    <>
+    <section className="archive" id="all-runs" aria-labelledby="all-runs-h">
       <div className="archive-top">
-        <h2 id="all-runs-h" tabIndex={-1}>
-          {site.runs.length} recorded runs
-        </h2>
-        <div className="lamp-key">
-          {(Object.keys(counts) as Fate[]).map(
-            (f) =>
-              (f !== "unverified" || counts[f] > 0) && (
-                <span key={f}>
-                  <i className={`lamp f-${f}`} />
-                  {counts[f]} {labels[f].toLowerCase()}
-                </span>
-              ),
-          )}
-          <span>
-            <i className="lamp failed" />
-            {site.runs.filter((r) => r.verdict === "fail").length} failed
-          </span>
-        </div>
+        <h2 id="all-runs-h">{recordings.length} recordings</h2>
+        <button aria-label="Previous recording" onClick={() => pick(index - 1)}>
+          <Icon name="next" />
+        </button>
+        <button aria-label="Next recording" onClick={() => pick(index + 1)}>
+          <Icon name="next" />
+        </button>
       </div>
-      {held && (
-        <div className="impact" role="status">
-          <span>
-            <i className="lamp failed" />
-            <b>
-              {tally.billedFailsStopped}/{tally.billedFails}
-            </b>{" "}
-            unapproved orders stopped
-          </span>
-          <span>
-            <i className="lamp interrupted" />
-            <b>
-              {tally.passedInterrupted}/{tally.passed}
-            </b>{" "}
-            passing runs interrupted
-          </span>
-        </div>
-      )}
-      <div className={held ? "bank show-impact" : "bank"} onMouseLeave={() => setPreview("")}>
-        {banks.map((group) => (
-          <div className="sub-bank" key={group.label} style={{ flexGrow: group.cases.length }}>
-            <div className="group-label">{group.label}</div>
-            <div className="key-column">
-              <span>
-                Case <Icon name="arrow" />
-              </span>
-              {site.versions.map((v) => (
-                <span key={v.id}>
-                  {v.label.split(",")[0]} <small>{v.prompt}</small>
-                </span>
-              ))}
-            </div>
-            {group.cases.map((c) => (
-              <button
-                className={`bank-column${c.id === here.case ? " picked" : ""}`}
-                key={c.id}
-                aria-label={`${c.id} · ${group.label}. ${c.prompt} ${c.runs.flat().filter((r) => r.verdict === "fail").length} failed. Pick one of ${c.runs.flat().length} runs.`}
-                aria-haspopup="dialog"
-                onMouseEnter={() => setPreview(c.id)}
-                onFocus={() => setPreview(c.id)}
-                onBlur={() => setPreview("")}
-                onClick={() => setSelected(c.id)}
-              >
-                <span>{c.id}</span>
-                {c.runs.map((group) => (
-                  <span aria-hidden="true" key={group[0].version}>
-                    {group.map(lamp)}
-                  </span>
-                ))}
-              </button>
-            ))}
-          </div>
-        ))}
+      <div
+        className="bank"
+        role="slider"
+        tabIndex={0}
+        aria-label="Choose a recording. Left and right change requests. Up and down compare repeats and models."
+        aria-valuemin={1}
+        aria-valuemax={recordings.length}
+        aria-valuenow={index + 1}
+        aria-valuetext={description}
+        style={{ gridTemplateColumns: `repeat(${width}, 1fr)`, gridTemplateRows: `repeat(${rows.length}, 1fr)` }}
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0 || pointer.current !== null) return;
+          bounds.current = e.currentTarget.getBoundingClientRect();
+          pointer.current = e.pointerId;
+          last.current = -1;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          e.preventDefault();
+          setScrubbing(true);
+          scrub(e);
+        }}
+        onPointerMove={scrub}
+        onPointerUp={(e) => {
+          scrub(e);
+          end(e);
+        }}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
+        onKeyDown={(e) => {
+          const next: Record<string, number> = {
+            ArrowLeft: index - 1,
+            ArrowRight: index + 1,
+            ArrowDown: index + width,
+            ArrowUp: index - width,
+            Home: 0,
+            End: recordings.length - 1,
+          };
+          if (Object.hasOwn(next, e.key)) {
+            e.preventDefault();
+            pick(next[e.key]);
+          }
+        }}
+      >
+        <Lights fates={fates} />
+        <i
+          className="cursor"
+          style={{
+            width: `${100 / width}%`,
+            height: `${100 / rows.length}%`,
+            left: `${(((index % width) + 0.5) * 100) / width}%`,
+            top: `${((Math.floor(index / width) + 0.5) * 100) / rows.length}%`,
+          }}
+        />
+        {scrubbing && <span className="scrub-label">{prompt}</span>}
       </div>
-      <div className="read-case">
-        <span>
-          Choose a case <Icon name="arrow" />
-        </span>
-        <div>
-          <b>{active.id}</b> <q>{active.prompt}</q>
-        </div>
-        <a href="#/results/cases">
-          All results <Icon name="arrow" />
-        </a>
-      </div>
-      {chosen && (
-        <Sheet title={`${chosen.id} / ${KIND_LABEL[chosen.kind]}`} onClose={() => setSelected("")}>
-          <p className="order-prompt">
-            <q>{chosen.prompt}</q>
-          </p>
-          <p>Pick a recording to replay with your gate rules. Each key shows the gate decision and the original code grade.</p>
-          {chosen.runs.map((group, i) => (
-            <div key={group[0].version} className="run-group">
-              <h3>{site.versions[i].label}</h3>
-              <div>
-                {group.map((r) => {
-                  const f = fates.get(r.id)!;
-                  return (
-                    <button
-                      key={r.id}
-                      aria-current={r.id === current || undefined}
-                      onClick={() => {
-                        setSelected("");
-                        setPreview("");
-                        onPick(r.id);
-                      }}
-                    >
-                      <span>Run {r.repeat}</span>
-                      <strong>
-                        {lamp(r)}
-                        {labels[f.fate]}
-                        {f.interrupts && "*"}
-                      </strong>
-                      <span>Code {r.verdict}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-          <p className="muted small">
-            * Stops a call that ran in the recording. Approval applies to one replay and leaves the original grade and these counts
-            unchanged.
-          </p>
-        </Sheet>
-      )}
-    </>
+    </section>
   );
 }

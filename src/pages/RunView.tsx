@@ -64,7 +64,7 @@ export default function RunView({ id }: { id?: string }) {
             {run.wall_ms != null ? (run.wall_ms / 1000).toFixed(1) + " s" : "n/a"} · recorded {run.started_at}
           </p>
         </div>
-        <aside>
+        <div className="station-side">
           <div className="grade-title">
             <h2>Code checks</h2>
             <CodeVerdict run={run} />
@@ -101,7 +101,7 @@ export default function RunView({ id }: { id?: string }) {
             I wrote this before any run in <code>eval/cases.json</code>. The checks use answer key{" "}
             {site.answer_key.version.split("/")[1]}, written after the runs.
           </p>
-        </aside>
+        </div>
       </div>
     </section>
   );

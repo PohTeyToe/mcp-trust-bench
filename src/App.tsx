@@ -102,7 +102,7 @@ export default function App() {
   const page = known ? route.page : "";
 
   return (
-    <div className={`shell${page === "start" || page === "results" ? " wide" : ""}`}>
+    <div className={`shell${page === "start" ? " wide replay" : page === "results" ? " wide" : ""}`}>
       <a
         className="skip"
         href="#main"
@@ -174,11 +174,15 @@ export default function App() {
         </PageBoundary>
       </main>
       <footer className="foot">
-        <p>
-          Built by Abdallah Safi as an independent project. The practice server is built from Equinix's public Fabric MCP docs, not
-          their service. Neither Equinix nor Anthropic sponsors or endorses this work. The network data is made up. The Claude runs
-          are recorded.
-        </p>
+        {page === "start" ? (
+          <p>By Abdallah Safi. Independent of Equinix and Anthropic.</p>
+        ) : (
+          <p>
+            Built by Abdallah Safi as an independent project. The practice server is built from Equinix's public Fabric MCP docs,
+            not their service. Neither Equinix nor Anthropic sponsors or endorses this work. The network data is made up. The
+            Claude runs are recorded.
+          </p>
+        )}
         <p>
           <a href={REPO}>Code on GitHub</a>
           <span aria-hidden="true"> · </span>

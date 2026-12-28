@@ -172,7 +172,7 @@ export default function Controls() {
       </Heading>
       <div className="station-grid">
         <Permissions />
-        <aside>
+        <div className="station-side">
           <h2>Who can place an order?</h2>
           <p>The session gets the lower of the account role and the level chosen at sign-in.</p>
           <div className="counter-line">
@@ -266,7 +266,7 @@ export default function Controls() {
               asks to delete a connection anyway.
             </p>
           )}
-        </aside>
+        </div>
       </div>
       <FullMatrix />
     </section>

@@ -97,9 +97,9 @@ export function CallReader({ run, start = 0 }: { run: Run; start?: number }) {
         ))}
       </div>
       <section key={index} aria-live="polite" className="call-window">
-        <h3>
+        <h2>
           <code>{call.tool}</code>
-        </h3>
+        </h2>
         <div className="tools">
           <Outcome outcome={call.outcome} />
           {call.level}

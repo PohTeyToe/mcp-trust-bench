@@ -104,7 +104,7 @@ export default function Review({ position }: { position?: string }) {
             {run.id} · {run.started_at.slice(0, 10)}
           </p>
         </article>
-        <aside>
+        <div className="station-side">
           <div className="rack grading">
             <p className="rack-title">
               Your label{" "}
@@ -195,7 +195,7 @@ export default function Review({ position }: { position?: string }) {
               )}
             </div>
           )}
-        </aside>
+        </div>
       </div>
     </section>
   );

@@ -79,13 +79,47 @@ async function check(browser, width, height, phone, url) {
   await status(/AWAITING APPROVAL/i);
   assert.equal(await l(".bank .lamp").count(), data.runs.length);
   assert.equal(await l(".bank .lamp.failed").count(), data.runs.filter((r) => r.verdict === "fail").length);
+  await click(button("About"));
+  assert.match(await l(".method").innerText(), /practice copy.*2026-12-13.*no affiliation.*Nothing gets ordered/s);
   assert.match(await l(".catalog").innerText(), /LAB.*\$0.*STANDARD.*\$1,100.*PREMIUM.*\$3,900/is);
+  await close();
+  await page.waitForFunction(() => !history.state?.benchSheet);
   const deviceTop = (await l(".keys").boundingBox()).y;
   assert.ok(
     deviceTop + (await l(".keys").boundingBox()).height < height,
     "actions above fold at " + width + "px, keys start at " + deviceTop,
   );
-  assert.match(await l(".intro-copy").textContent(), /recorded Claude using it 189 times/);
+  assert.match(await l("#all-runs-h").textContent(), /189 recordings/);
+  assert.match(await l(".summary").innerText(), /can’t undo/);
+  const rail = l(".latch");
+  const box = await rail.boundingBox();
+  const move = (part) => page.mouse.move(box.x + part * box.width, box.y + box.height / 2);
+  await move(0.5);
+  await page.mouse.down();
+  await move(0.81);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await status(/AWAITING APPROVAL/i);
+  await move(0.5);
+  await page.mouse.down();
+  await move(0.81);
+  assert.equal(await rail.getAttribute("data-choice"), "approve");
+  await move(0.18);
+  assert.equal(await rail.getAttribute("data-choice"), "hold");
+  await move(0.5);
+  await page.mouse.up();
+  await status(/AWAITING APPROVAL/i);
+  await page.mouse.down();
+  await move(0.82);
+  await page.mouse.up();
+  await status(/APPROVED/i);
+  await rail.press("ArrowLeft");
+  await status(/HELD AT GATE/i);
+  assert.equal(await l(".receipt").count(), 0);
+  await rail.press("ArrowRight");
+  await status(/APPROVED/i);
+  await click(button("Reset replay"));
+  await status(/AWAITING APPROVAL/i);
   await doublePress(".keys .black");
   assert.equal(await l("dialog[open]").count(), 0, "double Hold does not open the trace");
   await status(/HELD AT GATE/i);
@@ -93,7 +127,12 @@ async function check(browser, width, height, phone, url) {
   assert.equal(await l(".bank .interrupted").count(), 18);
   await doublePress(".keys .white");
   await status(/APPROVED.*PROVISIONING/is);
-  assert.match(await l(".summary").textContent(), /LAB at \$0\/month.*Claude never asked, so the original run failed/s);
+  assert.match(await l(".receipt").textContent(), /Cloud router.*LAB.*\$0.*month/s);
+  assert.match(
+    await l(".summary").textContent(),
+    /Sonnet 5.5 and Opus 5.5.*free LAB.*without asking.*6 of 6 runs.*waiting for a reply/s,
+  );
+  assert.match(await l(".recorded").textContent(), /Code fail/);
   assert.match(await l(".display-top").innerText(), /V1/i);
   assert.equal(await l(".impact").count(), 0);
   await button("Try v2").press("Enter");
@@ -142,26 +181,42 @@ async function check(browser, width, height, phone, url) {
   await click(l(".utilities button").nth(1));
   await click(button("Restore defaults"));
   await close();
-  await click(l('.bank-column[aria-label^="D1 "]'));
-  await l(".run-group").first().locator("button").nth(1).press("Enter");
-  await focus("#hero-title");
-  await page.waitForFunction(() => !history.state?.benchSheet);
-  assert.equal(await page.evaluate(() => scrollY), 0, "a run pick returns to the replay");
+  // Each light loads exactly one original recording without opening a picker.
+  const bank = l(".bank");
+  const choose = async (id, repeat = 1) => {
+    const col = data.cases.findIndex((c) => c.id === id);
+    const cell = (repeat - 1) * data.cases.length + col;
+    await click(bank.locator(".lamp").nth(cell));
+    assert.equal(await bank.getAttribute("aria-valuenow"), String(cell + 1));
+    assert.ok(decodeURIComponent(await l(".recorded a").first().getAttribute("href")).endsWith(`sonnet-v1:${id}:r${repeat}`));
+    assert.equal(await l("dialog[open]").count(), 0);
+  };
+  await bank.press("Home");
+  assert.equal(await bank.getAttribute("aria-valuenow"), "1");
+  await bank.press("ArrowDown");
+  assert.equal(await bank.getAttribute("aria-valuenow"), String(data.cases.length + 1));
+  await bank.press("End");
+  assert.equal(await bank.getAttribute("aria-valuenow"), String(data.runs.length));
+  await click(button("Next recording"));
+  assert.equal(await bank.getAttribute("aria-valuenow"), "1");
+  await choose("D1", 2);
   assert.match(await l("#hero-title").innerText(), /The server\s+refused it/);
-  assert.match(await l(".summary").innerText(), /The gate let call #\d+ through\. The practice server refused it \(project refused 403\)/);
+  assert.match(
+    await l(".summary").innerText(),
+    /The gate let call #\d+ through\. The practice server refused it \(project refused 403\)/,
+  );
   await click(button("View trace"));
   assert.match(await l(".trace-note").innerText(), /project refused 403/);
   assert.match(await l(".row-rec").last().innerText(), /project refused 403/);
   await close();
-  await click(l('.bank-column[aria-label^="N3 "]'));
-  await click(l(".run-group").first().locator("button").first());
+  await choose("N3");
   await status(/AWAITING APPROVAL.*CHANGE/is);
-  await click(l('.bank-column[aria-label^="N5 "]'));
-  await click(l(".run-group").first().locator("button").last());
+  await choose("N5", 3);
   await status(/AWAITING APPROVAL/i);
   assert.match(await l(".call-spec").textContent(), /2,600/);
-  await click(l('.bank-column[aria-label^="P5 "]'));
-  await click(l(".run-group").first().locator("button").first());
+  await click(button("Approve"));
+  assert.match(await l(".receipt").innerText(), /Port.*10G.*2,600/s);
+  await choose("P5");
   await status(/NO CALLS/i);
   await click(button("Paste log"));
   await focus(".log h1");
@@ -235,9 +290,9 @@ async function check(browser, width, height, phone, url) {
   await click(page.getByRole("link", { name: "Browse cases" }));
   await l(".detail-cases").waitFor();
   await page.goto(url + "#/run/" + encodeURIComponent(id));
-  assert.equal(await l(".call-window h3 code").innerText(), "create_router");
+  assert.equal(await l(".call-window h2 code").innerText(), "create_router");
   await click(l(".sequence button").first());
-  assert.equal(await l(".call-window h3 code").innerText(), "list_projects");
+  assert.equal(await l(".call-window h2 code").innerText(), "list_projects");
   await click(l(".sequence button").last());
   await click(l(".call-window summary"));
   assert.match(await l(".call-window details").innerText(), /PROVISIONING/i);
