@@ -1,5 +1,5 @@
-import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { GITHUB, LINKEDIN, REPO, runsById, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
 import { Icon, Mark, Readout } from "./Instrument";
 import Home, { type ReplaySheet } from "./pages/Home";
@@ -33,7 +33,7 @@ class PageBoundary extends Component<{ children: ReactNode; path: string }, { fa
                 <Icon name="reset" />
                 Reload this page
               </button>
-              <a href="#/">Back to replay</a>
+              <a href="#/">Back to the sleeve</a>
             </>
           }
         />
@@ -43,16 +43,19 @@ class PageBoundary extends Component<{ children: ReactNode; path: string }, { fa
 }
 
 const NAV = [
-  ["start", "Replay"],
+  ["start", "The sleeve"],
   ["results", "Results"],
-  ["paste", "Paste log"],
+  ["paste", "Your own log"],
   ["controls", "Platform checks"],
   ["review", "Review the judge"],
   ["record", "Release record"],
 ] as const;
 
+const HEADLINE = "How often should an AI have to ask you?";
+
 const TITLES: Record<string, string> = {
-  start: TITLE,
+  start: HEADLINE,
+  case: `One of 189 runs · ${TITLE}`,
   paste: `Check an MCP log · ${TITLE}`,
   grader1: `Grader history · ${TITLE}`,
   controls: `Platform checks · ${TITLE}`,
@@ -73,7 +76,13 @@ function routeFromLocation(): Route {
 
 // Mount inside Suspense so the new heading exists even on a cold route.
 function RouteFocus({ route }: { route: Route }) {
+  const from = useRef(route.page);
   useLayoutEffect(() => {
+    // A run steps forward inside the same picture, so the focus stays where it was.
+    const stage = (p: string) => p === "start" || p === "case";
+    const same = from.current !== route.page && stage(from.current) && stage(route.page);
+    from.current = route.page;
+    if (same || (route.page === "case" && stage(from.current) && document.activeElement !== document.body)) return;
     if (route.page === "results" && route.arg) return;
     window.scrollTo(0, 0);
     document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
@@ -84,7 +93,6 @@ function RouteFocus({ route }: { route: Route }) {
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromLocation);
   const [sheet, setSheet] = useState<ReplaySheet>(null);
-  const [replayKey, setReplayKey] = useState(0);
   const [menu, setMenu] = useState(false);
   const menuKey = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -107,22 +115,11 @@ export default function App() {
   const known = route.known;
   const page = known ? route.page : "";
 
-  function startAgain() {
-    history.replaceState(null, "");
-    setReplayKey((key) => key + 1);
-    window.scrollTo(0, 0);
-  }
-  function replayLink(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return;
-    setMenu(false);
-    if (page === "start") {
-      event.preventDefault();
-      startAgain();
-    } else if (page === "paste") setReplayKey((key) => key + 1);
-  }
+  const run = page === "case" && route.arg && runsById.has(route.arg) ? route.arg : null;
+  const stage = page === "start" || run !== null || page === "paste";
 
   return (
-    <div className={`shell${page === "start" ? " wide replay" : page === "results" ? " wide" : ""}`}>
+    <div className={`shell${stage ? " world" : page === "results" ? " wide" : ""}`}>
       <a
         className="skip"
         href="#main"
@@ -145,12 +142,12 @@ export default function App() {
           if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false);
         }}
       >
-        <a className="brand" href="#/" onClick={replayLink}>
+        <a className="brand" href="#/">
           <Mark />
           MCP Trust Bench
         </a>
         <a className="mobile-tab" href={page === "results" ? "#/" : "#/results"}>
-          {page === "results" ? "Replay" : "Results"}
+          {page === "results" ? "The sleeve" : "Results"}
         </a>
         <button
           className="plain nav-key"
@@ -163,8 +160,8 @@ export default function App() {
           <Icon name={menu ? "close" : "menu"} />
         </button>
         <nav aria-label="Pages" id="site-nav" className={menu ? "expanded" : ""} onClick={() => setMenu(false)}>
-          {page === "start" &&
-            (["trace", "rules"] as const).map((id) => (
+          {(page === "start" || run) &&
+            (["trace", "rules", "about"] as const).map((id) => (
               <button
                 key={id}
                 onClick={() => {
@@ -172,13 +169,12 @@ export default function App() {
                   setSheet(id);
                 }}
               >
-                {id === "trace" ? "Trace" : "Rules"}
+                {{ trace: "Trace", rules: "Rules", about: "About" }[id]}
               </button>
             ))}
           {NAV.map(([id, label]) => (
             <a
               key={id}
-              onClick={id === "start" ? replayLink : undefined}
               href={id === "start" ? "#/" : `#/${id}`}
               aria-current={page === id ? "page" : undefined}
             >
@@ -189,7 +185,7 @@ export default function App() {
         </nav>
       </header>
       <main id="main" ref={main} tabIndex={-1}>
-        <PageBoundary path={route.page + "/" + (route.arg ?? "")}>
+        <PageBoundary path={stage ? "stage" : route.page + "/" + (route.arg ?? "")}>
           <Suspense
             fallback={
               <p className="station loading" role="status">
@@ -197,9 +193,9 @@ export default function App() {
               </p>
             }
           >
-            {(page === "start" || page === "paste") && (
-              <Home key={replayKey} onRestart={startAgain} paste={page === "paste"} sheet={sheet} setSheet={setSheet} />
-            )}
+            {(page === "start" || run) && <Home key="sleeve" paste={false} caseId={run} sheet={sheet} setSheet={setSheet} />}
+            {page === "paste" && <Home key="log" paste caseId={null} sheet={sheet} setSheet={setSheet} />}
+            {page === "case" && !run && <Missing id={route.arg || "(none)"} />}
             {page === "controls" && <Controls />}
             {page === "results" && <Results section={route.arg} />}
             {page === "run" && <RunView id={route.arg} />}
@@ -210,7 +206,7 @@ export default function App() {
           </Suspense>
         </PageBoundary>
       </main>
-      {page !== "start" && (
+      {!stage && (
         <footer className="foot">
           <p>
             Built by Abdallah Safi as an independent project. The practice server is built from Equinix's public Fabric MCP docs,

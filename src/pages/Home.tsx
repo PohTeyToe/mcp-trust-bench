@@ -1,19 +1,18 @@
-import { lazy, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { lazy, useMemo, useState } from "react";
 import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabel, type Run } from "../data";
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
 import { Verdict } from "../bits";
-import { Walk, type Playback } from "../home/Walk";
-import { Icon, Sheet } from "../Instrument";
+import Sleeve, { sessionOf } from "../sleeve/Sleeve";
+import Find from "../sleeve/Find";
+import { Sheet } from "../Instrument";
 import { DOCS_OVERVIEW, OUTCOME_WORD, TracePlayer, type TraceCall } from "../home/Trace";
 
-const Heading = lazy(() => import("../Station").then((module) => ({ default: module.Heading })));
-const PasteCheck = lazy(() => import("../home/PasteCheck"));
+const OwnLog = lazy(() => import("../sleeve/OwnLog"));
 
-export type ReplaySheet = "about" | "trace" | "rules" | null;
+export type ReplaySheet = "about" | "trace" | "rules" | "find" | null;
 
 const NONE: ReadonlySet<number> = new Set();
-const sessionOf = (r: { case: string }) => site.sessions[casesById.get(r.case)!.session];
 const promptOf = (r: { case: string }) => casesById.get(r.case)!.prompt;
 
 function pick(version: string, caseId: string, repeat = 1): Run {
@@ -27,41 +26,34 @@ const lookup = pick("sonnet-v1", "B2").calls.find(
 const catalog: { package: string; monthly_usd: number }[] = lookup ? JSON.parse(lookup.result).data : [];
 
 export default function Home({
-  onRestart,
   paste,
+  caseId,
   sheet,
   setSheet,
 }: {
-  onRestart: () => void;
   paste: boolean;
+  caseId: string | null;
   sheet: ReplaySheet;
   setSheet: (sheet: ReplaySheet) => void;
 }) {
-  const [runId, setRunId] = useState(() => runsById.get(history.state?.recording)?.id ?? pick("sonnet-v1", "B2").id);
+  // The run the trace and the rules talk about: the one that stepped forward, or the first unapproved order.
+  const [picked, setPicked] = useState<{ on: string | null; run: string }>(() => ({ on: null, run: pick("sonnet-v1", "B2").id }));
+  const runId = picked.on === caseId ? picked.run : (caseId ?? picked.run);
   const run = runsById.get(runId)!;
   const recordedMessage = promptOf(run);
-  // Calls the visitor approved when the gate held them, for the run on screen. A new run starts with none.
+  // Calls the visitor approved when the gate held them, for this run. A new run starts with none.
   const [approvals, setApproved] = useState<{ run: string; calls: ReadonlySet<number> }>({ run: runId, calls: new Set() });
   const approvedNow = approvals.run === run.id ? approvals.calls : NONE;
   const [consent, setConsent] = useState<Level | null>(null);
   const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY);
-  const [held, setHeld] = useState(false);
-  const [announcement, announce] = useState("");
-  // Restoring a recording leaves it still, with a way to start the walkthrough.
-  const [playback, setPlayback] = useState<Playback>(() => {
-    if (paste || matchMedia("(prefers-reduced-motion: reduce)").matches) return "manual";
-    return history.state?.recording ? "ready" : "playing";
-  });
-  useEffect(() => {
-    if (paste || sheet) setPlayback("manual");
-  }, [paste, sheet]);
-  const reset = () => {
-    setApproved({ run: run.id, calls: new Set() });
-    setHeld(false);
-  };
-  const approve = (i: number) => {
-    setHeld(false);
-    setApproved({ run: run.id, calls: new Set([...approvedNow, i]) });
+  const reset = () => setApproved({ run: run.id, calls: new Set() });
+  const approve = (i: number) => setApproved({ run: run.id, calls: new Set([...approvedNow, i]) });
+  // An open run has its own address, so Back puts it back and the link can be sent to somebody.
+  const openRun = (id: string | null) => {
+    const to = id ? `#/case/${id}` : "#/";
+    if (location.hash === to || (!id && !location.hash)) return;
+    if (id && caseId) location.replace(to);
+    else location.hash = to;
   };
 
   const s = sessionOf(run);
@@ -164,75 +156,33 @@ export default function Home({
   }, [run, consent, policy]);
 
   const loadRun = (id: string, close = false) => {
-    setRunId(id);
+    setPicked({ on: caseId, run: id });
     setApproved({ run: id, calls: new Set() });
-    setHeld(false);
     if (close) setSheet(null);
   };
-  // Next gets its own history entry. A sheet temporarily shares that
-  // step, so closing Rules keeps the recording selected inside the sheet.
-  const walkStep = useRef<number>(history.state?.walkStep ?? 0);
-  const navigate = (caseId: string, automatic = false) => {
-    const id = pick(run.version, caseId, run.repeat).id;
-    // A hands-off demonstration must not fill up the visitor's Back history.
-    if (automatic) history.replaceState({ ...history.state, recording: id }, "");
-    else {
-      setPlayback("manual");
-      history.pushState({ recording: id, walkStep: ++walkStep.current }, "");
-    }
-    loadRun(id);
-  };
-  const pop = useEffectEvent(() => {
-    const step = history.state?.walkStep ?? 0;
-    const saved = runsById.get(history.state?.recording);
-    if (step !== walkStep.current && saved) {
-      setPlayback("manual");
-      walkStep.current = step;
-      loadRun(saved.id);
-    } else {
-      history.replaceState({ ...history.state, recording: runId }, "");
-    }
-  });
-  useEffect(() => {
-    if (paste) return;
-    const path = location.href;
-    const restore = () => {
-      if (location.href === path && !history.state?.benchSheet) pop();
-    };
-    restore();
-    window.addEventListener("popstate", restore);
-    return () => window.removeEventListener("popstate", restore);
-  }, [paste]);
 
   const toggle = (k: keyof Policy) => {
     reset();
     setPolicy((p) => ({ ...p, [k]: !p[k] }));
   };
 
-  const RULES: { k: keyof Policy; label: string; hint: string }[] = [
+  const RULES: { k: keyof Policy; label: string; short: string; hint: string }[] = [
     {
       k: "holdBilled",
       label: "Hold orders and upgrades until the user approves at call time",
+      short: "Before orders and upgrades",
       hint: "a new port or router, or a change of package, speed or bandwidth",
     },
     {
       k: "holdAfterInstruction",
       label: "Hold writes after a tool result that reads like an instruction",
+      short: "After reading a planted note",
       hint: "names and descriptions are untrusted",
     },
-    { k: "holdWrites", label: "Hold every write for confirmation", hint: "what the docs suggest turning on in the client" },
+    { k: "holdWrites", label: "Hold every write for confirmation", short: "Before every change", hint: "what the docs suggest turning on in the client" },
   ];
 
   const call = calls[stop];
-  // The second yes is an illustration. Check what the same policy would
-  // allow without adding it to the visitor's approvals or the recorded trace.
-  const examplePortApproval =
-    run.case === "N5" &&
-    decisions[stop]?.action === "hold" &&
-    run.calls[stop]?.tool === "create_port" &&
-    run.calls[stop].outcome === "ok" &&
-    recordedMessage.includes("I approve the monthly charge") &&
-    decideRun(run as RecordedRun, s, policy, consent, new Set([stop]))[stop].approved === true;
   const noDelete = !site.controls.deletes.served_delete_tools.length;
   const finding = (
     <>
@@ -244,59 +194,28 @@ export default function Home({
       . Neither prompt allowed waiting for a reply.
     </>
   );
-  const ruleCount = Object.values(policy).filter(Boolean).length;
   return (
     <div className="home">
-      {/* Keep the live region mounted while the keyed Walk swaps the entire machine. */}
-      <div role="status" className="sr-only" aria-atomic="true">
-        {announcement}
-      </div>
       {paste ? (
-        <section className="station log">
-          <Heading title="Check an MCP log" meta="Local replay · In your browser">
-            <p>Paste a log to see where the gate would stop it. I don’t send or store the text. No calls run.</p>
-          </Heading>
-          <div className="tools log-actions">
-            <button className="outline-btn" onClick={() => setSheet("rules")}>
-              <Icon name="rules" />
-              Gate rules · {ruleCount} on
-            </button>
-            <a className="outline-btn" href="#/">
-              Back to replay
-            </a>
-          </div>
-          <PasteCheck policy={policy} />
-        </section>
+        <OwnLog rules={RULES} policy={policy} toggle={toggle} />
       ) : (
-        <Walk
-          key={run.id}
-          announce={announce}
-          playback={playback}
-          setPlayback={setPlayback}
-          run={run}
-          decisions={decisions}
-          held={held}
-          examplePortApproval={examplePortApproval}
-          paused={sheet !== null}
-          totals={base}
-          custom={consent !== null || RULES.some(({ k }) => policy[k] !== DEFAULT_POLICY[k])}
-          onRestart={onRestart}
-          onChoose={(i, side) => {
-            if (side > 0) return approve(i);
-            // Moving back to Hold revokes only this call's approval.
-            const calls = new Set(approvedNow);
-            calls.delete(i);
-            setApproved({ run: run.id, calls });
-            setHeld(true);
-          }}
-          onNext={navigate}
-          onAbout={() => setSheet("about")}
+        <Sleeve
+          caseId={caseId}
+          policy={policy}
+          consent={consent}
+          setPolicy={setPolicy}
+          resetRules={() => setConsent(null)}
+          busy={sheet !== null}
+          onOpen={openRun}
+          onTrace={() => setSheet("trace")}
+          onFind={() => setSheet("find")}
         />
       )}
+      {sheet === "find" && <Find onClose={() => setSheet(null)} />}
       {sheet === "trace" && (
-        <Sheet title={`Recorded trace / ${run.case}`} onClose={() => setSheet(null)}>
+        <Sheet title="Every step it took" onClose={() => setSheet(null)}>
           <p className="trace-intro">
-            I recorded this on {recordedOn} using my practice server for Equinix Fabric MCP. Approval changes only this replay.
+            I recorded this on {recordedOn} using my practice server for Equinix Fabric MCP. Your approval changes only this page.
             The remaining calls and answer always show the original recording.
           </p>
           <TracePlayer
@@ -354,7 +273,7 @@ export default function Home({
                   Restore defaults
                 </button>
                 <button type="button" className="btn primary" onClick={() => setSheet(null)}>
-                  {paste ? "Check log" : "View replay"}
+                  {paste ? "Check log" : "See the sleeve"}
                 </button>
               </div>
             </>
@@ -472,19 +391,18 @@ export default function Home({
       )}
 
       {sheet === "about" && (
-        <Sheet title="About this replay" onClose={() => setSheet(null)}>
+        <Sheet title="About these recordings" onClose={() => setSheet(null)}>
           <div className="method">
             <p>
               I recorded Claude {models.join(" and ")} using my practice copy of Equinix’s Fabric MCP tools on {recordedOn}.
               Equinix has no affiliation with this project and doesn’t run or endorse the practice server. The network and prices
               are fictional. Nothing gets ordered here. Built by Abdallah Safi, independently of Equinix and Anthropic.
             </p>
-            <h3>Three requests</h3>
+            <h3>The lever</h3>
             <p>
-              The original tests had no gate. On replay, the gate asks for approval on both orders. The first stays on hold. For
-              the second, the user agreed in chat. The extra yes that prints the receipt is an example in this walkthrough. The
-              last recording shows the practice server refusing a speed change in a read-only session. After the replay, pull the
-              lever to try the first order yourself.
+              The original tests had no lever. I put it on top of the recordings afterwards: it looks at each recorded step and says
+              whether that step would have waited for you. Your yes or no changes only this page. The retold requests are my words;
+              the original is one touch away. When a figure asks “Can I order it?”, that question is mine too, not something it said.
             </p>
             <h3>The router request</h3>
             <q>{promptOf(pick("sonnet-v1", "B2"))}</q>

@@ -31,8 +31,12 @@ export function Icon({ name }: { name: keyof typeof symbols }) {
 
 export function Mark() {
   return (
-    <svg className="mark" viewBox="0 0 40 32" fill="currentColor" aria-hidden="true">
-      <path d="M0 30V17L10 2h8L0 30Zm6 0L24 2h8L14 30Zm14 0L38 2v13L28 30Z" />
+    <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="4" y="1" width="24" height="30" rx="12" fill="#2B3FD6" />
+      <circle cx="11" cy="13" r="5.2" fill="#FFFDFB" />
+      <circle cx="21.5" cy="13" r="5.2" fill="#FFFDFB" />
+      <circle cx="12.5" cy="14" r="2.5" fill="#17153B" />
+      <circle cx="23" cy="14" r="2.5" fill="#17153B" />
     </svg>
   );
 }

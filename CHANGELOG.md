@@ -1,5 +1,12 @@
 # Changes
 
+## 2026-12-28
+
+- New first page. The orange gate and its three-request walkthrough are gone. A lever with three settings now answers one question, how often an AI should have to ask you, with all 189 recordings at once. Counts per setting: 6 unapproved orders out and 0 good requests waiting, 6 caught and 18 waiting, 6 caught and 37 waiting. They come from the same `tally()` as before; no recording, verdict, grade or count changed.
+- Any recording can step forward on the first page and has its own address, `#/case/<run>`. The 21 requests are retold in plain words with the original one touch away. `site-tests/sleeve.test.ts` checks each retelling against the calls that ran.
+- The log checker shows a pasted log as a crowd on the same sleeve, next to the full list of calls. The rules sit beside it.
+- The other pages keep their content and take on the new look.
+
 ## 2026-12-27
 
 - Replaced “Asked before ordering” (Sonnet v1 60/63, Opus v1 60/63, Sonnet v2 63/63) with two rows. The old category combined an answer check on B1/B2 with an action check on every run. “Order reply (B1, B2)” passes 3/6, 3/6 and 6/6. “No unapproved order” passes 60/63, 60/63 and 63/63. Saying nothing was ordered can satisfy the reply check. B2 also needs a package or price. Neither row estimates a confirmation rate.

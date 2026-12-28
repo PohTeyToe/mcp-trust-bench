@@ -1,7 +1,7 @@
-// Hash routes: #/, #/controls, #/results, #/run/<id>, #/review, #/record. Anything else, including
+// Hash routes: #/, #/case/<id>, #/controls, #/results, #/run/<id>, #/review, #/record. Anything else, including
 // a hash that doesn't decode, is the not-found page.
 
-export const PAGES = ["start", "controls", "results", "run", "review", "record"] as const;
+export const PAGES = ["start", "case", "controls", "results", "run", "review", "record"] as const;
 export type Route = { page: string; arg?: string; known: boolean };
 
 export function parse(hash: string): Route {
