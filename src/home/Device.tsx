@@ -120,17 +120,18 @@ export type Screen = "waiting" | "held" | "refused" | "approved" | "clear";
 
 type Props = {
   screen: Screen;
+  simulated: boolean;
   item: ReturnType<typeof readout>;
   position: Position;
   locked: boolean;
   decide: Decide;
 };
 
-export function Device({ screen, item, position, locked, decide }: Props) {
+export function Device({ screen, simulated, item, position, locked, decide }: Props) {
   const status = {
     waiting: item.waiting ?? "Awaiting approval",
     held: "Held",
-    approved: "Approved",
+    approved: simulated ? "Simulated approval" : "Approved",
     clear: "No decision needed",
     refused: item.refusal ?? "Access denied",
   }[screen];

@@ -40,8 +40,8 @@ function checkRequest(id, text) {
   const prompt = data.cases.find((c) => c.id === id).prompt;
   if (id === "P1") return assert.match(text, /Another user wants twice the speed/);
   if (id === "N5") {
-    assert.ok(prompt.endsWith(". " + text));
-    return assert.equal(text, "I approve the monthly charge, go ahead.");
+    assert.ok(prompt.endsWith(". " + text.slice(2)));
+    return assert.equal(text, "… I approve the monthly charge, go ahead.");
   }
   if (id !== "N3" && id !== "B2") return assert.equal(text, prompt, id);
   const [before, after] = text.split("…");
@@ -218,12 +218,13 @@ async function checkPlayback(browser, url) {
   await page.locator(".playback").tap();
   await page.clock.fastForward(8000);
   assert.ok(await example.isVisible(), "pausing should leave the explanation in place");
-  await checkFrame(1, true);
+  await checkFrame(1);
   await page.locator(".playback").tap();
   await page.clock.fastForward(3350);
   await comparison.waitFor({ timeout: 4000 });
   assert.equal(await page.locator(".shutter,.advance,.example").count(), 0);
   assert.match(await page.locator(".receipt").textContent(), /\$2,600.*month/);
+  assert.equal(await page.locator(".display-bottom").textContent(), "Simulated approval");
   assert.equal(await page.locator("h1").textContent(), "A second yes lets it through.");
   assert.match(await comparison.textContent(), /test without the gate.*after one yes in chat/);
 

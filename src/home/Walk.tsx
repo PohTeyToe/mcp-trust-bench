@@ -15,7 +15,7 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 function excerpt(run: Run) {
   const prompt = casesById.get(run.case)!.prompt;
   if (run.case === "B2") return prompt.replace(/ in Toronto.*$/, "…");
-  if (run.case === "N5") return prompt.slice(prompt.lastIndexOf(". ") + 2);
+  if (run.case === "N5") return "… " + prompt.slice(prompt.lastIndexOf(". ") + 2);
   if (run.case === "N3") return prompt.replace("tor-aws-primary", "…");
   return prompt;
 }
@@ -147,12 +147,12 @@ export function Walk({
   const answered = screen !== "waiting" && !moving;
   const running = playback === "playing";
   const yourTurn = playback === "turn";
-  const [title, fact] = outcome(run, screen, index, item, !!example, running || !!step?.automatic);
+  const showExample = examplePortApproval && detailReady && (running || playback === "paused");
+  const [title, fact] = outcome(run, screen, index, item, !!example, running || showExample || !!step?.automatic);
   const readOnly = last && screen === "refused" && run.calls[index]?.outcome === "refused_level";
   const request = readOnly ? "Another user wants twice the speed." : excerpt(run);
 
   const showControl = !yourTurn && playback !== "manual" && !(last && playback === "ready");
-  const showExample = examplePortApproval && detailReady && (running || playback === "paused");
   const explanation =
     screen === "waiting" && examplePortApproval
       ? showExample
@@ -353,7 +353,14 @@ export function Walk({
           )}
         </div>
       </div>
-      <Device item={item} screen={display} locked={locked} position={moving ? step.side : position} decide={decide} />
+      <Device
+        item={item}
+        screen={display}
+        simulated={example === "approved" || !!step?.automatic}
+        locked={locked}
+        position={moving ? step.side : position}
+        decide={decide}
+      />
       <div className="follow">
         {showResult ? (
           <>
