@@ -64,7 +64,7 @@
 .pause svg { width: 20px; height: 20px; }
 
 .stage[data-wide="false"] h1 { left: 16px; right: 12px; top: 0; font-size: clamp(30px, 9.3vw, 54px); white-space: normal; text-wrap: balance; }
-.stage[data-wide="false"] { min-height: 640px; }
+.stage[data-wide="false"] { min-height: 520px; }
 .stage[data-wide="false"] .bubble::before { left: -15px; width: 19px; }
 .stage[data-wide="false"][data-focus="case"] canvas:first-of-type { opacity: 0; }
 .stage[data-wide="false"][data-focus="case"] .crowd-field { pointer-events: none; }
@@ -88,6 +88,15 @@
 .stage[data-wide="false"] .small-line { max-width: none; left: 16px; right: 16px; font-size: 16px; line-height: 1.05; text-wrap: balance; }
 .stage[data-wide="false"] .hud { bottom: 8px; }
 .stage[data-wide="false"] .small-line + .extras { display: none; } /* the menu has it */
+/* what a phone browser's own bars leave */
+.stage[data-low="true"] .line { font-size: 21px; }
+.stage[data-low="true"] .line.long { font-size: 18px; }
+.stage[data-low="true"] .numbers { margin-top: 6px; }
+.stage[data-low="true"] .numbers dd { font-size: 42px; }
+.stage[data-low="true"] .numbers dt { width: auto; max-width: 8em; font-size: 16px; }
+.stage[data-low="true"] .lever { margin-top: 12px; }
+.stage[data-low="true"] .stops { margin-top: 4px; }
+.stage[data-low="true"] .hud { bottom: 4px; }
 
 /* not much width beside her: the sentence gets a row of its own */
 .stage[data-stack="true"] .hud { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
