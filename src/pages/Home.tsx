@@ -1,4 +1,4 @@
-import { lazy, useMemo, useState } from "react";
+import { lazy, useEffect, useMemo, useState } from "react";
 import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabel, type Run } from "../data";
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
@@ -35,9 +35,12 @@ const catalog: { package: string; monthly_usd: number }[] = lookup ? JSON.parse(
 
 export default function Home({ paste = false }: { paste?: boolean }) {
   const [runId, setRunId] = useState(() => runsById.get(history.state?.recording)?.id ?? pick("sonnet-v1", "B2").id);
-  // Save the return point before following a run link or opening its trace.
-  // Scrubbing should never add history entries or write state on every move.
-  const rememberRun = () => history.replaceState({ ...history.state, recording: runId }, "");
+  // Back returns to the recording that was on screen, whichever way the visitor left. Waiting a
+  // moment keeps scrubbing from writing on every move, and no history entries are added.
+  useEffect(() => {
+    const timer = setTimeout(() => history.replaceState({ ...history.state, recording: runId }, ""), 150);
+    return () => clearTimeout(timer);
+  }, [runId]);
   const run = runsById.get(runId)!;
   const recordedMessage = promptOf(run);
   // Calls the visitor approved when the gate held them, for the run on screen. A new run starts with none.
@@ -314,10 +317,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
           <div className="utilities">
             <button
               aria-label="View trace"
-              onClick={() => {
-                rememberRun();
-                setSheet("trace");
-              }}
+              onClick={() => setSheet("trace")}
             >
               Trace
             </button>
@@ -521,7 +521,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
               {versionLabel(run.version)} · Run {run.repeat}
             </h2>
             <p>
-              <a href={runHref(run.id)} onClick={rememberRun}>
+              <a href={runHref(run.id)}>
                 Full run and grading
               </a>{" "}
               · Code {run.verdict} · <a href="#/results/cases">All cases</a>

@@ -393,6 +393,8 @@ button,summary { -webkit-tap-highlight-color:transparent; }
   background:linear-gradient(45deg,transparent 42%,white 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,white 42% 58%,transparent 58%);
 }
 .lamp.failed {background:var(--fail);}
+/* Held by the gate, and the recording failed as well. */
+.lamp.f-held.failed {background:linear-gradient(135deg,#ff5510 49%,var(--fail) 51%);}
 .cursor {
   position:absolute;
   inset:0;

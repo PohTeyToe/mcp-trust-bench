@@ -352,6 +352,18 @@ async function check(browser, width, height, phone, url) {
   await page.goBack();
   await focus("#hero-title");
   assert.equal(await l(".recorded a").first().getAttribute("href"), selectedRun);
+  // Leaving through the header keeps the newest pick too, not the one remembered before.
+  await choose("D1", 2);
+  await page.waitForFunction(() => history.state?.recording === "sonnet-v1:D1:r2");
+  await click(l("header").getByRole("link", { name: "Results" }));
+  await focus(".results h1");
+  await page.goBack();
+  await focus("#hero-title");
+  assert.ok(decodeURIComponent(await l(".recorded a").first().getAttribute("href")).endsWith("sonnet-v1:D1:r2"));
+  // Held stays visible on a light that also failed.
+  const held = bank.locator(".lamp.f-held");
+  assert.equal(await held.count(), 24);
+  assert.match(await bank.locator(".lamp.f-held.failed").first().evaluate((e) => getComputedStyle(e).backgroundImage), /255, 85, 16/);
   await choose("N3");
   await status(/AWAITING APPROVAL.*CHANGE/is);
   await choose("N5", 3);
