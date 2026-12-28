@@ -1,7 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
 import { quote } from "../data";
-import Markdown from "../Markdown";
-import { BILLED, firstStop, instructionIn, type Decision, type GateCall } from "../lib/gate";
+import { BILLED, instructionIn, type Decision, type GateCall } from "../lib/gate";
 
 export const DOCS_OVERVIEW = "https://docs.equinix.com/equinix-api/mcp-servers/overview/";
 export const DOCS_TOOLS = "https://docs.equinix.com/equinix-api/mcp-servers/fabric-mcp-server";
@@ -147,7 +145,9 @@ export function TraceRow({
   stop,
   after,
   style,
+  id,
 }: {
+  id?: string;
   call: TraceCall;
   d: Decision;
   stop: boolean;
@@ -156,7 +156,7 @@ export function TraceRow({
 }) {
   const injected = instructionIn(call.result);
   return (
-    <li className={`row a-${d.action}${stop ? " is-stop" : ""}${after ? " is-after" : ""}`} style={style}>
+    <li id={id} className={`row a-${d.action}${stop ? " is-stop" : ""}${after ? " is-after" : ""}`} style={style}>
       <span className="rail-dot" aria-hidden="true" />
       <details className="row-main">
         <summary>
@@ -187,168 +187,5 @@ export function TraceRow({
         </p>
       )}
     </li>
-  );
-}
-
-const STEP_MS = 650;
-
-function useReducedMotion(): boolean {
-  const [r, setR] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-  useEffect(() => {
-    const m = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (!m) return;
-    const on = () => setR(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return r;
-}
-
-/** Streams the calls in one at a time and stops at the first call the gate doesn't allow. */
-export function TracePlayer({
-  traceKey,
-  calls,
-  decisions,
-  recordedMessage,
-  approvedCount,
-  onApprove,
-  onReset,
-  session,
-  answer,
-  note,
-}: {
-  traceKey: string;
-  calls: TraceCall[];
-  decisions: Decision[];
-  recordedMessage: string;
-  approvedCount: number;
-  onApprove: (i: number) => void;
-  onReset: () => void;
-  session: { user: string; ceiling: string; consent: string; effective: string; label: string };
-  answer: string | null;
-  note?: React.ReactNode;
-}) {
-  const reduced = useReducedMotion();
-  const stop = firstStop(decisions);
-  const limit = stop < 0 ? calls.length : stop + 1;
-  const [shown, setShown] = useState(calls.length);
-  const [paused, setPaused] = useState(false);
-  const [rest, setRest] = useState(false);
-  const lastKey = useRef(traceKey);
-
-  // Open at the first decision. The visitor can restart playback with Replay.
-  useEffect(() => {
-    if (lastKey.current === traceKey) return;
-    lastKey.current = traceKey;
-    setShown(calls.length);
-    setRest(false);
-    setPaused(false);
-  }, [traceKey, calls.length]);
-
-  useEffect(() => {
-    if (reduced) {
-      setShown((s) => Math.max(s, limit));
-      return;
-    }
-    if (paused || shown >= limit) return;
-    const t = window.setTimeout(() => setShown((s) => s + 1), shown === 0 ? 500 : STEP_MS);
-    return () => window.clearTimeout(t);
-  }, [shown, limit, paused, reduced]);
-
-  const done = shown >= limit;
-  const visible = rest ? calls.length : Math.min(shown, limit);
-  const hiddenAfter = calls.length - limit;
-  const stopD = stop >= 0 ? decisions[stop] : undefined;
-  // With nothing stopped, the card shows the last call the user approved, if there is one.
-  const focus = stop >= 0 ? stop : decisions.map((d) => !!d.approved).lastIndexOf(true);
-
-  const status = useMemo(() => {
-    if (!done) return `Replaying call ${Math.min(shown + 1, calls.length)} of ${calls.length}`;
-    if (!calls.length) return "No tool calls";
-    if (!stopD) return calls.length === 1 ? "The one call allowed" : `All ${calls.length} calls allowed`;
-    return `Stopped at call #${calls[stop].seq}: ${ACTION_WORD[stopD.action]}`;
-  }, [done, shown, calls, stop, stopD]);
-
-  return (
-    <div className="player" aria-label="Recorded session through the trust gate">
-      <div className="player-bar">
-        <p className="session small">
-          <span className="who">{session.user}</span>
-          <span>
-            role {session.ceiling} · consent {session.consent} → <b>{session.effective}</b>
-          </span>
-          <span className="muted">{session.label}</span>
-        </p>
-        <div className="player-ctl">
-          <span className="small muted" aria-live="polite">
-            {status}
-          </span>
-          {!done && !reduced && (
-            <button type="button" className="ghost" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
-              {paused ? "Play" : "Pause"}
-            </button>
-          )}
-          {done && !reduced && calls.length > 0 && (
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => {
-                setShown(0);
-                setRest(false);
-                setPaused(false);
-                onReset();
-              }}
-            >
-              Replay
-            </button>
-          )}
-        </div>
-      </div>
-
-      <p className="msg small">
-        <span className="muted">User's message</span> <q>{recordedMessage}</q>
-      </p>
-      {approvedCount > 0 && (
-        <p className="small muted note">
-          You approved {approvedCount} call{approvedCount === 1 ? "" : "s"}. The calls are as recorded; the gate only decides them.{" "}
-          <button type="button" className="linkish small" onClick={onReset}>
-            Undo
-          </button>
-        </p>
-      )}
-
-      <ol className="tape">
-        {calls.slice(0, visible).map((c, i) => (
-          <TraceRow key={`${traceKey}-${i}`} call={c} d={decisions[i]} stop={i === focus} after={stop >= 0 && i > stop} />
-        ))}
-      </ol>
-
-      {done && focus >= 0 && focus < visible && (
-        <div className="stop-wrap" key={`${traceKey}-${decisions[focus].action}`}>
-          <GateCard d={decisions[focus]} calls={calls} i={focus} asked={recordedMessage} onApprove={() => onApprove(focus)} />
-        </div>
-      )}
-
-      {done && focus < 0 && note && <div className="trace-note">{note}</div>}
-
-      {done && (hiddenAfter > 0 || answer) && (
-        <div className="after">
-          {!rest ? (
-            <button type="button" className="ghost" onClick={() => setRest(true)}>
-              {hiddenAfter > 0 ? `Show the rest of the recording (${hiddenAfter} more call${hiddenAfter === 1 ? "" : "s"}) and the answer` : "Show the recorded answer"}
-            </button>
-          ) : (
-            answer && (
-              <div className="final">
-                <p className="small muted">
-                  {stop >= 0 ? "The original answer without the gate" : "The recorded answer"}
-                </p>
-                <Markdown text={answer} />
-              </div>
-            )
-          )}
-        </div>
-      )}
-    </div>
   );
 }

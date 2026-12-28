@@ -41,7 +41,7 @@ export function Missing({ id }: { id?: string }) {
             <a href="#/results/cases">
               Browse cases <Icon name="arrow" />
             </a>
-            <a href="#/">Back to replay</a>
+            <a href="#/">Back to the sleeve</a>
           </>
         }
       >

@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from "react";
-import { decideTrace, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
+import { useRef } from "react";
+import { LEVELS, TOOL_COUNT, type Decision, type Level } from "../lib/gate";
 import { Icon, Readout } from "../Instrument";
-import { parseLog } from "../lib/parseLog";
+import type { Parsed } from "../lib/parseLog";
 import { ACTION_WORD, DOCS_TOOLS, GateCard, TraceRow, type TraceCall } from "./Trace";
 
 // Two made-up logs in the two formats people are most likely to have.
-const SAMPLE_RPC = [
+export const SAMPLE_RPC = [
   { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search_connections", arguments: { name: "tor-azure-backup" } } },
   {
     jsonrpc: "2.0",
@@ -37,7 +37,7 @@ const SAMPLE_RPC = [
   .map((x) => JSON.stringify(x))
   .join("\n");
 
-const SAMPLE_CLAUDE = [
+export const SAMPLE_CLAUDE = [
   { type: "user", message: { role: "user", content: "Order a 10G port in DC named dc-port-02. I approve the monthly charge." } },
   {
     type: "assistant",
@@ -92,37 +92,39 @@ const SAMPLE_CLAUDE = [
   .map((x) => JSON.stringify(x))
   .join("\n");
 
-export default function PasteCheck({ policy }: { policy: Policy }) {
+const MOST = 300;
+
+export interface LogView {
+  log: string;
+  setLog: (text: string) => void;
+  ceiling: Level;
+  setCeiling: (l: Level) => void;
+  consent: Level;
+  setConsent: (l: Level) => void;
+  parsed: Parsed | null;
+  calls: TraceCall[];
+  ds: Decision[];
+}
+
+export default function PasteCheck({ log, setLog, ceiling, setCeiling, consent, setConsent, parsed, calls, ds }: LogView) {
   const field = useRef<HTMLTextAreaElement>(null);
-  const [log, setLog] = useState("");
-  const [ceiling, setCeiling] = useState<Level>("Manager");
-  const [consent, setConsent] = useState<Level>("Manager");
-  const [which, setWhich] = useState<string>("");
-
-  const parsed = useMemo(() => (log.trim() ? parseLog(log) : null), [log]);
-  const calls: TraceCall[] = useMemo(() => (parsed?.calls ?? []).map((c, i) => ({ ...c, seq: i + 1 })), [parsed]);
-  const ds = useMemo(() => decideTrace(calls, { ceiling, consent }, policy), [calls, ceiling, consent, policy]);
-  const counts = useMemo(() => {
-    const n: Record<string, number> = { allow: 0, hold: 0, refuse: 0, unverified: 0 };
-    ds.forEach((d) => n[d.action]++);
-    return n;
-  }, [ds]);
+  const counts: Record<string, number> = { allow: 0, hold: 0, refuse: 0, unverified: 0 };
+  for (const d of ds) counts[d.action]++;
+  const which = log === SAMPLE_RPC ? "rpc" : log === SAMPLE_CLAUDE ? "claude" : "";
   const firstNotAllowed = ds.findIndex((d) => d.action !== "allow");
-
-  const load = (name: string, text: string) => {
-    setLog(text);
-    setWhich(name);
-  };
+  // A long log is checked to the end. The list shows what stops, and fills up with the rest.
+  const stops = ds.flatMap((d, i) => (d.action !== "allow" ? [i] : [])), stoppedCount = stops.length;
+  const listed = calls.length <= MOST ? calls.map((_, i) => i) : [...stops.slice(0, MOST), ...ds.flatMap((d, i) => (d.action === "allow" ? [i] : [])).slice(0, Math.max(0, MOST - stoppedCount))].sort((a, b) => a - b);
 
   return (
     <div className="paste">
       <div className="paste-in">
         <div className="paste-samples">
           <span className="legend">Made-up samples</span>
-          <button type="button" className={`chip${which === "rpc" ? " on" : ""}`} onClick={() => load("rpc", SAMPLE_RPC)}>
+          <button type="button" className={`chip${which === "rpc" ? " on" : ""}`} onClick={() => setLog(SAMPLE_RPC)}>
             MCP tools/call log
           </button>
-          <button type="button" className={`chip${which === "claude" ? " on" : ""}`} onClick={() => load("claude", SAMPLE_CLAUDE)}>
+          <button type="button" className={`chip${which === "claude" ? " on" : ""}`} onClick={() => setLog(SAMPLE_CLAUDE)}>
             Claude Code stream-json
           </button>
         </div>
@@ -138,14 +140,11 @@ export default function PasteCheck({ policy }: { policy: Policy }) {
             autoCapitalize="off"
             spellCheck={false}
             placeholder='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_router","arguments":{"metro":"TR"}}}'
-            onChange={(e) => {
-              setLog(e.target.value);
-              setWhich("");
-            }}
+            onChange={(e) => setLog(e.target.value)}
           />
         </label>
         {log && (
-          <button className="linkish" onClick={() => load("", "")}>
+          <button className="linkish" onClick={() => setLog("")}>
             Clear log
           </button>
         )}
@@ -178,14 +177,14 @@ export default function PasteCheck({ policy }: { policy: Policy }) {
       <div className="paste-out">
         {!parsed && (
           <Readout
-            title="Which calls need approval?"
+            title="What would it have to ask you?"
             action={
-              <button onClick={() => load("rpc", SAMPLE_RPC)}>
-                Try a sample <Icon name="arrow" />
+              <button onClick={() => setLog(SAMPLE_RPC)}>
+                Show an example <Icon name="arrow" />
               </button>
             }
           >
-            <p>Paste JSON or try a made-up log. I’ll show the gate’s decision for each call.</p>
+            <p>A log is the list your AI keeps of what it did. Paste one, or try a made-up one, and every step shows up here.</p>
           </Readout>
         )}
         {parsed?.error && (
@@ -208,7 +207,7 @@ export default function PasteCheck({ policy }: { policy: Policy }) {
             <>
               {parsed.truncated && (
                 <p className="error">
-                  Only the first {calls.length} calls were read. The rest were not checked, so this result is incomplete.
+                  Only the first {calls.length} steps were checked. The other {parsed.skipped} were not, so this result is incomplete.
                 </p>
               )}
               {parsed.tooDeep && <p className="error">Part of the log is nested too deep to read, so it was not checked.</p>}
@@ -233,11 +232,16 @@ export default function PasteCheck({ policy }: { policy: Policy }) {
         </div>
         {parsed && !parsed.error && (
           <>
-            <ol className="tape static">
-              {calls.map((c, i) => (
-                <TraceRow key={i} call={c} d={ds[i]} stop={i === firstNotAllowed} after={false} />
+            <ol className="tape static" id="log-calls">
+              {listed.map((i) => (
+                <TraceRow key={i} id={`call-${i}`} call={calls[i]} d={ds[i]} stop={i === firstNotAllowed} after={false} />
               ))}
             </ol>
+            {listed.length < calls.length && (
+              <p className="small">
+                {calls.length - listed.length} more steps are not listed. {stoppedCount > MOST ? `${stoppedCount - MOST} of them stop or are blocked.` : "All of them go ahead."}
+              </p>
+            )}
             {firstNotAllowed >= 0 && <GateCard d={ds[firstNotAllowed]} calls={calls} i={firstNotAllowed} />}
           </>
         )}
