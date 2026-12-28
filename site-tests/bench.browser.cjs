@@ -96,12 +96,17 @@ async function checkRoom(browser, url) {
       return out;
     });
   const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40))));
-  for (const [width, height] of [[390, 844], [844, 390], [900, 800], [320, 568], [568, 320], [667, 375], [740, 360], [768, 1024], [1024, 768], [600, 600], [896, 600], [1280, 640], [1440, 900], [1920, 1080]]) {
+  for (const [width, height] of [[390, 844], [390, 664], [360, 616], [375, 547], [844, 390], [900, 800], [320, 568], [568, 320], [667, 375], [740, 360], [768, 1024], [1024, 768], [600, 600], [896, 600], [1280, 640], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     for (const level of [1, 2]) {
       await page.evaluate((l) => { location.hash = "#/"; document.querySelectorAll(".stops button")[l].click(); }, level);
       await settle();
       assert.deepEqual(await covered(), [], `${width}x${height}, stop ${level}`);
+      // A phone browser's own bars leave about 616 to 664 of the height. The lever and its three words have to be in that.
+      if (width < 700 && height >= 600) {
+        const end = await page.evaluate(() => Math.round(document.querySelector(".stops").getBoundingClientRect().bottom + scrollY));
+        assert.ok(end <= height, `${width}x${height}: the lever ends at ${end}, below the window`);
+      }
     }
     for (const id of ["sonnet-v1:B2:r1", "sonnet-v2:P2:r1", "sonnet-v1:P3:r1"]) {
       await page.evaluate((h) => { location.hash = "#/case/" + h; }, id);

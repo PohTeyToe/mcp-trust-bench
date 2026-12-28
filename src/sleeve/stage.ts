@@ -39,9 +39,9 @@ export function createStage(els: Els, still: boolean) {
   function layout() {
     W = els.root.clientWidth; H = els.root.clientHeight; D = Math.min(slow ? 1.5 : 2, devicePixelRatio || 1); if (W < 900) D = Math.min(1.5, D);
     // Words, numbers and the lever come first: they take the room they need, and the picture gets what is left above them.
-    const wide = W >= 900 || W > H * 1.15, short = wide && H < 500, n = Math.max(1, members.length), root = els.root, title = root.querySelector("h1")!, small = root.querySelector<HTMLElement>(".small-line")!;
+    const wide = W >= 900 || W > H * 1.15, short = wide && H < 500, low = !wide && H < 640, n = Math.max(1, members.length), root = els.root, title = root.querySelector("h1")!, small = root.querySelector<HTMLElement>(".small-line")!;
     const most1 = Math.min(W / 1440, H / 840, 1.5), type = short ? 0.5 : wide ? Math.max(0.72, most1) : 0.74, below = (el: HTMLElement) => el.offsetTop + el.offsetHeight;
-    root.style.setProperty("--s", String(type)); root.dataset.wide = String(wide); root.dataset.short = String(short); root.dataset.stack = String(wide && !short && W - 624 * most1 < 620);
+    root.style.setProperty("--s", String(type)); root.dataset.wide = String(wide); root.dataset.short = String(short); root.dataset.low = String(low); root.dataset.stack = String(wide && !short && W - 624 * most1 < 620);
     small.style.top = ""; els.hud.style.left = wide ? 580 * most1 + "px" : ""; if (!wide) small.style.top = below(title) + 2 + "px";
     const head = Math.max(below(title), below(small));
     if (wide) {
@@ -49,9 +49,10 @@ export function createStage(els: Els, still: boolean) {
       const gy = els.hud.offsetTop - 18 * s, saidY = Math.max(head + 32 * type, gy - 468 * s);
       L = { s, wide, px: -12 * s, py: gy - 428 * s, k: 0, hh: 172 * s, gy, ask: 44 * s, row: 34 * s, fx: x, fw: W - x - 44 * s, fy: Math.max(saidY + 50 * type, gy - 392 * s), fb: gy - 140 * s, fh: 0, saidX: 356 * s, saidY, saidW: Math.min(W - 400 * s, Math.max(940 * s, 440)), r: 0, rest: 0, sayX: 640 * s, sayB: gy + 12 * s, sayW: Math.min(Math.max(560 * s, short ? 620 : 420), W - 660 * s), tx: 0, cuff: [0, 0] };
     } else {
-      const top = head + 20, foot = els.hud.offsetTop - 8, s = clamp(Math.min((foot - top - 150) / 660, W / 780), 0.34, 0.86), f = top + 660 * s;
+      // A phone browser's own bars leave little height: she gets smaller and the crowd closes up, so that the lever stays on the screen.
+      const top = head + (low ? 10 : 20), foot = els.hud.offsetTop - 8, s = clamp(Math.min((foot - top - (low ? 96 : 150)) / 660, W / 780), low ? 0.27 : 0.34, 0.86), f = top + 660 * s;
       // She sits high on a sofa; the sleeve comes down beside her in folds, so all of it is seen; they step up in front.
-      L = { s, wide, px: -56 * s, py: top, k: 0, hh: 184 * s, gy: f, ask: 54 * s, row: 0, fx: W * 0.035, fw: W * 0.93, fy: f + 36, fb: foot, fh: 0, saidX: 306 * s, saidY: top + 96 * s, saidW: W - 306 * s - 12, r: 0, rest: 0, sayX: 0, sayB: f + 4, sayW: 0, tx: 0, cuff: [0, 0] };
+      L = { s, wide, px: -56 * s, py: top, k: 0, hh: 184 * s, gy: f, ask: 54 * s, row: 0, fx: W * 0.035, fw: W * 0.93, fy: f + (low ? 26 : 36), fb: foot, fh: 0, saidX: 306 * s, saidY: top + 96 * s, saidW: W - 306 * s - 12, r: 0, rest: 0, sayX: 0, sayB: f + 4, sayW: 0, tx: 0, cuff: [0, 0] };
     }
     L.cuff = [CUFF[0] * L.s + L.px, CUFF[1] * L.s + L.py];
     L.tx = L.cuff[0] + (wide ? 58 : -120) * L.s;

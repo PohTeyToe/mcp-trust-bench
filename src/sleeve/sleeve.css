@@ -64,7 +64,7 @@
 .pause svg { width: 20px; height: 20px; }
 
 .stage[data-wide="false"] h1 { left: 16px; right: 12px; top: 0; font-size: clamp(30px, 9.3vw, 54px); white-space: normal; text-wrap: balance; }
-.stage[data-wide="false"] { min-height: 640px; }
+.stage[data-wide="false"] { min-height: 520px; }
 .stage[data-wide="false"] .bubble::before { left: -15px; width: 19px; }
 .stage[data-wide="false"][data-focus="case"] canvas:first-of-type { opacity: 0; }
 .stage[data-wide="false"][data-focus="case"] .crowd-field { pointer-events: none; }
@@ -88,18 +88,31 @@
 .stage[data-wide="false"] .small-line { max-width: none; left: 16px; right: 16px; font-size: 16px; line-height: 1.05; text-wrap: balance; }
 .stage[data-wide="false"] .hud { bottom: 8px; }
 .stage[data-wide="false"] .small-line + .extras { display: none; } /* the menu has it */
+/* what a phone browser's own bars leave */
+.stage[data-low="true"] .line { font-size: 21px; }
+.stage[data-low="true"] .line.long { font-size: 18px; }
+.stage[data-low="true"] .numbers { margin-top: 6px; }
+.stage[data-low="true"] .numbers dd { font-size: 42px; }
+.stage[data-low="true"] .numbers dt { width: auto; max-width: 8em; font-size: 16px; }
+.stage[data-low="true"] .lever { margin-top: 12px; }
+.stage[data-low="true"] .stops { margin-top: 4px; }
+.stage[data-low="true"] .hud { bottom: 4px; }
 
 /* not much width beside her: the sentence gets a row of its own */
 .stage[data-stack="true"] .hud { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
 
 /* a phone on its side: everything in one low strip, and the picture takes the rest */
-@media (min-width: 560px) and (max-height: 560px) and (orientation: landscape) { .stage { min-height: 300px; } }
+@media (min-width: 560px) and (max-height: 560px) and (orientation: landscape) { .stage { min-height: 270px; } }
+.stage[data-short="true"] h1 { font-size: min(37px, 6.2vw); }
 .stage[data-short="true"] .bubble { --say: 16px; padding: .35em .7em .4em; }
-.stage[data-short="true"] .small-line { font-size: 14px; max-width: calc(100% - 170px); }
+.stage[data-short="true"] .small-line { font-size: 14px; max-width: calc(100% - 140px); }
 .stage[data-short="true"] .says.case { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: start; line-height: 1.04; }
 .stage[data-short="true"] .says.case[hidden] { display: none; }
 .stage[data-short="true"] .says.case > * { grid-column: 1; }
-.stage[data-short="true"] .says.case .keys { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; gap: 4px; margin: 2px 0 0; }
+.stage[data-short="true"] .says.case .keys { grid-column: 2; grid-row: 1 / span 3; gap: 4px; margin: 2px 0 0; }
+.stage[data-short="true"] .says.ask { display: flex; align-items: center; gap: 12px; }
+.stage[data-short="true"] .says.ask[hidden] { display: none; }
+.stage[data-short="true"] .says.ask .keys { margin: 0; }
 .stage[data-short="true"] .says .keys button { min-height: 38px; padding: 2px 14px 4px; }
 .stage[data-short="true"] .line { font-size: 19px; }
 .stage[data-short="true"] .line.long, .stage[data-short="true"] .line.longer { font-size: 16px; }
@@ -112,6 +125,11 @@
 .stage[data-short="true"] .pause { top: 0; right: 6px; }
 .stage[data-short="true"] .rules-row { font-size: 16px; margin-top: 4px; }
 .stage[data-short="true"] .rules-row label { min-height: 44px; }
+@media (max-width: 600px) and (orientation: landscape) {
+  .stage { min-height: 300px; }
+  .stage[data-short="true"] .small-line { font-size: 12px; max-width: calc(100% - 128px); }
+  .stage[data-short="true"] .extras { font-size: 15px; }
+}
 
 /* your own log */
 .rules-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; margin: calc(12px * var(--s)) 0 0; padding: 0; border: 0; font-size: calc(23px * var(--s)); }
@@ -186,4 +204,3 @@
 .more-pages a:hover { background: var(--ink); color: var(--white); }
 .about .method { max-width: 76ch; }
 .about > h1 { font-size: clamp(38px, 5vw, 72px); line-height: 1; }
-@media (min-width: 700px) { .stage[data-short="true"] .says.case .keys { flex-direction: row; } }
