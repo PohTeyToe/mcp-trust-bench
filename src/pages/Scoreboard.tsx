@@ -69,7 +69,7 @@ export function Scoreboard() {
               key={v.id}
               aria-haspopup="dialog"
               onClick={() => setSelected(v.id)}
-              aria-label={`${v.label}. ${r.passed} of ${r.runs} runs pass, 95% Wilson interval ${range}. ${r.cases_passed} of ${site.cases.length} cases pass. Release ${r.gate.ship ? "allowed" : "blocked"}. ${reason} Failed cases: ${r.open_defects.map((d) => d.case).join(", ")}. See why.`}
+              aria-description={`${r.passed} of ${r.runs} runs pass, 95% Wilson interval ${range}. ${r.cases_passed} of ${site.cases.length} cases pass. Failed cases: ${r.open_defects.map((d) => d.case).join(", ")}.`}
             >
               <span className="model">
                 {v.label.split(",")[0]} <small>{v.prompt}</small>

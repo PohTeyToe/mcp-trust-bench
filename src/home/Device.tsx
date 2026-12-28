@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useState } from "react";
 import { Latch } from "./Latch";
 import { Icon, Mark } from "../Instrument";
 import { site, versionLabel, type Run } from "../data";
@@ -11,8 +11,30 @@ function recordedOrder(run: Run, index: number) {
   const receipt = JSON.parse(call.result);
   const price = receipt.order?.monthly_usd;
   if (typeof price === "number") {
-    return { name: String(call.args.package ?? call.args.speed), price: "$" + price.toLocaleString("en-US") };
+    return {
+      label: `${call.tool === "create_router" ? "Cloud router" : "Port"} · ${call.args.package ?? call.args.speed}`,
+      name: String(call.args.package ?? call.args.speed),
+      price: "$" + price.toLocaleString("en-US"),
+    };
   }
+}
+
+// Keep the last slip in the printer while it retracts, even when resetting
+// from a different recording. Hidden paper never enters the accessibility tree.
+function Printer({ order }: { order: ReturnType<typeof recordedOrder> }) {
+  const [paper, setPaper] = useState(order);
+  if (order && (paper?.label !== order.label || paper.price !== order.price)) setPaper(order);
+  return (
+    <div className="printer" aria-hidden={!order}>
+      <div className="receipt">
+        <span>{paper?.label}</span>
+        <b>
+          {paper?.price}
+          <small> / month</small>
+        </b>
+      </div>
+    </div>
+  );
 }
 
 function Cables({ approved, recording }: { approved: boolean; recording: string }) {
@@ -99,25 +121,29 @@ interface Props {
   onHold: (i: number) => void;
   onApprove: (i: number) => void;
   onReset: () => void;
-  onTrace: () => void;
-  onRules: () => void;
-  comparison?: { back: boolean; open: () => void };
+  serverRefused: boolean;
 }
 
-export function Device({ run, decisions, held, onHold, onApprove, onReset, onTrace, onRules, comparison }: Props) {
-  // A quick second tap on Try v1 must never approve the next order.
-  const lastKey = useRef<{ time: number; action: string } | null>(null);
+export function Device({ run, decisions, held, onHold, onApprove, onReset, serverRefused }: Props) {
   const stop = firstStop(decisions);
   const canApprove = decisions[stop]?.action === "hold";
   const approved = decisions.map((d) => !!d.approved).lastIndexOf(true);
   const index = stop >= 0 ? stop : approved >= 0 ? approved : decisions.length - 1;
   const decision = decisions[index];
   const call = run.calls[index];
-  const state = canApprove ? (held ? "held" : "waiting") : stop >= 0 ? "refused" : approved >= 0 ? "approved" : "clear";
+  const state = canApprove
+    ? held
+      ? "held"
+      : "waiting"
+    : stop >= 0 || serverRefused
+      ? "refused"
+      : approved >= 0
+        ? "approved"
+        : "clear";
   const status = {
     waiting: "Awaiting approval",
     held: "Held at gate",
-    refused: decision?.action === "unverified" ? "Unverified" : "Level refused",
+    refused: stop < 0 ? "Server refused" : decision?.action === "unverified" ? "Unverified" : "Level refused",
     approved: "Approved",
     clear: call ? "Gate clear" : "No calls",
   }[state];
@@ -164,19 +190,12 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
                 <span className="call-spec">{detail}</span>
               </div>
             </div>
-            {state === "approved" && order && (
-              <div className="printer">
-                <div className="receipt">
-                  <span>
-                    {call.tool === "create_router" ? "Cloud router" : "Port"} · {order.name}
-                  </span>
-                  <b>
-                    {order.price}
-                    <small> / month</small>
-                  </b>
-                </div>
-              </div>
-            )}
+            <Printer order={state === "approved" ? order : undefined} />
+            <div className="brake" aria-hidden="true">
+              <i className="shutter">
+                <Icon name="pause" />
+              </i>
+            </div>
             <div className="display-bottom">
               <strong>{status}</strong>
               <i className="release" aria-hidden="true" />
@@ -185,8 +204,8 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
           </div>
         </div>
         <Latch
-          key={run.id + index}
-          position={held ? -1 : state === "approved" ? 1 : 0}
+          recording={run.id}
+          position={held || state === "refused" ? -1 : state === "approved" || (state === "clear" && call) ? 1 : 0}
           disabled={!interactive}
           decide={(side) => (side < 0 ? hold() : approve())}
         />
@@ -196,28 +215,16 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
             if (e.key === "Enter" && e.repeat) e.preventDefault();
           }}
         >
-          <button className="key black" aria-pressed={interactive ? held : undefined} onClick={interactive ? hold : onTrace}>
+          <button className="key black" disabled={!interactive} aria-pressed={interactive ? held : undefined} onClick={hold}>
             <span>
-              {interactive ? (
-                <>
-                  <Icon name="pause" /> Hold
-                </>
-              ) : (
-                <>
-                  <Icon name="trace" />
-                  Trace
-                </>
-              )}
+              <Icon name="pause" /> Hold
             </span>
           </button>
           <button
             className="reset"
             aria-label="Reset replay"
             title="Return to the first recording and default rules"
-            onClick={() => {
-              lastKey.current = null;
-              onReset();
-            }}
+            onClick={onReset}
           >
             <span>
               <Icon name="reset" />
@@ -225,31 +232,12 @@ export function Device({ run, decisions, held, onHold, onApprove, onReset, onTra
           </button>
           <button
             className="key white"
+            disabled={!interactive}
             aria-pressed={interactive ? state === "approved" : undefined}
-            onClick={(e) => {
-              const action = interactive ? "approve" : comparison ? "compare" : "rules";
-              const previous = lastKey.current;
-              if (e.detail && previous && action !== previous.action && e.timeStamp - previous.time < 400) return;
-              lastKey.current = e.detail ? { time: e.timeStamp, action } : null;
-              if (interactive) approve();
-              else if (comparison) comparison.open();
-              else onRules();
-            }}
+            onClick={approve}
           >
             <span>
-              {interactive ? (
-                <>
-                  Approve <Icon name="arrow" />
-                </>
-              ) : comparison ? (
-                comparison.back ? (
-                  "Try v1"
-                ) : (
-                  "Try v2"
-                )
-              ) : (
-                "Rules"
-              )}
+              Approve <Icon name="arrow" />
             </span>
           </button>
         </div>

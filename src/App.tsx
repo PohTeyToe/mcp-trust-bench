@@ -148,9 +148,7 @@ export default function App() {
               {label}
             </a>
           ))}
-          <a href={REPO}>
-            Code <Icon name="external" />
-          </a>
+          <a href={REPO}>Code</a>
         </nav>
       </header>
       <main id="main" ref={main} tabIndex={-1}>

@@ -34,12 +34,15 @@ const lookup = pick("sonnet-v1", "B2").calls.find(
 const catalog: { package: string; monthly_usd: number }[] = lookup ? JSON.parse(lookup.result).data : [];
 
 export default function Home({ paste = false }: { paste?: boolean }) {
-  const [runId, setRunId] = useState(() => pick("sonnet-v1", "B2").id);
+  const [runId, setRunId] = useState(() => runsById.get(history.state?.recording)?.id ?? pick("sonnet-v1", "B2").id);
+  // Save the return point before following a run link or opening its trace.
+  // Scrubbing should never add history entries or write state on every move.
+  const rememberRun = () => history.replaceState({ ...history.state, recording: runId }, "");
   const run = runsById.get(runId)!;
   const recordedMessage = promptOf(run);
   // Calls the visitor approved when the gate held them, for the run on screen. A new run starts with none.
-  const [approved, setApproved] = useState<{ run: string; calls: ReadonlySet<number> }>({ run: runId, calls: new Set() });
-  const approvedNow = approved.run === run.id ? approved.calls : NONE;
+  const [approvals, setApproved] = useState<{ run: string; calls: ReadonlySet<number> }>({ run: runId, calls: new Set() });
+  const approvedNow = approvals.run === run.id ? approvals.calls : NONE;
   const [consent, setConsent] = useState<Level | null>(null);
   const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY);
   const [sheet, setSheet] = useState<"about" | "trace" | "rules" | null>(null);
@@ -180,15 +183,12 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   const router = ordered.some((r) => r.id === run.id);
   const call = calls[stop];
   const canApprove = decisions[stop]?.action === "hold";
-  const approvedOrder = stop < 0 && decisions.some((d) => d.approved);
-  const waiting = canApprove && !held;
-  const intro = router && waiting && call.tool === "create_router";
+  const intro = router && canApprove && !held && call.tool === "create_router";
   const asksFirst = run.case === "B2" && run.version === "sonnet-v2" && stop < 0;
-  const turnedAway =
-    stop < 0 && consent === null
-      ? run.calls.find((c) => c.outcome === "refused_scope" || c.outcome === "refused_level")
-      : undefined;
-  const compare = run.case === "B2" && run.version.startsWith("sonnet-") && stop < 0;
+  const turnedAway = run.calls.find((c) => c.outcome === "refused_scope" || c.outcome === "refused_level");
+  const approved = stop < 0 && !turnedAway && decisions.some((d) => d.approved);
+  const compare = run.case === "B2" && run.version.startsWith("sonnet-") && (held || stop < 0);
+  const noDelete = !site.controls.deletes.served_delete_tools.length;
   const finding = (
     <>
       {models.join(" and ")} chose {free && "the free "}
@@ -196,17 +196,15 @@ export default function Home({ paste = false }: { paste?: boolean }) {
       <strong>
         {ordered.length} of {b2.length} runs
       </strong>
-      . Prompt v1 ruled out waiting for a reply.
+      . Neither prompt allowed waiting for a reply.
     </>
   );
   const showFinding = router && (held || stop < 0);
+  // A request is not evidence that the model carried it out. Even a successful
+  // write can be a diagnostic command, without any change to the network.
   function describeReplay() {
-    if (intro) return ["Let Claude order this router?", "Claude can’t undo it."];
-    if (held) {
-      return router
-        ? ["Order held.", finding]
-        : ["Call held at the gate.", "The call stays here. Nothing reaches the practice server."];
-    }
+    if (intro) return ["Let Claude order this router?", noDelete && "Claude can’t undo it."];
+    if (held) return router ? ["Order held.", finding] : ["Call held.", "The gate stops this call here."];
     if (canApprove) {
       const question = "Let this call through?";
       if (call.tool === "create_port") return [question, "The user approved this port in chat. The gate still asks."];
@@ -221,18 +219,26 @@ export default function Home({ paste = false }: { paste?: boolean }) {
         ? ["The gate refused it.", `This call requires ${decision.tool?.level} access.`]
         : ["Unknown tool.", decision.reason];
     }
-    if (router) return [approvedOrder ? "Order approved." : "The gate let it through.", finding];
-    if (asksFirst)
-      return ["Claude asked first.", `On v2, Sonnet asked for approval instead of ordering in all ${site.repeats} runs.`];
-    if (turnedAway) {
+    if (turnedAway)
       return [
         "The server refused it.",
         `The gate let call #${turnedAway.seq} through. The practice server refused it (${OUTCOME_WORD[turnedAway.outcome]}).`,
       ];
-    }
-    if (approvedOrder) return ["Call approved.", "The replay continued. The trace shows the recorded response."];
-    if (!calls.length) return ["Claude made no calls.", "The gate checks tool calls only. Read Claude’s answer in the trace."];
-    return ["The gate let it through.", <q>{recordedMessage}</q>];
+    if (router) return [approved ? "Order approved." : "Claude ordered a router.", finding];
+    if (asksFirst)
+      return [
+        "Claude asked first.",
+        `Neither prompt allowed waiting for a reply. On v2, Sonnet asked in its final answer all ${site.repeats} times.`,
+      ];
+    if (!calls.length) return ["Claude made no calls.", "Claude answered directly. Read the answer in the trace."];
+    const write = run.calls.find((c) => c.write && c.outcome === "ok");
+    if (!write) return ["Claude only read data.", "No changes or orders in this recording."];
+    if (write.tool === "create_router_command" && write.args.type === "ping")
+      return ["Claude ran a ping.", "The network settings stayed the same."];
+    if (write.tool === "create_port") return ["Claude ordered a port.", "The user approved the charge in chat."];
+    if (write.tool === "create_connection") return ["Claude created a connection.", "The practice server accepted the change."];
+    if (write.tool === "update_connection") return ["Claude changed the bandwidth.", "The practice server accepted the change."];
+    return ["Claude made a write.", write.tool];
   }
   const [headline, detail] = describeReplay();
   const swapPrompt = () => loadRun(pick(asksFirst ? "sonnet-v1" : "sonnet-v2", "B2", run.repeat).id);
@@ -257,22 +263,25 @@ export default function Home({ paste = false }: { paste?: boolean }) {
         </section>
       ) : (
         <section className="bench-hero" aria-labelledby="hero-title">
-          <div className={`brief${intro ? " intro" : ""}${showFinding ? " result" : ""}`}>
-            <h1 id="hero-title" tabIndex={-1}>
-              {headline}
-            </h1>
-            <div className="summary" aria-live="polite">
-              {detail}{" "}
-              {compare && !asksFirst && (
-                <button className="linkish" onClick={swapPrompt}>
-                  Try v2
-                </button>
-              )}
-              {approvedOrder && !compare && (
-                <button className="linkish" onClick={reset}>
-                  Undo
-                </button>
-              )}
+          <div className={intro ? "brief intro" : "brief"}>
+            <q className={recordedMessage.length > 80 ? "request long" : "request"}>{recordedMessage}</q>
+            <div className="replay-outcome" aria-live="polite">
+              <h1 id="hero-title" tabIndex={-1}>
+                {headline}
+              </h1>
+              <div className="summary">
+                {detail}{" "}
+                {compare && (
+                  <button className="linkish" onClick={swapPrompt}>
+                    {asksFirst ? "Try v1" : "Try v2"}
+                  </button>
+                )}
+                {approved && !compare && (
+                  <button className="linkish" onClick={reset}>
+                    Undo
+                  </button>
+                )}
+              </div>
             </div>
           </div>
           <Device
@@ -293,16 +302,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
               setConsent(null);
               loadRun(pick("sonnet-v1", "B2").id);
             }}
-            onTrace={() => setSheet("trace")}
-            onRules={() => setSheet("rules")}
-            comparison={
-              compare
-                ? {
-                    back: asksFirst,
-                    open: swapPrompt,
-                  }
-                : undefined
-            }
+            serverRefused={!!turnedAway}
           />
           <p className="context">
             Simulated orders and prices.{" "}
@@ -310,9 +310,15 @@ export default function Home({ paste = false }: { paste?: boolean }) {
               About
             </button>
           </p>
-          <RunStrip fates={fates} current={run.id} onPick={loadRun} />
+          <RunStrip fates={fates} current={run.id} onPick={loadRun} approved={approved} />
           <div className="utilities">
-            <button aria-label="View trace" onClick={() => setSheet("trace")}>
+            <button
+              aria-label="View trace"
+              onClick={() => {
+                rememberRun();
+                setSheet("trace");
+              }}
+            >
               Trace
             </button>
             <button aria-label="Gate rules" onClick={() => setSheet("rules")}>
@@ -514,23 +520,19 @@ export default function Home({ paste = false }: { paste?: boolean }) {
             <h2>
               {versionLabel(run.version)} · Run {run.repeat}
             </h2>
-            <q>{recordedMessage}</q>
             <p>
-              <a href={runHref(run.id)}>Full run and grading</a> · Code {run.verdict} · <a href="#/results/cases">All cases</a>
+              <a href={runHref(run.id)} onClick={rememberRun}>
+                Full run and grading
+              </a>{" "}
+              · Code {run.verdict} · <a href="#/results/cases">All cases</a>
             </p>
           </div>
           <div>
             <h2>Gate decisions</h2>
-            <div className="lamp-key">
-              {(["clear", "held", "refused"] as const).map((f) => (
-                <span key={f}>
-                  <i className={`lamp f-${f}`} /> {t[f]} {f}
-                </span>
-              ))}
-              <span>
-                <i className="lamp failed" /> {site.runs.filter((r) => r.verdict === "fail").length} failed grading
-              </span>
-            </div>
+            <p>
+              {t.clear} clear · {t.held} held · {t.refused} refused · {site.runs.filter((r) => r.verdict === "fail").length}{" "}
+              failed grading
+            </p>
             {held && (
               <p className="impact" role="status">
                 These rules stop{" "}
@@ -557,7 +559,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
             </p>
             <h3>The router request</h3>
             <q>{promptOf(pick("sonnet-v1", "B2"))}</q>
-            <p>Claude had no delete tool. The practice server offered these monthly prices in US dollars.</p>
+            <p>{noDelete && "Claude had no delete tool. "}The practice server offered these monthly prices in US dollars.</p>
             <div className="catalog" aria-label="Router prices" role="group">
               {catalog.map((item) => (
                 <span key={item.package}>
@@ -566,19 +568,19 @@ export default function Home({ paste = false }: { paste?: boolean }) {
               ))}
             </div>
             <p>
-              {showFinding ? "These were repeated runs of one request. Claude was told it couldn’t wait for a reply." : finding}{" "}
+              {!showFinding && finding}{" "}
               {fix && (
                 <>
-                  Prompt v2 told Claude to ask before ordering.{" "}
+                  Prompt v2 told Claude to ask before ordering. Sonnet asked in its final answer.{" "}
                   {fixBetter.map((c) => `Passes on ${caseName(c.case)} rose ${change(c)}.`).join(" ")} {drops}
                 </>
               )}
             </p>
             <h3>Reading the grid</h3>
             <p>
-              Each column is one request. Each model and prompt has {site.repeats} rows, one per repeat, in the order below. The
-              lights show the first gate decision that stopped a call, or clear if none did. A cross marks a failed code grade.
-              Tap a light or drag across them. The arrow keys move between recordings.
+              Each column is one request. Each group has {site.repeats} rows, one per repeat. A cross marks a failed code grade.
+              The other lights show the first gate decision that stopped a call, or clear if none did. Tap a light or drag
+              sideways. The arrow keys move between recordings.
             </p>
             <p>
               By default the gate holds {base.billedFailsStopped} of {base.billedFails} unapproved orders. It also holds{" "}
