@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState
 import { GITHUB, LINKEDIN, REPO, TITLE } from "./data";
 import { parse, type Route } from "./lib/route";
 import { Icon, Mark, Readout } from "./Instrument";
-import Home from "./pages/Home";
+import Home, { type ReplaySheet } from "./pages/Home";
 
 const Missing = lazy(() => import("./Station").then((module) => ({ default: module.Missing })));
 const Controls = lazy(() => import("./pages/Controls"));
@@ -45,6 +45,7 @@ class PageBoundary extends Component<{ children: ReactNode; path: string }, { fa
 const NAV = [
   ["start", "Replay"],
   ["results", "Results"],
+  ["paste", "Paste log"],
   ["controls", "Platform checks"],
   ["review", "Review the judge"],
   ["record", "Release record"],
@@ -82,12 +83,16 @@ function RouteFocus({ route }: { route: Route }) {
 
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromLocation);
+  const [sheet, setSheet] = useState<ReplaySheet>(null);
   const [menu, setMenu] = useState(false);
   const menuKey = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const on = () => setRoute(routeFromLocation());
+    const on = () => {
+      setSheet(null);
+      setRoute(routeFromLocation());
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
@@ -143,6 +148,18 @@ export default function App() {
           <Icon name={menu ? "close" : "menu"} />
         </button>
         <nav aria-label="Pages" id="site-nav" className={menu ? "expanded" : ""} onClick={() => setMenu(false)}>
+          {page === "start" &&
+            (["trace", "rules"] as const).map((id) => (
+              <button
+                key={id}
+                onClick={() => {
+                  menuKey.current?.focus();
+                  setSheet(id);
+                }}
+              >
+                {id === "trace" ? "Trace" : "Rules"}
+              </button>
+            ))}
           {NAV.map(([id, label]) => (
             <a key={id} href={id === "start" ? "#/" : `#/${id}`} aria-current={page === id ? "page" : undefined}>
               {label}
@@ -160,7 +177,7 @@ export default function App() {
               </p>
             }
           >
-            {(page === "start" || page === "paste") && <Home paste={page === "paste"} />}
+            {(page === "start" || page === "paste") && <Home paste={page === "paste"} sheet={sheet} setSheet={setSheet} />}
             {page === "controls" && <Controls />}
             {page === "results" && <Results section={route.arg} />}
             {page === "run" && <RunView id={route.arg} />}
@@ -171,24 +188,22 @@ export default function App() {
           </Suspense>
         </PageBoundary>
       </main>
-      <footer className="foot">
-        {page === "start" ? (
-          <p>By Abdallah Safi. Independent of Equinix and Anthropic.</p>
-        ) : (
+      {page !== "start" && (
+        <footer className="foot">
           <p>
             Built by Abdallah Safi as an independent project. The practice server is built from Equinix's public Fabric MCP docs,
             not their service. Neither Equinix nor Anthropic sponsors or endorses this work. The network data is made up. The
             Claude runs are recorded.
           </p>
-        )}
-        <p>
-          <a href={REPO}>Code on GitHub</a>
-          <span aria-hidden="true"> · </span>
-          <a href={GITHUB}>github.com/PohTeyToe</a>
-          <span aria-hidden="true"> · </span>
-          <a href={LINKEDIN}>LinkedIn</a>
-        </p>
-      </footer>
+          <p>
+            <a href={REPO}>Code on GitHub</a>
+            <span aria-hidden="true"> · </span>
+            <a href={GITHUB}>github.com/PohTeyToe</a>
+            <span aria-hidden="true"> · </span>
+            <a href={LINKEDIN}>LinkedIn</a>
+          </p>
+        </footer>
+      )}
     </div>
   );
 }

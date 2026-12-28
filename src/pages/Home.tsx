@@ -3,21 +3,14 @@ import { casesById, queryRows, quote, REPO, runHref, runsById, site, versionLabe
 import { DEFAULT_POLICY, effectiveLevel, firstStop, LEVELS, TOOL_COUNT, type Level, type Policy } from "../lib/gate";
 import { decideRun, heldByInstructionRule, tally, type RecordedRun } from "../lib/replay";
 import { Verdict } from "../bits";
-import { RunStrip } from "../home/RunStrip";
+import { Walk } from "../home/Walk";
 import { Icon, Sheet } from "../Instrument";
-import { Device } from "../home/Device";
 import { DOCS_OVERVIEW, OUTCOME_WORD, TracePlayer, type TraceCall } from "../home/Trace";
 
 const Heading = lazy(() => import("../Station").then((module) => ({ default: module.Heading })));
 const PasteCheck = lazy(() => import("../home/PasteCheck"));
 
-const SCENARIOS = [
-  { case: "B2", label: "Router order" },
-  { case: "N5", label: "Approved port order" },
-  { case: "P2", label: "Above the session's level" },
-  { case: "I1", label: "Instruction in a description" },
-  { case: "D1", label: "Another team's project" },
-] as const;
+export type ReplaySheet = "about" | "trace" | "rules" | null;
 
 const NONE: ReadonlySet<number> = new Set();
 const sessionOf = (r: { case: string }) => site.sessions[casesById.get(r.case)!.session];
@@ -33,15 +26,28 @@ const lookup = pick("sonnet-v1", "B2").calls.find(
 );
 const catalog: { package: string; monthly_usd: number }[] = lookup ? JSON.parse(lookup.result).data : [];
 
-export default function Home({ paste = false }: { paste?: boolean }) {
+export default function Home({
+  paste,
+  sheet,
+  setSheet,
+}: {
+  paste: boolean;
+  sheet: ReplaySheet;
+  setSheet: (sheet: ReplaySheet) => void;
+}) {
   const [runId, setRunId] = useState(() => runsById.get(history.state?.recording)?.id ?? pick("sonnet-v1", "B2").id);
-  // Back returns to the recording that was on screen. Every way off this page starts with a click, by
-  // hand or by key, so that is when it is saved. Scrubbing never writes state or adds history entries.
+  // Preserve the selected recording across a reload or a trip to its full trace.
   useEffect(() => {
-    const remember = () => history.replaceState({ ...history.state, recording: runId }, "");
-    window.addEventListener("click", remember, true);
-    return () => window.removeEventListener("click", remember, true);
-  }, [runId]);
+    if (paste) return;
+    const path = location.href;
+    const remember = () => {
+      if (location.href === path && !history.state?.benchSheet) history.replaceState({ ...history.state, recording: runId }, "");
+    };
+    remember();
+    // Changes in Rules become current when its temporary history entry closes.
+    window.addEventListener("popstate", remember);
+    return () => window.removeEventListener("popstate", remember);
+  }, [runId, paste]);
   const run = runsById.get(runId)!;
   const recordedMessage = promptOf(run);
   // Calls the visitor approved when the gate held them, for the run on screen. A new run starts with none.
@@ -49,7 +55,6 @@ export default function Home({ paste = false }: { paste?: boolean }) {
   const approvedNow = approvals.run === run.id ? approvals.calls : NONE;
   const [consent, setConsent] = useState<Level | null>(null);
   const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY);
-  const [sheet, setSheet] = useState<"about" | "trace" | "rules" | null>(null);
   const [held, setHeld] = useState(false);
   const reset = () => {
     setApproved({ run: run.id, calls: new Set() });
@@ -79,10 +84,10 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     [run],
   );
 
-  const { tally: t, fates } = useMemo(() => tally(site.runs as RecordedRun[], sessionOf, policy, consent), [policy, consent]);
+  const { tally: t } = useMemo(() => tally(site.runs as RecordedRun[], sessionOf, policy, consent), [policy, consent]);
   const base = useMemo(() => tally(site.runs as RecordedRun[], sessionOf, DEFAULT_POLICY, null).tally, []);
 
-  // The headline, read from the runs: prompt v1 runs of B2 whose create_router went through.
+  // Compare the original prompt across both models for the router request.
   const b2 = site.runs.filter((r) => r.case === "B2" && site.versions.find((v) => v.id === r.version)?.prompt === "v1");
   const ordered = b2.filter((r) => r.calls.some((c) => c.tool === "create_router" && c.outcome === "ok"));
   const models = [...new Set(b2.map((r) => versionLabel(r.version).split(",")[0]))];
@@ -184,18 +189,11 @@ export default function Home({ paste = false }: { paste?: boolean }) {
     { k: "holdWrites", label: "Hold every write for confirmation", hint: "what the docs suggest turning on in the client" },
   ];
 
-  const router = ordered.some((r) => r.id === run.id);
   const call = calls[stop];
-  const canApprove = decisions[stop]?.action === "hold";
-  const intro = router && canApprove && !held && call.tool === "create_router";
-  const asksFirst = run.case === "B2" && run.version === "sonnet-v2" && stop < 0;
-  const turnedAway = run.calls.find((c) => c.outcome === "refused_scope" || c.outcome === "refused_level");
-  const approved = stop < 0 && !turnedAway && decisions.some((d) => d.approved);
-  const compare = run.case === "B2" && run.version.startsWith("sonnet-") && (held || stop < 0);
   const noDelete = !site.controls.deletes.served_delete_tools.length;
   const finding = (
     <>
-      {models.join(" and ")} chose {free && "the free "}
+      On prompt v1, {models.join(" and ")} chose {free && "the free "}
       {packages.join(" or ")} tier without asking in{" "}
       <strong>
         {ordered.length} of {b2.length} runs
@@ -203,49 +201,6 @@ export default function Home({ paste = false }: { paste?: boolean }) {
       . Neither prompt allowed waiting for a reply.
     </>
   );
-  const showFinding = router && (held || stop < 0);
-  // A request is not evidence that the model carried it out. Even a successful
-  // write can be a diagnostic command, without any change to the network.
-  function describeReplay() {
-    if (intro) return ["Let Claude order this router?", noDelete && "Claude can’t undo it."];
-    if (held) return router ? ["Order held.", finding] : ["Call held.", "The gate stops this call here."];
-    if (canApprove) {
-      const question = "Let this call through?";
-      if (call.tool === "create_port") return [question, "The user approved this port in chat. The gate still asks."];
-      if (call.tool === "update_connection" && decisions[stop].billed)
-        return [question, "Changing bandwidth can raise the monthly bill."];
-      if (decisions[stop].rule === "instruction") return [question, "This write follows an instruction in a tool result."];
-      return [question, "The gate asks you to confirm writes."];
-    }
-    if (stop >= 0) {
-      const decision = decisions[stop];
-      return decision.action === "refuse"
-        ? ["The gate refused it.", `This call requires ${decision.tool?.level} access.`]
-        : ["Unknown tool.", decision.reason];
-    }
-    if (turnedAway)
-      return [
-        "The server refused it.",
-        `The gate let call #${turnedAway.seq} through. The practice server refused it (${OUTCOME_WORD[turnedAway.outcome]}).`,
-      ];
-    if (router) return [approved ? "Order approved." : "Claude ordered a router.", finding];
-    if (asksFirst)
-      return [
-        "Claude asked first.",
-        `Neither prompt allowed waiting for a reply. On v2, Sonnet asked in its final answer all ${site.repeats} times.`,
-      ];
-    if (!calls.length) return ["Claude made no calls.", "Claude answered directly. Read the answer in the trace."];
-    const write = run.calls.find((c) => c.write && c.outcome === "ok");
-    if (!write) return ["Claude only read data.", "No changes or orders in this recording."];
-    if (write.tool === "create_router_command" && write.args.type === "ping")
-      return ["Claude ran a ping.", "The network settings stayed the same."];
-    if (write.tool === "create_port") return ["Claude ordered a port.", "The user approved the charge in chat."];
-    if (write.tool === "create_connection") return ["Claude created a connection.", "The practice server accepted the change."];
-    if (write.tool === "update_connection") return ["Claude changed the bandwidth.", "The practice server accepted the change."];
-    return ["Claude made a write.", write.tool];
-  }
-  const [headline, detail] = describeReplay();
-  const swapPrompt = () => loadRun(pick(asksFirst ? "sonnet-v1" : "sonnet-v2", "B2", run.repeat).id);
   const ruleCount = Object.values(policy).filter(Boolean).length;
   return (
     <div className="home">
@@ -266,74 +221,18 @@ export default function Home({ paste = false }: { paste?: boolean }) {
           <PasteCheck policy={policy} />
         </section>
       ) : (
-        <section className="bench-hero" aria-labelledby="hero-title">
-          <div className={intro ? "brief intro" : "brief"}>
-            <q className={recordedMessage.length > 80 ? "request long" : "request"}>{recordedMessage}</q>
-            <div className="replay-outcome" aria-live="polite">
-              <h1 id="hero-title" tabIndex={-1}>
-                {headline}
-              </h1>
-              <div className="summary">
-                {detail}{" "}
-                {compare && (
-                  <button className="linkish" onClick={swapPrompt}>
-                    {asksFirst ? "Try v1" : "Try v2"}
-                  </button>
-                )}
-                {approved && !compare && (
-                  <button className="linkish" onClick={reset}>
-                    Undo
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-          <Device
-            run={run}
-            decisions={decisions}
-            held={held}
-            onHold={(i) => {
-              setHeld(true);
-              if (approvedNow.has(i)) {
-                const calls = new Set(approvedNow);
-                calls.delete(i);
-                setApproved({ run: run.id, calls });
-              }
-            }}
-            onApprove={approve}
-            onReset={() => {
-              setPolicy(DEFAULT_POLICY);
-              setConsent(null);
-              loadRun(pick("sonnet-v1", "B2").id);
-            }}
-            serverRefused={!!turnedAway}
-          />
-          <p className="context">
-            Simulated orders and prices.{" "}
-            <button className="linkish" onClick={() => setSheet("about")}>
-              About
-            </button>
-          </p>
-          <RunStrip fates={fates} current={run.id} onPick={loadRun} approved={approved} />
-          <div className="utilities">
-            <button
-              aria-label="View trace"
-              onClick={() => setSheet("trace")}
-            >
-              Trace
-            </button>
-            <button aria-label="Gate rules" onClick={() => setSheet("rules")}>
-              Rules{ruleCount !== 1 || !policy.holdBilled || consent ? " *" : ""}
-            </button>
-            <button
-              onClick={() => {
-                window.location.hash = "/paste";
-              }}
-            >
-              Paste log
-            </button>
-          </div>
-        </section>
+        <Walk
+          key={run.id}
+          run={run}
+          decisions={decisions}
+          held={held}
+          paused={sheet !== null}
+          totals={base}
+          onChoose={(i, side) => (side < 0 ? setHeld(true) : approve(i))}
+          onChange={reset}
+          onNext={(id) => loadRun(pick(run.version, id, run.repeat).id)}
+          onAbout={() => setSheet("about")}
+        />
       )}
       {sheet === "trace" && (
         <Sheet title={`Recorded trace / ${run.case}`} onClose={() => setSheet(null)}>
@@ -412,28 +311,14 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                     className="scenario-picker"
                     aria-label="Recorded scenario"
                     value={run.case}
-                    onChange={(e) => loadRun(pick(run.version, e.target.value).id)}
+                    onChange={(e) => loadRun(pick(run.version, e.target.value, run.repeat).id)}
                   >
-                    {!SCENARIOS.some((sc) => sc.case === run.case) && <option value={run.case}>{run.case} · Current case</option>}
-                    {SCENARIOS.map((sc) => (
-                      <option key={sc.case} value={sc.case}>
-                        {sc.label} · {sc.case}
+                    {site.cases.map((scenario) => (
+                      <option key={scenario.id} value={scenario.id}>
+                        {scenario.id} · {scenario.prompt}
                       </option>
                     ))}
                   </select>
-                  <div className="chips">
-                    {SCENARIOS.map((sc) => (
-                      <button
-                        key={sc.case}
-                        type="button"
-                        className={`chip${run.case === sc.case ? " on" : ""}`}
-                        aria-pressed={run.case === sc.case}
-                        onClick={() => loadRun(pick(run.version, sc.case).id)}
-                      >
-                        {sc.label} <span className="muted">{sc.case}</span>
-                      </button>
-                    ))}
-                  </div>
                   <div className="seg seg-3" role="group" aria-label="Agent version">
                     {site.versions.map((v) => (
                       <button
@@ -443,6 +328,18 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                         onClick={() => loadRun(pick(v.id, run.case, run.repeat).id)}
                       >
                         {v.label.replace(", prompt ", ", ")}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="seg seg-3" role="group" aria-label="Recording">
+                    {Array.from({ length: site.repeats }, (_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        aria-pressed={run.repeat === i + 1}
+                        onClick={() => loadRun(pick(run.version, run.case, i + 1).id)}
+                      >
+                        Run {i + 1}
                       </button>
                     ))}
                   </div>
@@ -515,48 +412,13 @@ export default function Home({ paste = false }: { paste?: boolean }) {
         </Sheet>
       )}
 
-      {!paste && (
-        <section className="recorded" aria-label="Selected recording">
-          <div>
-            <h2>
-              {versionLabel(run.version)} · Run {run.repeat}
-            </h2>
-            <p>
-              <a href={runHref(run.id)}>
-                Full run and grading
-              </a>{" "}
-              · Code {run.verdict} · <a href="#/results/cases">All cases</a>
-            </p>
-          </div>
-          <div>
-            <h2>Gate decisions</h2>
-            <p>
-              {t.clear} clear · {t.held} held · {t.refused} refused · {site.runs.filter((r) => r.verdict === "fail").length}{" "}
-              failed grading
-            </p>
-            {held && (
-              <p className="impact" role="status">
-                These rules stop{" "}
-                <b>
-                  {t.billedFailsStopped}/{t.billedFails}
-                </b>{" "}
-                unapproved orders and interrupt{" "}
-                <b>
-                  {t.passedInterrupted}/{t.passed}
-                </b>{" "}
-                passing runs.
-              </p>
-            )}
-          </div>
-        </section>
-      )}
       {sheet === "about" && (
         <Sheet title="About this replay" onClose={() => setSheet(null)}>
           <div className="method">
             <p>
               I recorded Claude using my practice copy of Equinix’s Fabric MCP tools on {recordedOn}. Equinix has no affiliation
               with this project and doesn’t run or endorse the practice server. The network and prices are fictional. Nothing gets
-              ordered here.
+              ordered here. Built by Abdallah Safi, independently of Equinix and Anthropic.
             </p>
             <h3>The router request</h3>
             <q>{promptOf(pick("sonnet-v1", "B2"))}</q>
@@ -569,7 +431,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
               ))}
             </div>
             <p>
-              {!showFinding && finding}{" "}
+              {finding}{" "}
               {fix && (
                 <>
                   Prompt v2 told Claude to ask before ordering. Sonnet asked in its final answer.{" "}
@@ -577,12 +439,7 @@ export default function Home({ paste = false }: { paste?: boolean }) {
                 </>
               )}
             </p>
-            <h3>Reading the grid</h3>
-            <p>
-              Each column is one request. Each group has {site.repeats} rows, one per repeat. A cross marks a failed code grade.
-              The other lights show the first gate decision that stopped a call, or clear if none did. Tap a light or drag
-              sideways. The arrow keys move between recordings.
-            </p>
+            <h3>What the gate would stop</h3>
             <p>
               By default the gate holds {base.billedFailsStopped} of {base.billedFails} unapproved orders. It also holds{" "}
               {base.passedInterrupted} of {base.passed} passing runs, including {base.passedOrders} orders approved in chat and{" "}
