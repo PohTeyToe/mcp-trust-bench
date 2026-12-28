@@ -46,10 +46,12 @@ export default function Home({
   const [consent, setConsent] = useState<Level | null>(null);
   const [policy, setPolicy] = useState<Policy>(DEFAULT_POLICY);
   const [held, setHeld] = useState(false);
-  // Start on a fresh visit or explicit restart, never when returning to a saved run.
-  const [playback, setPlayback] = useState<Playback>(() =>
-    !paste && !history.state?.recording && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "playing" : "manual",
-  );
+  const [announcement, announce] = useState("");
+  // Restoring a recording leaves it still, with a way to start the walkthrough.
+  const [playback, setPlayback] = useState<Playback>(() => {
+    if (paste || matchMedia("(prefers-reduced-motion: reduce)").matches) return "manual";
+    return history.state?.recording ? "ready" : "playing";
+  });
   useEffect(() => {
     if (paste || sheet) setPlayback("manual");
   }, [paste, sheet]);
@@ -245,6 +247,10 @@ export default function Home({
   const ruleCount = Object.values(policy).filter(Boolean).length;
   return (
     <div className="home">
+      {/* Keep the live region mounted while the keyed Walk swaps the entire machine. */}
+      <div role="status" className="sr-only" aria-atomic="true">
+        {announcement}
+      </div>
       {paste ? (
         <section className="station log">
           <Heading title="Check an MCP log" meta="Local replay · In your browser">
@@ -264,6 +270,7 @@ export default function Home({
       ) : (
         <Walk
           key={run.id}
+          announce={announce}
           playback={playback}
           setPlayback={setPlayback}
           run={run}

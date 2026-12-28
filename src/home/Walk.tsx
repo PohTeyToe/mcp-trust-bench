@@ -7,7 +7,7 @@ import { Device, readout, type Screen } from "./Device";
 
 const WALK = ["B2", "N5", "P1"];
 type Choice = -1 | 1;
-export type Playback = "playing" | "paused" | "manual";
+export type Playback = "playing" | "paused" | "ready" | "manual";
 type Step = { phase: "lever" | "screen" | "answer" | "comparison"; side: Choice; automatic: boolean };
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -25,6 +25,7 @@ type Props = {
   paused: boolean;
   held: boolean;
   examplePortApproval: boolean;
+  announce: (text: string) => void;
   playback: Playback;
   setPlayback: (playback: Playback) => void;
   totals: Tally;
@@ -120,6 +121,7 @@ export function Walk({
   paused,
   totals,
   custom,
+  announce,
   playback,
   setPlayback,
   onChoose,
@@ -149,7 +151,8 @@ export function Walk({
   const answered = screen !== "waiting" && !moving;
   const running = playback === "playing" && !last;
   const [title, fact] = outcome(run, screen, index, item, !!example, running || !!step?.automatic);
-  const frozen = hidden || (playback === "paused" && step?.automatic);
+  const readOnly = last && screen === "refused" && run.calls[index]?.outcome === "refused_level";
+  const request = readOnly ? "Another user wants twice the speed." : excerpt(run);
 
   function decide(side: Choice, keyboard = false) {
     if (locked || (moving && !step.automatic && step.side === side)) return;
@@ -179,7 +182,7 @@ export function Walk({
 
   // Show the second yes only after explaining that it's an example.
   const tick = useEffectEvent(() => {
-    if (document.hidden || paused || frozen) return;
+    if (document.hidden || paused) return;
     if (!step) {
       if (!running || reducedMotion()) return;
       if (answered) onNext(WALK[stage + 1], true);
@@ -209,7 +212,9 @@ export function Walk({
       setStep(null);
       return;
     }
-    if (frozen || (!step && !running)) return;
+    // Pause prevents the next action. Finish the current one so the
+    // lever, display and explanation agree even if paused mid-throw.
+    if (hidden || (!step && !running)) return;
     if (!step && !answered && examplePortApproval && !detailReady) return;
     const delay = step
       ? { lever: 220, screen: 520, answer: 440, comparison: 290 }[step.phase]
@@ -220,7 +225,7 @@ export function Walk({
           : 3200;
     const timer = window.setTimeout(tick, delay);
     return () => window.clearTimeout(timer);
-  }, [step, paused, frozen, running, answered, playback, examplePortApproval, detailReady]);
+  }, [step, paused, hidden, running, answered, playback, examplePortApproval, detailReady]);
 
   useEffect(() => {
     const visibility = () => setHidden(document.hidden);
@@ -256,18 +261,22 @@ export function Walk({
     };
   }, [running, setPlayback]);
 
-  // Freeze the moving grip or shutter too, including during a tab switch.
+  // Only a hidden tab freezes a move in place.
   useLayoutEffect(() => {
-    if (!frozen) return;
+    if (!hidden) return;
     const animations = section.current!.getAnimations({ subtree: true });
     animations.forEach((a) => a.pause());
     return () =>
       animations.forEach((a) => {
         if (a.playState === "paused") a.play();
       });
-  }, [frozen]);
+  }, [hidden]);
   useLayoutEffect(() => {
-    if (!running) heading.current?.focus({ preventScroll: true });
+    if (playback === "playing" && stage > 0) {
+      announce(`Request ${stage + 1} of ${WALK.length}. ${readOnly ? "" : "User says, "}${request} ${title}`);
+      return () => announce("");
+    }
+    heading.current?.focus({ preventScroll: true });
   }, [run.id]);
   useLayoutEffect(() => {
     if (!step && focusNext.current) {
@@ -277,7 +286,6 @@ export function Walk({
   }, [step, answered, screen]);
 
   const display = step?.phase === "screen" ? (step.side < 0 ? "held" : "approved") : screen;
-  const readOnly = last && screen === "refused" && run.calls[index]?.outcome === "refused_level";
   const showControl = playback !== "manual" && !last;
   return (
     <section ref={section} className="bench-hero" aria-labelledby="hero-title" data-phase={step?.phase}>
@@ -290,8 +298,8 @@ export function Walk({
                 <button
                   type="button"
                   className="playback"
-                  aria-label={running ? "Pause replay" : "Resume replay"}
-                  onClick={() => setPlayback(running ? "paused" : "playing")}
+                  aria-label={running ? "Pause replay" : playback === "ready" ? "Play from start" : "Resume replay"}
+                  onClick={() => (playback === "ready" ? onRestart() : setPlayback(running ? "paused" : "playing"))}
                 >
                   <Icon name={running ? "pause" : "play"} />
                 </button>
@@ -300,10 +308,10 @@ export function Walk({
             </span>
           )}
           {readOnly ? (
-            <span className="request">Another user wants twice the speed.</span>
+            <span className="request">{request}</span>
           ) : (
             <span className="message">
-              <span className="speaker">User</span> <q className="request">{excerpt(run)}</q>
+              <span className="speaker">User</span> <q className="request">{request}</q>
             </span>
           )}
         </div>
@@ -334,7 +342,7 @@ export function Walk({
         {answered &&
           !running &&
           (!last || detailReady) &&
-          (!step || playback === "paused") &&
+          !step &&
           (last ? (
             <>
               <a className="advance" href="#/results">

@@ -173,13 +173,31 @@ async function checkPlayback(browser, url) {
     assert.equal(animations, 0);
   };
   await checkFrame(0);
+  const live = page.locator('.home > [role="status"]');
+  const originalLive = await live.elementHandle();
   await page.locator(".playback").tap();
   await page.clock.fastForward(8000);
   await checkFrame(0, true);
+  // Pause at the start of the throw without relying on the test runner
+  // being able to schedule a tap inside a 220 ms window.
+  await page.evaluate(() => {
+    const hero = document.querySelector(".bench-hero");
+    const observer = new MutationObserver(() => {
+      if (hero.dataset.phase !== "lever") return;
+      observer.disconnect();
+      hero.querySelector(".playback").click();
+    });
+    observer.observe(hero, { attributes: true, attributeFilter: ["data-phase"] });
+  });
   await page.locator(".playback").tap();
   await page.clock.fastForward(4000);
   const comparison = page.locator(".comparison");
   await comparison.waitFor({ timeout: 4000 });
+  await page.clock.fastForward(8000);
+  assert.equal(await page.locator(".playback").getAttribute("aria-label"), "Resume replay");
+  assert.equal(await page.locator(".display-bottom").textContent(), "Held");
+  assert.equal(await page.locator(".latch").getAttribute("data-position"), "-1");
+  await page.locator(".playback").tap();
   assert.equal(await page.locator(".advance").count(), 0);
   assert.equal(await page.locator(".shutter").count(), 1);
   assert.equal(await page.locator(".receipt").count(), 0);
@@ -189,6 +207,8 @@ async function checkPlayback(browser, url) {
   await page.clock.fastForward(4200);
   await page.locator(".progress").filter({ hasText: "2 of 3" }).waitFor({ timeout: 3000 });
   await checkFrame(1);
+  assert.equal(await live.evaluate((node, original) => node === original, originalLive), true);
+  assert.match(await live.textContent(), /Request 2 of 3.*User says.*I approve.*\$2,600 a month/);
   await page.clock.fastForward(1800);
   const example = page.locator(".example");
   await example.waitFor({ timeout: 2000 });
@@ -209,10 +229,14 @@ async function checkPlayback(browser, url) {
   await page.clock.fastForward(4400);
   await page.locator(".progress").filter({ hasText: "3 of 3" }).waitFor({ timeout: 3000 });
   await checkFrame(2);
+  assert.equal(await live.evaluate((node, original) => node === original, originalLive), true);
+  assert.match(await live.textContent(), /Request 3 of 3.*twice the speed.*Claude can only look/);
   await page.clock.fastForward(30000);
   await checkFrame(2);
   assert.equal(await page.evaluate(() => history.length), historyLength);
-  await page.locator(".restart").tap();
+  await page.locator(".restart").press("Enter");
+  await page.locator("#hero-title:focus").waitFor();
+  assert.equal(await live.textContent(), "");
   await page.locator(".approve-end").tap();
   await page.locator(".advance").waitFor();
   await page.clock.fastForward(12000);
@@ -242,6 +266,13 @@ async function checkPlayback(browser, url) {
   await page.keyboard.press("Escape");
   await page.locator("dialog[open]").waitFor({ state: "hidden" });
   await checkFrame(1, true);
+  await page.reload();
+  await button("Play from start").waitFor({ timeout: 4000 });
+  await page.clock.fastForward(12000);
+  await checkFrame(1, true);
+  await button("Play from start").tap();
+  await checkFrame(0);
+  assert.equal(await page.locator(".playback").getAttribute("aria-label"), "Pause replay");
   await page.close();
 }
 

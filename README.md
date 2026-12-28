@@ -10,7 +10,7 @@ Watch three recorded requests on a practice server. The original tests had no ga
 
 The gate holds a free router order nobody approved. For a $2,600 monthly charge, the user already said yes in chat. The gate asks again. The walkthrough shows what a second yes would do by printing a receipt. That extra approval is an illustration. In the last test, the practice server itself refused a speed change because the session was read-only.
 
-The walkthrough runs once. Pause or resume beside the request number. It pauses in a hidden tab and waits for you if you prefer reduced motion. **Start again** resets the rules and returns to the router. **Trace** has the full text of each shortened quote.
+The walkthrough runs once. Pause or resume beside the request number. Pausing lets a lever movement finish before waiting. A hidden tab freezes in place. Reloading restores the current request with a play control to start over. With reduced motion, the gate waits for you to operate it by hand. **Start again** resets the rules and returns to the router. **Trace** has the full text of each shortened quote.
 
 To take over, slide the lever, tap **Hold** or **Approve**, or focus an end and use the arrow keys. Release in the middle to cancel. Hold closes the shutter. Approval prints the recorded price or speed. You can reverse the lever. Use **Next** for the next request and your browser’s Back button to undo that step.
 
