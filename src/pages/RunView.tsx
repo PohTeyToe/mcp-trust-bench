@@ -27,9 +27,6 @@ export default function RunView({ id }: { id?: string }) {
           <a className="outline-btn" href="#/results/cases">
             All cases
           </a>
-          <a className="outline-btn" href={`#/case/${run.id}`}>
-            On the sleeve
-          </a>
           {next && (
             <a className="outline-btn" href={runHref(next.id)}>
               Next →
