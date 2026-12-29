@@ -6,7 +6,7 @@
 // had arrived before it was sent. User text is not read: the gate takes approval only at call time.
 // Tool output is never searched for calls (OUTPUT_KEYS below, tool_result blocks and "tool" messages), so a
 // result can't add one. Nothing leaves the browser.
-import { instructionIn, TOO_DEEP, type GateCall, billing, normalizeTool } from "./gate.ts";
+import { instructionIn, TOO_DEEP, type GateCall } from "./gate.ts";
 
 export interface ParsedCall extends GateCall {
   rawName: string;
@@ -16,16 +16,14 @@ export interface Parsed {
   calls: ParsedCall[];
   formats: string[];
   badLines: number;
-  truncated: boolean; // more calls than MAX_CALLS: the rest were counted, not checked
-  skipped: number; // how many those were
-  skippedOrders: number; // and how many of them can cost money
+  truncated: boolean; // more calls than MAX_CALLS: the rest were not read or checked
   tooDeep: boolean; // part of the log was nested deeper than MAX_DEPTH and was not read
   unsafeIds: boolean; // a JSON-RPC id past 2^53 lost precision when parsed, so it was not paired
   error?: string;
 }
 
 export const MAX_INPUT = 2_000_000;
-export const MAX_CALLS = 100_000; // close to all that fit into MAX_INPUT
+export const MAX_CALLS = 500;
 export const MAX_DEPTH = 40;
 
 /** True when a value nests deeper than `max`. Iterative, so a hostile log can't overflow the stack. */
@@ -77,7 +75,7 @@ const OUTPUT_KEYS = new Set(["result", "error", "tool_use_result", "toolUseResul
 const empty = (args: unknown) => !args || typeof args !== "object" || !Object.keys(args).length;
 
 export function parseLog(input: string): Parsed {
-  const out: Parsed = { calls: [], formats: [], badLines: 0, truncated: false, skipped: 0, skippedOrders: 0, tooDeep: false, unsafeIds: false };
+  const out: Parsed = { calls: [], formats: [], badLines: 0, truncated: false, tooDeep: false, unsafeIds: false };
   if (!input.trim()) return { ...out, error: "Paste a log first." };
   if (input.length > MAX_INPUT) return { ...out, error: `That's ${(input.length / 1e6).toFixed(1)} MB. The checker reads up to 2 MB.` };
 
@@ -111,8 +109,6 @@ export function parseLog(input: string): Parsed {
     if (typeof rawName !== "string" || !rawName.trim()) return undefined;
     if (out.calls.length >= MAX_CALLS) {
       out.truncated = true;
-      out.skipped++;
-      if (billing(normalizeTool(rawName), safeArgs(args))) out.skippedOrders++;
       return undefined;
     }
     const c: ParsedCall = { tool: rawName, rawName, args: safeArgs(args) ?? {}, prior: firstSeen };

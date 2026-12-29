@@ -418,6 +418,26 @@ tbody th {
   white-space: normal;
 }
 
+/* ---- Home: the trace player and the gate ------------------------------------------------------ */
+/* the player */
+.player {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 18px 16px;
+  min-height: 430px;
+}
+
+.player-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line);
+}
+
 .session {
   display: flex;
   flex-wrap: wrap;
@@ -429,9 +449,30 @@ tbody th {
   font-weight: 600;
 }
 
+.player-ctl {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
 button {
   font: inherit;
   color: inherit;
+}
+
+.ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 12px;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+}
+
+.ghost:hover {
+  background: var(--paper-2);
+  border-color: var(--muted);
 }
 
 .linkish {
@@ -705,6 +746,11 @@ button {
   padding-left: 8px;
 }
 
+/* the gate's card at the stop */
+.stop-wrap {
+  margin: 10px 0 0 22px;
+}
+
 .gatecard {
   border-radius: 10px;
   padding: 14px 16px;
@@ -813,6 +859,21 @@ button {
   margin: 12px 0 0 22px;
 }
 
+.trace-note {
+  margin: 12px 0 0 22px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--paper-2);
+  font-size: 0.93rem;
+  max-width: 75ch;
+}
+
+@media (max-width: 560px) {
+  .trace-note {
+    margin-left: 0;
+  }
+}
+
 .final {
   border-top: 1px dashed var(--line);
   padding-top: 10px;
@@ -821,6 +882,33 @@ button {
 .final .answer {
   font-size: 0.92rem;
   margin: 4px 0 0;
+}
+
+/* the console */
+.console {
+  position: sticky;
+  top: 14px;
+  display: grid;
+  gap: 16px;
+  padding-top: 6px;
+}
+
+.seg-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.seg-group legend {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.seg-group p {
+  margin: 6px 0 0;
 }
 
 .chip {
@@ -861,6 +949,11 @@ button {
   font-size: 0.85rem;
   cursor: pointer;
   transition: background-color 160ms var(--ease);
+}
+
+.seg-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .seg button:last-child {
@@ -949,6 +1042,10 @@ button {
 
 .tally .warn-text {
   color: var(--hold);
+}
+
+.tally-head {
+  opacity: 0.75;
 }
 
 /* paste */
@@ -1046,6 +1143,10 @@ button {
 }
 
 @media (max-width: 560px) {
+  .player {
+    padding: 12px 12px 14px;
+    min-height: 0;
+  }
 
   .tape {
     padding-left: 18px;
@@ -1080,6 +1181,7 @@ button {
     flex-basis: 100%;
   }
 
+  .stop-wrap,
   .after {
     margin-left: 0;
   }
@@ -1093,6 +1195,7 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .row,
+  .stop-wrap,
   .gc-stamp,
   .row.is-stop.a-hold > .row-main > summary {
     animation: none;
